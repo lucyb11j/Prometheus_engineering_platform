@@ -1,0 +1,7 @@
+-- Placeholder: dbt tests
+-- Use this directory for custom data tests
+-- Example:
+-- SELECT project_id
+-- FROM {{ ref('fact_cost') }}
+-- WHERE planned_cost < 0
+-- -- This should return 0 rows

@@ -1,0 +1,6 @@
+-- Placeholder: dbt macros
+-- Use this directory for reusable SQL macros
+-- Example:
+-- {% macro date_range(start_date, end_date) %}
+-- WHERE date_column BETWEEN '{{ start_date }}' AND '{{ end_date }}'
+-- {% endmacro %}

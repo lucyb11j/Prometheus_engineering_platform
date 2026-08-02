@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   postgres:
     image: postgres:16-alpine
@@ -26,5 +24,40 @@ services:
     depends_on:
       - postgres
 
+  source_apis:
+    build:
+      context: .
+      dockerfile: Dockerfile.source_apis
+    container_name: platform_source_apis
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      SOURCE_API_HOST: "0.0.0.0"
+      SOURCE_API_PORT: "8000"
+      SOURCE_API_RELOAD: "false"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  prometheus:
+    build:
+      context: .
+      dockerfile: Dockerfile.prometheus
+    container_name: platform_prometheus
+    restart: always
+    ports:
+      - "9090:9090"
+    volumes:
+      - prometheus_data:/prometheus
+    command: 
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    depends_on:
+      - postgres
+
 volumes:
   postgres_data:
+  prometheus_data:

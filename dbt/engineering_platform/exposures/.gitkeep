@@ -1,0 +1,9 @@
+-- Placeholder: dbt exposures
+-- Use this directory for exposure definitions
+-- Example:
+-- exposures:
+--   - name: power_bi_dashboard
+--     type: dashboard
+--     depends_on:
+--       - ref('fact_cost')
+--       - ref('dim_project')

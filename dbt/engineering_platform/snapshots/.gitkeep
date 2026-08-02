@@ -1,0 +1,11 @@
+-- Placeholder: dbt snapshots
+-- Use this directory for SCD Type 2 snapshots
+-- Example:
+-- {% snapshot project_snapshot %}
+-- {{ config(
+--     strategy='check',
+--     unique_key='project_id',
+--     check_cols=['status', 'budget']
+-- ) }}
+-- SELECT * FROM {{ ref('dim_project') }}
+-- {% endsnapshot %}

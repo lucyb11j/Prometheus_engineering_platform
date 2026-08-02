@@ -1,0 +1,346 @@
+# ============================================================
+# Engineering Platform - Source Systems Configuration
+# ============================================================
+# Este archivo define todos los sistemas de origen conectados al pipeline.
+# Para agregar un nuevo sistema: agregar una entrada aquí y crear su conector.
+# ============================================================
+
+pipeline:
+  name: "engineering_platform"
+  version: "1.0.0"
+  default_batch_size: 1000
+  max_batch_size: 10000
+  log_retention_days: 90
+
+# ============================================================
+# Database Configuration
+# ============================================================
+database:
+  host: "${DB_HOST:localhost}"
+  port: "${DB_PORT:5432}"
+  name: "${DB_NAME:analytics_db}"
+  user: "${DB_USER:admin}"
+  password: "${DB_PASSWORD:tu_password_secreto}"
+  pool:
+    min_connections: 2
+    max_connections: 10
+
+# ============================================================
+# Source Systems
+# ============================================================
+sources:
+
+  scada:
+    name: "SCADA System"
+    description: "Lecturas de sensores industriales (IoT)"
+    enabled: true
+    base_url: "${SOURCE_API_URL:http://localhost:8000}"
+    endpoints:
+      readings:
+        path: "/api/v1/scada/readings"
+        method: GET
+        params:
+          limit: 5000
+          date_from: "{{last_sync_timestamp}}"
+      equipment:
+        path: "/api/v1/scada/equipment"
+        method: GET
+        params:
+          limit: 100
+      alerts:
+        path: "/api/v1/scada/alerts"
+        method: GET
+        params:
+          severity: "HIGH"
+    schedule:
+      frequency: "5min"
+      enabled: true
+    sync:
+      strategy: "incremental"
+      timestamp_field: "reading_timestamp"
+      last_sync_key: "scada_last_sync"
+    staging_table: "staging.scada_readings"
+    raw_table: "raw.scada_readings"
+    columns_mapping:
+      equipment_id: "equipment_id"
+      sensor_type: "sensor_type"
+      reading_value: "reading_value"
+      unit: "unit"
+      reading_timestamp: "reading_timestamp"
+      quality_flag: "quality_flag"
+      location: "location"
+
+  primavera_p6:
+    name: "Primavera P6"
+    description: "Cronogramas y actividades de proyectos"
+    enabled: true
+    base_url: "${SOURCE_API_URL:http://localhost:8000}"
+    endpoints:
+      activities:
+        path: "/api/v1/primavera/activities"
+        method: GET
+        params:
+          include_milestones: true
+      projects:
+        path: "/api/v1/primavera/projects"
+        method: GET
+        params:
+          limit: 100
+    schedule:
+      frequency: "daily"
+      enabled: true
+    sync:
+      strategy: "full"
+      last_sync_key: "primavera_last_sync"
+    staging_table: "staging.primavera_activities"
+    raw_table: "raw.primavera_activities"
+    columns_mapping:
+      project_id: "project_id"
+      activity_id: "activity_id"
+      activity_name: "activity_name"
+      wbs_code: "wbs_code"
+      duration_days: "duration_days"
+      planned_start: "planned_start"
+      planned_finish: "planned_finish"
+      actual_start: "actual_start"
+      actual_finish: "actual_finish"
+      pct_complete: "pct_complete"
+      predecessor_ids: "predecessor_ids"
+      is_milestone: "is_milestone"
+
+  erp:
+    name: "ERP System"
+    description: "Transacciones financieras y compras"
+    enabled: true
+    base_url: "${SOURCE_API_URL:http://localhost:8000}"
+    endpoints:
+      transactions:
+        path: "/api/v1/erp/transactions"
+        method: GET
+        params:
+          limit: 2000
+          date_from: "{{last_sync_date}}"
+      purchase_orders:
+        path: "/api/v1/erp/purchase_orders"
+        method: GET
+        params:
+          limit: 500
+      invoices:
+        path: "/api/v1/erp/invoices"
+        method: GET
+        params:
+          limit: 500
+    schedule:
+      frequency: "hourly"
+      enabled: true
+    sync:
+      strategy: "incremental"
+      timestamp_field: "transaction_date"
+      last_sync_key: "erp_last_sync"
+    staging_table: "staging.erp_transactions"
+    raw_table: "raw.erp_transactions"
+    columns_mapping:
+      transaction_id: "transaction_id"
+      transaction_type: "transaction_type"
+      project_id: "project_id"
+      vendor_id: "vendor_id"
+      amount: "amount"
+      currency: "currency"
+      transaction_date: "transaction_date"
+      cost_center: "cost_center"
+      description: "description"
+
+  maintenance:
+    name: "Maintenance System"
+    description: "Órdenes de trabajo y mantenimiento"
+    enabled: true
+    base_url: "${SOURCE_API_URL:http://localhost:8000}"
+    endpoints:
+      work_orders:
+        path: "/api/v1/maintenance/work_orders"
+        method: GET
+        params:
+          limit: 1000
+      equipment:
+        path: "/api/v1/maintenance/equipment"
+        method: GET
+        params:
+          limit: 100
+      spares:
+        path: "/api/v1/maintenance/spares"
+        method: GET
+        params:
+          limit: 500
+    schedule:
+      frequency: "hourly"
+      enabled: true
+    sync:
+      strategy: "incremental"
+      timestamp_field: "created_date"
+      last_sync_key: "maintenance_last_sync"
+    staging_table: "staging.maintenance_orders"
+    raw_table: "raw.maintenance_orders"
+    columns_mapping:
+      equipment_id: "equipment_id"
+      work_order_id: "work_order_id"
+      order_type: "order_type"
+      priority: "priority"
+      status: "status"
+      created_date: "created_date"
+      completed_date: "completed_date"
+      downtime_hours: "downtime_hours"
+      cost: "cost"
+      description: "description"
+
+  hr:
+    name: "HR System"
+    description: "Recursos humanos y nómina"
+    enabled: true
+    base_url: "${SOURCE_API_URL:http://localhost:8000}"
+    endpoints:
+      employees:
+        path: "/api/v1/hr/employees"
+        method: GET
+        params:
+          limit: 500
+      payroll:
+        path: "/api/v1/hr/payroll"
+        method: GET
+        params:
+          limit: 2000
+      attendance:
+        path: "/api/v1/hr/attendance"
+        method: GET
+        params:
+          limit: 2000
+          date_from: "{{last_sync_date}}"
+    schedule:
+      frequency: "daily"
+      enabled: true
+    sync:
+      strategy: "incremental"
+      timestamp_field: "attendance_date"
+      last_sync_key: "hr_last_sync"
+    staging_table: "staging.hr_records"
+    raw_table: "raw.hr_records"
+    columns_mapping:
+      employee_id: "employee_id"
+      full_name: "full_name"
+      department: "department"
+      position: "position"
+      hire_date: "hire_date"
+      salary: "salary"
+      hours_worked: "hours_worked"
+      overtime_hours: "overtime_hours"
+      attendance_date: "attendance_date"
+
+  procurement:
+    name: "Procurement System"
+    description: "Contratos y adquisiciones"
+    enabled: true
+    base_url: "${SOURCE_API_URL:http://localhost:8000}"
+    endpoints:
+      contracts:
+        path: "/api/v1/procurement/contracts"
+        method: GET
+        params:
+          limit: 500
+      tenders:
+        path: "/api/v1/procurement/tenders"
+        method: GET
+        params:
+          limit: 200
+      deliveries:
+        path: "/api/v1/procurement/deliveries"
+        method: GET
+        params:
+          limit: 500
+    schedule:
+      frequency: "daily"
+      enabled: true
+    sync:
+      strategy: "full"
+      last_sync_key: "procurement_last_sync"
+    staging_table: "staging.procurement_contracts"
+    raw_table: "raw.procurement_contracts"
+    columns_mapping:
+      contract_id: "contract_id"
+      vendor_id: "vendor_id"
+      project_id: "project_id"
+      contract_type: "contract_type"
+      total_amount: "total_amount"
+      start_date: "start_date"
+      end_date: "end_date"
+      status: "status"
+      delivery_date: "delivery_date"
+
+# ============================================================
+# Raw Layer Configuration
+# ============================================================
+raw_layer:
+  enabled: true
+  auto_create_tables: true
+  type_mapping:
+    numeric_fields:
+      - "amount"
+      - "cost"
+      - "salary"
+      - "reading_value"
+      - "planned_cost"
+      - "actual_cost"
+      - "total_amount"
+      - "downtime_hours"
+      - "hours_worked"
+      - "overtime_hours"
+      - "pct_complete"
+      - "duration_days"
+    date_fields:
+      - "date"
+      - "timestamp"
+      - "_date"
+      - "_start"
+      - "_finish"
+      - "hire_date"
+      - "purchase_date"
+      - "created_date"
+      - "completed_date"
+      - "start_date"
+      - "end_date"
+      - "attendance_date"
+      - "transaction_date"
+      - "reading_timestamp"
+    boolean_fields:
+      - "is_"
+      - "has_"
+      - "valid"
+      - "enabled"
+      - "active"
+
+# ============================================================
+# Audit Configuration
+# ============================================================
+audit:
+  enabled: true
+  log_retention_days: 90
+  metrics:
+    enabled: true
+    export_to: "audit.pipeline_metrics"
+  rejected_records:
+    enabled: true
+    store_in: "audit.rejected_records"
+  quality_checks:
+    enabled: true
+    fail_threshold: 0.1
+
+# ============================================================
+# Monitoring
+# ============================================================
+monitoring:
+  health_check:
+    enabled: true
+    interval: 30
+  alerts:
+    enabled: true
+    channels:
+      - type: "log"
+        level: "WARNING"
