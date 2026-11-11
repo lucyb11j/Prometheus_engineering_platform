@@ -47,6 +47,9 @@ class IngestionService:
     def execute_statement(self, statement: str, params: tuple | None = None) -> int:
         return self._repository.execute_statement(statement, params)
 
+    def cleanup_staging(self, table_name: str, source_system: str | None = None) -> int:
+        return self._repository.cleanup_staging(table_name, source_system)
+
     def health_check(self) -> bool:
         return self._repository.health_check()
 

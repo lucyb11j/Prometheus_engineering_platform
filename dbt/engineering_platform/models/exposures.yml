@@ -1,0 +1,47 @@
+version: 2
+
+exposures:
+  - name: prometheus_backend_api
+    label: Prometheus REST API v1
+    type: application
+    maturity: medium
+    description: FastAPI REST endpoints (/api/v1/analytics/* and /api/v1/reports/*) serving curated marts and views.
+    depends_on:
+      - ref('mart_executive_dashboard')
+      - ref('mart_project_performance')
+      - ref('mart_cost_management')
+      - ref('mart_risk_monitoring')
+      - ref('mart_maintenance_analytics')
+      - ref('mart_workforce_analytics')
+    owner:
+      name: Analytics Engineering Team
+      email: analytics@prometheus.local
+
+  - name: prometheus_executive_dashboard
+    label: Prometheus Executive Dashboard (Streamlit / React)
+    type: dashboard
+    maturity: medium
+    url: http://localhost:8501
+    description: Interactive executive KPI, EVM, Risk Matrix, and Maintenance dashboard.
+    depends_on:
+      - ref('mart_executive_dashboard')
+      - ref('mart_project_performance')
+      - ref('mart_cost_management')
+      - ref('mart_risk_monitoring')
+    owner:
+      name: PMO & Engineering Operations
+      email: pmo@prometheus.local
+
+  - name: prometheus_reporting_engine
+    label: Automated PDF & Excel Executive Reporting Engine (D17)
+    type: application
+    maturity: medium
+    description: Scheduled and on-demand executive portfolio exports in PDF and Excel formats.
+    depends_on:
+      - ref('mart_executive_dashboard')
+      - ref('mart_project_performance')
+      - ref('mart_cost_management')
+    owner:
+      name: PMO & Finance Control
+      email: finance@prometheus.local
+

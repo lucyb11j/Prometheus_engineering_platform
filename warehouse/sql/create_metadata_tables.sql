@@ -136,7 +136,7 @@ CREATE TABLE metadata.business_rules (
 );
 
 INSERT INTO metadata.business_rules (rule_name, rule_description, source_table, target_table, rule_sql, severity) VALUES
-('valid_project_status', 'Project status must be Active, Completed, On Hold, or Cancelled', 'staging.projects', 'trusted.project', "status IN ('Active', 'Completed', 'On Hold', 'Cancelled')", 'ERROR'),
+('valid_project_status', 'Project status must be Active, Completed, On Hold, or Cancelled', 'staging.projects', 'trusted.project', 'status IN (''Active'', ''Completed'', ''On Hold'', ''Cancelled'')', 'ERROR'),
 ('positive_budget', 'Budget must be positive', 'staging.projects', 'trusted.project', 'budget > 0', 'ERROR'),
 ('valid_probability', 'Probability must be between 0 and 1', 'staging.risks', 'trusted.risk', 'probability BETWEEN 0 AND 1', 'WARNING'),
 ('valid_severity', 'Severity must be between 1 and 10', 'staging.risks', 'trusted.risk', 'severity BETWEEN 1 AND 10', 'WARNING');

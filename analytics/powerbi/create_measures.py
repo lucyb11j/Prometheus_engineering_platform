@@ -49,7 +49,7 @@ MEASURES = {
     "Cost": [
         (
             "CPI",
-            "DIVIDE(SUM('curated fact_cost'[earned_value]), SUM('curated fact_cost'[actual_cost]), 0)",
+            "DIVIDE(SUM('curated fact_cost'[planned_cost]), SUM('curated fact_cost'[actual_cost]), 0)",
         ),
         (
             "Budget Utilization %",
@@ -97,7 +97,7 @@ MEASURES = {
     "Risk": [
         (
             "High Risks",
-            'CALCULATE(COUNTROWS(\'curated dim_risk\'), \'curated dim_risk\'[risk_level] = "High")',
+            'CALCULATE(COUNTROWS(\'curated v_risk_dashboard\'), \'curated v_risk_dashboard\'[computed_risk_level] = "High")',
         ),
         (
             "Total Risks",
@@ -105,7 +105,7 @@ MEASURES = {
         ),
         (
             "Critical Risks",
-            'CALCULATE(COUNTROWS(\'curated fact_risk\'), \'curated v_risk_dashboard\'[computed_risk_level] = "Critical")',
+            'CALCULATE(COUNTROWS(\'curated v_risk_dashboard\'), \'curated v_risk_dashboard\'[computed_risk_level] = "Critical")',
         ),
         (
             "Avg Risk Score",
@@ -131,7 +131,7 @@ MEASURES = {
         ),
         (
             "Total Overtime",
-            "SUM('curated fact_workforce'[overtime_hours])",
+            "SUM('curated fact_hr_attendance'[overtime_hours])",
         ),
         (
             "Overtime %",
@@ -143,14 +143,10 @@ MEASURES = {
         ),
         (
             "Attendance Rate",
-            "DIVIDE(CALCULATE(COUNTROWS('curated fact_workforce'), 'curated fact_workforce'[attendance_flag] = TRUE()), COUNTROWS('curated fact_workforce'), 0)",
+            'DIVIDE(CALCULATE(COUNTROWS(\'curated fact_hr_attendance\'), \'curated fact_hr_attendance\'[status] = "PRESENT"), COUNTROWS(\'curated fact_hr_attendance\'), 0)',
         ),
     ],
     "Maintenance": [
-        (
-            "Avg Availability",
-            "AVERAGE('curated fact_maintenance'[availability_pct])",
-        ),
         (
             "Total Downtime",
             "SUM('curated fact_maintenance'[downtime_hours])",
@@ -166,10 +162,6 @@ MEASURES = {
         (
             "Corrective Count",
             'CALCULATE(COUNTROWS(\'curated fact_maintenance\'), \'curated fact_maintenance\'[maintenance_type] = "Corrective")',
-        ),
-        (
-            "MTBF",
-            "DIVIDE(SUM('curated fact_maintenance'[running_hours]), COUNTROWS('curated fact_maintenance'), 0)",
         ),
         (
             "MTTR",

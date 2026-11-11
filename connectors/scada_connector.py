@@ -25,7 +25,7 @@ class ScadaConnector(BaseConnector):
         page: int = 1,
         page_size: int = 500,
     ) -> list[dict[str, Any]]:
-        params = {"page": page, "page_size": page_size}
+        params = {}
         if equipment_id:
             params["equipment_id"] = equipment_id
         if sensor_type:

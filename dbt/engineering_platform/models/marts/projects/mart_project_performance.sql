@@ -76,14 +76,10 @@ SELECT
     COALESCE(wa.employee_count, 0) AS employee_count,
     COALESCE(wa.total_hours_worked, 0) AS total_hours_worked,
     wa.avg_productivity,
-    CASE WHEN pb.budget > 0
-        THEN (pb.budget - COALESCE(ca.total_actual_cost, 0)) / pb.budget * 100
-        ELSE NULL
-    END AS budget_remaining_pct,
-    CASE WHEN ca.total_planned_cost > 0
-        THEN (ca.total_actual_cost / ca.total_planned_cost) * 100
-        ELSE NULL
-    END AS cost_overrun_pct
+    {{ calc_cpi('ca.total_planned_cost', 'ca.total_actual_cost') }} AS cpi,
+    {{ classify_spi_status('sa.avg_spi') }} AS performance_status,
+    {{ calc_budget_remaining_pct('pb.budget', 'ca.total_actual_cost') }} AS budget_remaining_pct,
+    {{ calc_cost_overrun_pct('ca.total_actual_cost', 'ca.total_planned_cost') }} AS cost_overrun_pct
 FROM project_base pb
 LEFT JOIN cost_agg ca ON pb.project_key = ca.project_key
 LEFT JOIN schedule_agg sa ON pb.project_key = sa.project_key

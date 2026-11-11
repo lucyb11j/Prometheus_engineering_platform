@@ -26,6 +26,8 @@ DESCRIPTIONS = [
 ]
 
 _transactions_cache: list[dict] = []
+_purchase_orders_cache: list[dict] = []
+_invoices_cache: list[dict] = []
 
 
 def _generate_transactions(count: int = 200) -> list[dict]:
@@ -37,12 +39,14 @@ def _generate_transactions(count: int = 200) -> list[dict]:
     for i in range(1, count + 1):
         tx_type = random.choice(TRANSACTION_TYPES)
         amount = round(random.uniform(500, 500000), 2)
+        planned_amount = round(amount * random.uniform(0.85, 1.15), 2)
         tx_date = datetime(2025, 1, 1) + timedelta(days=random.randint(0, 545))
         _transactions_cache.append({
             "transaction_id": f"TXN{i:05d}",
             "transaction_type": tx_type,
             "project_id": random.choice(projects),
             "vendor_id": random.choice(vendors),
+            "planned_amount": str(planned_amount),
             "amount": str(amount),
             "currency": random.choice(CURRENCIES),
             "transaction_date": tx_date.strftime("%Y-%m-%d"),
@@ -54,13 +58,15 @@ def _generate_transactions(count: int = 200) -> list[dict]:
 
 
 def _generate_purchase_orders(count: int = 80) -> list[dict]:
-    orders = []
+    global _purchase_orders_cache
+    if _purchase_orders_cache:
+        return _purchase_orders_cache
     vendors = [f"VEN{i:03d}" for i in range(1, 21)]
     projects = [f"P6-PRJ{i:03d}" for i in range(1, 11)]
     for i in range(1, count + 1):
         order_date = datetime(2025, 1, 1) + timedelta(days=random.randint(0, 545))
         delivery_date = order_date + timedelta(days=random.randint(7, 90))
-        orders.append({
+        _purchase_orders_cache.append({
             "po_id": f"PO{i:05d}",
             "vendor_id": random.choice(vendors),
             "project_id": random.choice(projects),
@@ -72,17 +78,19 @@ def _generate_purchase_orders(count: int = 80) -> list[dict]:
             "status": random.choice(["OPEN", "PARTIALLY_RECEIVED", "CLOSED", "CANCELLED"]),
             "items_count": str(random.randint(1, 25)),
         })
-    return orders
+    return _purchase_orders_cache
 
 
 def _generate_invoices(count: int = 100) -> list[dict]:
-    invoices = []
+    global _invoices_cache
+    if _invoices_cache:
+        return _invoices_cache
     vendors = [f"VEN{i:03d}" for i in range(1, 21)]
     projects = [f"P6-PRJ{i:03d}" for i in range(1, 11)]
     for i in range(1, count + 1):
         inv_date = datetime(2025, 1, 1) + timedelta(days=random.randint(0, 545))
         due_date = inv_date + timedelta(days=random.randint(15, 90))
-        invoices.append({
+        _invoices_cache.append({
             "invoice_id": f"INV{i:05d}",
             "vendor_id": random.choice(vendors),
             "project_id": random.choice(projects),
@@ -94,12 +102,14 @@ def _generate_invoices(count: int = 100) -> list[dict]:
             "status": random.choice(["PENDING", "APPROVED", "PAID", "OVERDUE"]),
             "payment_terms": random.choice(["NET_30", "NET_60", "NET_90", "COD"]),
         })
-    return invoices
+    return _invoices_cache
 
 
 @router.on_event("startup")
 def startup():
     _generate_transactions(200)
+    _generate_purchase_orders(80)
+    _generate_invoices(100)
 
 
 @router.get("/transactions")
@@ -108,7 +118,9 @@ def get_transactions(
     transaction_type: Optional[str] = Query(None),
     date_from: Optional[str] = Query(default="2025-01-01"),
     date_to: Optional[str] = Query(default="2026-12-31"),
-    limit: int = Query(default=200, le=2000),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=200, ge=1, le=2000),
+    limit: Optional[int] = Query(default=None, ge=1, le=2000),
 ):
     txns = _transactions_cache
     if project_id:
@@ -116,7 +128,17 @@ def get_transactions(
     if transaction_type:
         txns = [t for t in txns if t["transaction_type"] == transaction_type.upper()]
     txns = [t for t in txns if date_from <= t["transaction_date"] <= date_to]
-    return {"data": txns[:limit], "count": len(txns[:limit])}
+    effective_size = limit if limit is not None else page_size
+    start_idx = (page - 1) * effective_size
+    end_idx = start_idx + effective_size
+    sliced = txns[start_idx:end_idx]
+    return {
+        "data": sliced,
+        "count": len(sliced),
+        "total_available": len(txns),
+        "page": page,
+        "page_size": effective_size,
+    }
 
 
 @router.get("/purchase_orders")

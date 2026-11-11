@@ -1,51 +1,65 @@
 import logging
+import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
+from etl.audit import log_stage_end, log_stage_start
+
 log = logging.getLogger("etl.steps.07_run_dbt")
 
 
-def run() -> dict:
+def run(execution_id: uuid.UUID | None = None) -> dict:
     """
-    Paso 7: Run dbt
-    
-    Transición: Curated → Marts
-    
-    Responsabilidad:
-    - Ejecutar modelos de dbt
-    - Crear aggregations
-    - Generar exposiciones
-    - Documentación
-    - Tests
-    
+    Paso 7: Run dbt (Curated → Marts + Tests)
     dbt consume ÚNICAMENTE desde Curated.
     """
     log.info("=" * 50)
     log.info("STEP 07: RUN DBT")
     log.info("=" * 50)
     started = time.time()
+    exec_id = execution_id or uuid.uuid4()
+    log_stage_start(exec_id, "engineering_platform", "run_dbt")
 
-    import subprocess
+    venv_dbt = Path(sys.executable).parent / "dbt"
+    dbt_bin = str(venv_dbt) if venv_dbt.exists() else "dbt"
+    dbt_dir = str(Path(__file__).resolve().parent.parent.parent / "dbt" / "engineering_platform")
 
     try:
-        result = subprocess.run(
-            ["dbt", "run"],
+        log.info("  Executing dbt run (%s)...", dbt_bin)
+        run_res = subprocess.run(
+            [dbt_bin, "run"],
             capture_output=True,
             text=True,
-            cwd="dbt/engineering_platform",
+            cwd=dbt_dir,
         )
-        if result.returncode == 0:
-            log.info("  dbt run completed successfully")
-        else:
-            log.warning("  dbt run finished with warnings")
-    except FileNotFoundError:
-        log.warning("  dbt not installed - skipping")
-    except Exception as e:
-        log.error("  dbt error: %s", e)
+        if run_res.returncode != 0:
+            msg = f"dbt run failed:\n{run_res.stdout}\n{run_res.stderr}"
+            log.error(msg)
+            raise RuntimeError(msg)
+        log.info("  dbt run completed successfully")
 
-    elapsed = time.time() - started
-    log.info("Step 07 completed in %.2fs", elapsed)
-    return {"dbt": "completed"}
+        log.info("  Executing dbt test...")
+        test_res = subprocess.run(
+            [dbt_bin, "test"],
+            capture_output=True,
+            text=True,
+            cwd=dbt_dir,
+        )
+        if test_res.returncode != 0:
+            msg = f"dbt test failed:\n{test_res.stdout}\n{test_res.stderr}"
+            log.error(msg)
+            raise RuntimeError(msg)
+        log.info("  dbt test completed successfully (all tests passed)")
+
+        elapsed = time.time() - started
+        log_stage_end(exec_id, "SUCCESS", elapsed)
+        log.info("Step 07 completed in %.2fs", elapsed)
+        return {"dbt": "completed"}
+    except Exception as e:
+        elapsed = time.time() - started
+        log_stage_end(exec_id, "FAILED", elapsed, error_message=str(e))
+        raise

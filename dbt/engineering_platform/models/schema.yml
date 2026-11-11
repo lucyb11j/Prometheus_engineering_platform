@@ -26,3 +26,57 @@ models:
       - name: total_hours
       - name: avg_productivity
       - name: budget_health_pct
+
+  - name: mart_project_performance
+    description: Project-level performance summary combining cost, schedule, risk, and workforce KPIs
+    columns:
+      - name: project_key
+        tests: [not_null, unique]
+      - name: project_id
+        tests: [not_null]
+      - name: total_planned_cost
+        tests: [not_null]
+      - name: total_actual_cost
+        tests: [not_null]
+
+  - name: mart_cost_management
+    description: Cost management mart sliced by vendor and project per month
+    columns:
+      - name: snapshot_date
+        tests: [not_null]
+      - name: dimension_type
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['vendor', 'project']
+
+  - name: mart_maintenance_analytics
+    description: Maintenance analytics mart sliced by equipment, month, and maintenance type
+    columns:
+      - name: dimension_type
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['equipment', 'monthly', 'maintenance_type']
+
+  - name: mart_risk_monitoring
+    description: Risk monitoring mart sliced by project, category, and trend
+    columns:
+      - name: dimension_type
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['project', 'category', 'trend']
+
+  - name: mart_workforce_analytics
+    description: Workforce analytics mart sliced by employee, department, project, and month
+    columns:
+      - name: dimension_type
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['employee', 'department', 'project', 'monthly']

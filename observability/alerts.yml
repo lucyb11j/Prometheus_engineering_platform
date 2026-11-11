@@ -1,0 +1,30 @@
+groups:
+  - name: prometheus_analytics_platform
+    rules:
+      - alert: PapBackendDown
+        expr: up{job="prometheus_backend_api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Backend API de Prometheus Analytics no responde"
+          description: "El servicio backend:8001 lleva más de 1 minuto caído."
+
+      - alert: PapHighApiLatency
+        expr: histogram_quantile(0.95, rate(pap_http_request_duration_seconds_bucket[5m])) > 2.5
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latencia p95 elevada en Backend API"
+          description: "El percentil 95 de respuesta supera 2.5s (objetivo SLA < 3s)."
+
+      - alert: PapApi5xxErrors
+        expr: sum(rate(pap_http_requests_total{status=~"5.."}[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Errores HTTP 5xx detectados en Backend API"
+          description: "Tasa de errores 5xx superior al umbral permitido."
+

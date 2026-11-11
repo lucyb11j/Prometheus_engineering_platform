@@ -59,9 +59,23 @@ docker-compose.override.yml
 # Logs
 *.log
 logs/
+etl/logs/
+
+# dbt compiled artifacts
+dbt/engineering_platform/target/
+dbt/engineering_platform/logs/
+dbt/engineering_platform/dbt_packages/
 
 # ML artifacts
 mlruns/
 mlflow/
 wandb/
 lightning_logs/
+ml/artifacts/
+
+# LaTeX build intermediates
+*.aux
+*.out
+*.toc
+*.fdb_latexmk
+*.fls

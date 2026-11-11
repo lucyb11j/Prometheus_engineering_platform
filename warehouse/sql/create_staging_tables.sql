@@ -1,21 +1,17 @@
 -- ============================================================
--- STAGING SCHEMA - Capa de ingesta temporal
+-- STAGING SCHEMA - Capa de ingesta temporal (1 tabla por entidad)
 -- ============================================================
 -- Propósito: Copia exacta de datos desde APIs, sin validación
 -- Tipos: Todo TEXT (exactamente como llega del origen)
--- Ciclo de vida: TRUNCATE antes de cada carga diaria
--- No tiene: llaves primarias, foreign keys, validaciones
+-- Ciclo de vida: DELETE by source_system antes de cada carga
 -- ============================================================
 
 CREATE SCHEMA IF NOT EXISTS staging;
 
--- ============================================================
--- SCADA - Lecturas de sensores industriales
--- ============================================================
+-- ---- SCADA ----
 DROP TABLE IF EXISTS staging.scada_readings CASCADE;
 CREATE TABLE staging.scada_readings (
     load_id              BIGSERIAL,
-    -- Datos del registro (exactamente como viene de la API)
     equipment_id         TEXT,
     sensor_type          TEXT,
     reading_value        TEXT,
@@ -23,7 +19,6 @@ CREATE TABLE staging.scada_readings (
     reading_timestamp    TEXT,
     quality_flag         TEXT,
     location             TEXT,
-    -- Metadata de auditoría
     batch_id             UUID NOT NULL DEFAULT gen_random_uuid(),
     source_system        TEXT NOT NULL DEFAULT 'scada',
     source_endpoint      TEXT,
@@ -33,14 +28,76 @@ CREATE TABLE staging.scada_readings (
     file_name            TEXT,
     file_row_number      INTEGER
 );
+CREATE INDEX IF NOT EXISTS idx_stg_scada_readings_batch ON staging.scada_readings(batch_id);
 
-CREATE INDEX IF NOT EXISTS idx_scada_batch ON staging.scada_readings(batch_id);
-CREATE INDEX IF NOT EXISTS idx_scada_equipment ON staging.scada_readings(equipment_id);
-CREATE INDEX IF NOT EXISTS idx_scada_timestamp ON staging.scada_readings(reading_timestamp);
+DROP TABLE IF EXISTS staging.scada_equipment CASCADE;
+CREATE TABLE staging.scada_equipment (
+    load_id              BIGSERIAL,
+    equipment_id         TEXT,
+    equipment_name       TEXT,
+    equipment_type       TEXT,
+    location             TEXT,
+    manufacturer         TEXT,
+    install_date         TEXT,
+    status               TEXT,
+    batch_id             UUID NOT NULL DEFAULT gen_random_uuid(),
+    source_system        TEXT NOT NULL DEFAULT 'scada',
+    source_endpoint      TEXT,
+    ingestion_timestamp  TIMESTAMP NOT NULL DEFAULT NOW(),
+    record_hash          TEXT,
+    etl_execution_id     UUID,
+    file_name            TEXT,
+    file_row_number      INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_stg_scada_equipment_batch ON staging.scada_equipment(batch_id);
 
--- ============================================================
--- PRIMAVERA P6 - Actividades de proyectos
--- ============================================================
+DROP TABLE IF EXISTS staging.scada_alerts CASCADE;
+CREATE TABLE staging.scada_alerts (
+    load_id              BIGSERIAL,
+    alert_id             TEXT,
+    equipment_id         TEXT,
+    sensor_type          TEXT,
+    alert_type           TEXT,
+    threshold            TEXT,
+    current_value        TEXT,
+    unit                 TEXT,
+    timestamp            TEXT,
+    severity             TEXT,
+    batch_id             UUID NOT NULL DEFAULT gen_random_uuid(),
+    source_system        TEXT NOT NULL DEFAULT 'scada',
+    source_endpoint      TEXT,
+    ingestion_timestamp  TIMESTAMP NOT NULL DEFAULT NOW(),
+    record_hash          TEXT,
+    etl_execution_id     UUID,
+    file_name            TEXT,
+    file_row_number      INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_stg_scada_alerts_batch ON staging.scada_alerts(batch_id);
+
+-- ---- PRIMAVERA P6 ----
+DROP TABLE IF EXISTS staging.primavera_projects CASCADE;
+CREATE TABLE staging.primavera_projects (
+    load_id              BIGSERIAL,
+    project_id           TEXT,
+    project_name         TEXT,
+    project_type         TEXT,
+    location_id          TEXT,
+    start_date           TEXT,
+    end_date             TEXT,
+    baseline_budget      TEXT,
+    status               TEXT,
+    percent_complete     TEXT,
+    batch_id             UUID NOT NULL DEFAULT gen_random_uuid(),
+    source_system        TEXT NOT NULL DEFAULT 'primavera',
+    source_endpoint      TEXT,
+    ingestion_timestamp  TIMESTAMP NOT NULL DEFAULT NOW(),
+    record_hash          TEXT,
+    etl_execution_id     UUID,
+    file_name            TEXT,
+    file_row_number      INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_stg_primavera_projects_batch ON staging.primavera_projects(batch_id);
+
 DROP TABLE IF EXISTS staging.primavera_activities CASCADE;
 CREATE TABLE staging.primavera_activities (
     load_id              BIGSERIAL,
@@ -56,9 +113,8 @@ CREATE TABLE staging.primavera_activities (
     pct_complete         TEXT,
     predecessor_ids      TEXT,
     is_milestone         TEXT,
-    -- Metadata de auditoría
     batch_id             UUID NOT NULL DEFAULT gen_random_uuid(),
-    source_system        TEXT NOT NULL DEFAULT 'primavera_p6',
+    source_system        TEXT NOT NULL DEFAULT 'primavera',
     source_endpoint      TEXT,
     ingestion_timestamp  TIMESTAMP NOT NULL DEFAULT NOW(),
     record_hash          TEXT,
@@ -66,14 +122,53 @@ CREATE TABLE staging.primavera_activities (
     file_name            TEXT,
     file_row_number      INTEGER
 );
+CREATE INDEX IF NOT EXISTS idx_stg_primavera_activities_batch ON staging.primavera_activities(batch_id);
 
-CREATE INDEX IF NOT EXISTS idx_primavera_batch ON staging.primavera_activities(batch_id);
-CREATE INDEX IF NOT EXISTS idx_primavera_project ON staging.primavera_activities(project_id);
-CREATE INDEX IF NOT EXISTS idx_primavera_activity ON staging.primavera_activities(activity_id);
+DROP TABLE IF EXISTS staging.primavera_locations CASCADE;
+CREATE TABLE staging.primavera_locations (
+    load_id              BIGSERIAL,
+    location_id          TEXT,
+    country              TEXT,
+    region               TEXT,
+    city                 TEXT,
+    site_name            TEXT,
+    batch_id             UUID NOT NULL DEFAULT gen_random_uuid(),
+    source_system        TEXT NOT NULL DEFAULT 'primavera',
+    source_endpoint      TEXT,
+    ingestion_timestamp  TIMESTAMP NOT NULL DEFAULT NOW(),
+    record_hash          TEXT,
+    etl_execution_id     UUID,
+    file_name            TEXT,
+    file_row_number      INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_stg_primavera_locations_batch ON staging.primavera_locations(batch_id);
 
--- ============================================================
--- ERP - Transacciones financieras
--- ============================================================
+DROP TABLE IF EXISTS staging.primavera_risks CASCADE;
+CREATE TABLE staging.primavera_risks (
+    load_id              BIGSERIAL,
+    risk_event_id        TEXT,
+    risk_id              TEXT,
+    risk_name            TEXT,
+    risk_category        TEXT,
+    risk_description     TEXT,
+    project_id           TEXT,
+    probability          TEXT,
+    severity_score       TEXT,
+    impact_cost          TEXT,
+    impact_days          TEXT,
+    risk_date            TEXT,
+    batch_id             UUID NOT NULL DEFAULT gen_random_uuid(),
+    source_system        TEXT NOT NULL DEFAULT 'primavera',
+    source_endpoint      TEXT,
+    ingestion_timestamp  TIMESTAMP NOT NULL DEFAULT NOW(),
+    record_hash          TEXT,
+    etl_execution_id     UUID,
+    file_name            TEXT,
+    file_row_number      INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_stg_primavera_risks_batch ON staging.primavera_risks(batch_id);
+
+-- ---- ERP ----
 DROP TABLE IF EXISTS staging.erp_transactions CASCADE;
 CREATE TABLE staging.erp_transactions (
     load_id              BIGSERIAL,
@@ -81,12 +176,13 @@ CREATE TABLE staging.erp_transactions (
     transaction_type     TEXT,
     project_id           TEXT,
     vendor_id            TEXT,
+    planned_amount       TEXT,
     amount               TEXT,
     currency             TEXT,
     transaction_date     TEXT,
     cost_center          TEXT,
     description          TEXT,
-    -- Metadata de auditoría
+    status               TEXT,
     batch_id             UUID NOT NULL DEFAULT gen_random_uuid(),
     source_system        TEXT NOT NULL DEFAULT 'erp',
     source_endpoint      TEXT,
@@ -96,15 +192,33 @@ CREATE TABLE staging.erp_transactions (
     file_name            TEXT,
     file_row_number      INTEGER
 );
+CREATE INDEX IF NOT EXISTS idx_stg_erp_tx_batch ON staging.erp_transactions(batch_id);
 
-CREATE INDEX IF NOT EXISTS idx_erp_batch ON staging.erp_transactions(batch_id);
-CREATE INDEX IF NOT EXISTS idx_erp_project ON staging.erp_transactions(project_id);
-CREATE INDEX IF NOT EXISTS idx_erp_type ON staging.erp_transactions(transaction_type);
-CREATE INDEX IF NOT EXISTS idx_erp_date ON staging.erp_transactions(transaction_date);
+DROP TABLE IF EXISTS staging.erp_purchase_orders CASCADE;
+CREATE TABLE staging.erp_purchase_orders (
+    load_id              BIGSERIAL,
+    po_id                TEXT,
+    vendor_id            TEXT,
+    project_id           TEXT,
+    order_date           TEXT,
+    expected_delivery    TEXT,
+    actual_delivery      TEXT,
+    total_amount         TEXT,
+    currency             TEXT,
+    status               TEXT,
+    items_count          TEXT,
+    batch_id             UUID NOT NULL DEFAULT gen_random_uuid(),
+    source_system        TEXT NOT NULL DEFAULT 'erp',
+    source_endpoint      TEXT,
+    ingestion_timestamp  TIMESTAMP NOT NULL DEFAULT NOW(),
+    record_hash          TEXT,
+    etl_execution_id     UUID,
+    file_name            TEXT,
+    file_row_number      INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_stg_erp_po_batch ON staging.erp_purchase_orders(batch_id);
 
--- ============================================================
--- MAINTENANCE - Órdenes de trabajo
--- ============================================================
+-- ---- MAINTENANCE ----
 DROP TABLE IF EXISTS staging.maintenance_orders CASCADE;
 CREATE TABLE staging.maintenance_orders (
     load_id              BIGSERIAL,
@@ -118,7 +232,6 @@ CREATE TABLE staging.maintenance_orders (
     downtime_hours       TEXT,
     cost                 TEXT,
     description          TEXT,
-    -- Metadata de auditoría
     batch_id             UUID NOT NULL DEFAULT gen_random_uuid(),
     source_system        TEXT NOT NULL DEFAULT 'maintenance',
     source_endpoint      TEXT,
@@ -128,16 +241,33 @@ CREATE TABLE staging.maintenance_orders (
     file_name            TEXT,
     file_row_number      INTEGER
 );
+CREATE INDEX IF NOT EXISTS idx_stg_maint_orders_batch ON staging.maintenance_orders(batch_id);
 
-CREATE INDEX IF NOT EXISTS idx_maint_batch ON staging.maintenance_orders(batch_id);
-CREATE INDEX IF NOT EXISTS idx_maint_equipment ON staging.maintenance_orders(equipment_id);
-CREATE INDEX IF NOT EXISTS idx_maint_wo ON staging.maintenance_orders(work_order_id);
+DROP TABLE IF EXISTS staging.maintenance_equipment CASCADE;
+CREATE TABLE staging.maintenance_equipment (
+    load_id              BIGSERIAL,
+    equipment_id         TEXT,
+    equipment_name       TEXT,
+    equipment_type       TEXT,
+    location             TEXT,
+    status               TEXT,
+    hours_operated       TEXT,
+    last_maintenance     TEXT,
+    next_scheduled       TEXT,
+    batch_id             UUID NOT NULL DEFAULT gen_random_uuid(),
+    source_system        TEXT NOT NULL DEFAULT 'maintenance',
+    source_endpoint      TEXT,
+    ingestion_timestamp  TIMESTAMP NOT NULL DEFAULT NOW(),
+    record_hash          TEXT,
+    etl_execution_id     UUID,
+    file_name            TEXT,
+    file_row_number      INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_stg_maint_eq_batch ON staging.maintenance_equipment(batch_id);
 
--- ============================================================
--- HR - Registros de recursos humanos
--- ============================================================
-DROP TABLE IF EXISTS staging.hr_records CASCADE;
-CREATE TABLE staging.hr_records (
+-- ---- HR ----
+DROP TABLE IF EXISTS staging.hr_employees CASCADE;
+CREATE TABLE staging.hr_employees (
     load_id              BIGSERIAL,
     employee_id          TEXT,
     full_name            TEXT,
@@ -145,10 +275,9 @@ CREATE TABLE staging.hr_records (
     position             TEXT,
     hire_date            TEXT,
     salary               TEXT,
-    hours_worked         TEXT,
-    overtime_hours       TEXT,
-    attendance_date      TEXT,
-    -- Metadata de auditoría
+    employment_type      TEXT,
+    status               TEXT,
+    location             TEXT,
     batch_id             UUID NOT NULL DEFAULT gen_random_uuid(),
     source_system        TEXT NOT NULL DEFAULT 'hr',
     source_endpoint      TEXT,
@@ -158,27 +287,65 @@ CREATE TABLE staging.hr_records (
     file_name            TEXT,
     file_row_number      INTEGER
 );
+CREATE INDEX IF NOT EXISTS idx_stg_hr_emp_batch ON staging.hr_employees(batch_id);
 
-CREATE INDEX IF NOT EXISTS idx_hr_batch ON staging.hr_records(batch_id);
-CREATE INDEX IF NOT EXISTS idx_hr_employee ON staging.hr_records(employee_id);
-CREATE INDEX IF NOT EXISTS idx_hr_department ON staging.hr_records(department);
-
--- ============================================================
--- PROCUREMENT - Contratos y adquisiciones
--- ============================================================
-DROP TABLE IF EXISTS staging.procurement_contracts CASCADE;
-CREATE TABLE staging.procurement_contracts (
+DROP TABLE IF EXISTS staging.hr_payroll CASCADE;
+CREATE TABLE staging.hr_payroll (
     load_id              BIGSERIAL,
-    contract_id          TEXT,
-    vendor_id            TEXT,
+    payroll_id           TEXT,
+    employee_id          TEXT,
+    pay_period           TEXT,
+    base_salary          TEXT,
+    overtime_hours       TEXT,
+    overtime_pay         TEXT,
+    bonus                TEXT,
+    deductions           TEXT,
+    net_pay              TEXT,
+    payment_date         TEXT,
+    batch_id             UUID NOT NULL DEFAULT gen_random_uuid(),
+    source_system        TEXT NOT NULL DEFAULT 'hr',
+    source_endpoint      TEXT,
+    ingestion_timestamp  TIMESTAMP NOT NULL DEFAULT NOW(),
+    record_hash          TEXT,
+    etl_execution_id     UUID,
+    file_name            TEXT,
+    file_row_number      INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_stg_hr_payroll_batch ON staging.hr_payroll(batch_id);
+
+DROP TABLE IF EXISTS staging.hr_attendance CASCADE;
+CREATE TABLE staging.hr_attendance (
+    load_id              BIGSERIAL,
+    attendance_id        TEXT,
+    employee_id          TEXT,
     project_id           TEXT,
-    contract_type        TEXT,
-    total_amount         TEXT,
-    start_date           TEXT,
-    end_date             TEXT,
+    attendance_date      TEXT,
+    hours_worked         TEXT,
+    overtime_hours       TEXT,
+    productivity_score   TEXT,
     status               TEXT,
-    delivery_date        TEXT,
-    -- Metadata de auditoría
+    check_in             TEXT,
+    check_out            TEXT,
+    location             TEXT,
+    batch_id             UUID NOT NULL DEFAULT gen_random_uuid(),
+    source_system        TEXT NOT NULL DEFAULT 'hr',
+    source_endpoint      TEXT,
+    ingestion_timestamp  TIMESTAMP NOT NULL DEFAULT NOW(),
+    record_hash          TEXT,
+    etl_execution_id     UUID,
+    file_name            TEXT,
+    file_row_number      INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_stg_hr_att_batch ON staging.hr_attendance(batch_id);
+
+-- ---- PROCUREMENT ----
+DROP TABLE IF EXISTS staging.procurement_vendors CASCADE;
+CREATE TABLE staging.procurement_vendors (
+    load_id              BIGSERIAL,
+    vendor_id            TEXT,
+    vendor_name          TEXT,
+    category             TEXT,
+    country              TEXT,
     batch_id             UUID NOT NULL DEFAULT gen_random_uuid(),
     source_system        TEXT NOT NULL DEFAULT 'procurement',
     source_endpoint      TEXT,
@@ -188,10 +355,81 @@ CREATE TABLE staging.procurement_contracts (
     file_name            TEXT,
     file_row_number      INTEGER
 );
+CREATE INDEX IF NOT EXISTS idx_stg_proc_vendors_batch ON staging.procurement_vendors(batch_id);
 
-CREATE INDEX IF NOT EXISTS idx_proc_batch ON staging.procurement_contracts(batch_id);
-CREATE INDEX IF NOT EXISTS idx_proc_contract ON staging.procurement_contracts(contract_id);
-CREATE INDEX IF NOT EXISTS idx_proc_project ON staging.procurement_contracts(project_id);
-CREATE INDEX IF NOT EXISTS idx_proc_vendor ON staging.procurement_contracts(vendor_id);
+DROP TABLE IF EXISTS staging.procurement_contracts CASCADE;
+CREATE TABLE staging.procurement_contracts (
+    load_id              BIGSERIAL,
+    contract_id          TEXT,
+    vendor_id            TEXT,
+    project_id           TEXT,
+    contract_type        TEXT,
+    total_amount         TEXT,
+    paid_amount          TEXT,
+    start_date           TEXT,
+    end_date             TEXT,
+    status               TEXT,
+    description          TEXT,
+    payment_terms        TEXT,
+    batch_id             UUID NOT NULL DEFAULT gen_random_uuid(),
+    source_system        TEXT NOT NULL DEFAULT 'procurement',
+    source_endpoint      TEXT,
+    ingestion_timestamp  TIMESTAMP NOT NULL DEFAULT NOW(),
+    record_hash          TEXT,
+    etl_execution_id     UUID,
+    file_name            TEXT,
+    file_row_number      INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_stg_proc_contracts_batch ON staging.procurement_contracts(batch_id);
 
-COMMENT ON SCHEMA staging IS 'Capa de staging: copia temporal de datos desde APIs. Sin validación, tipos TEXT, se vacía antes de cada carga.';
+DROP TABLE IF EXISTS staging.procurement_tenders CASCADE;
+CREATE TABLE staging.procurement_tenders (
+    load_id              BIGSERIAL,
+    tender_id            TEXT,
+    project_id           TEXT,
+    tender_name          TEXT,
+    open_date            TEXT,
+    close_date           TEXT,
+    award_date           TEXT,
+    status               TEXT,
+    estimated_value      TEXT,
+    bidders_count        TEXT,
+    awarded_vendor       TEXT,
+    batch_id             UUID NOT NULL DEFAULT gen_random_uuid(),
+    source_system        TEXT NOT NULL DEFAULT 'procurement',
+    source_endpoint      TEXT,
+    ingestion_timestamp  TIMESTAMP NOT NULL DEFAULT NOW(),
+    record_hash          TEXT,
+    etl_execution_id     UUID,
+    file_name            TEXT,
+    file_row_number      INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_stg_proc_tenders_batch ON staging.procurement_tenders(batch_id);
+
+DROP TABLE IF EXISTS staging.procurement_deliveries CASCADE;
+CREATE TABLE staging.procurement_deliveries (
+    load_id              BIGSERIAL,
+    delivery_id          TEXT,
+    contract_id          TEXT,
+    vendor_id            TEXT,
+    project_id           TEXT,
+    material             TEXT,
+    quantity             TEXT,
+    unit                 TEXT,
+    order_date           TEXT,
+    expected_date        TEXT,
+    actual_date          TEXT,
+    status               TEXT,
+    inspection_status    TEXT,
+    batch_id             UUID NOT NULL DEFAULT gen_random_uuid(),
+    source_system        TEXT NOT NULL DEFAULT 'procurement',
+    source_endpoint      TEXT,
+    ingestion_timestamp  TIMESTAMP NOT NULL DEFAULT NOW(),
+    record_hash          TEXT,
+    etl_execution_id     UUID,
+    file_name            TEXT,
+    file_row_number      INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_stg_proc_deliveries_batch ON staging.procurement_deliveries(batch_id);
+
+COMMENT ON SCHEMA staging IS 'Capa de staging: copia temporal por entidad desde APIs. Sin validación, tipos TEXT, se limpia antes de cada carga.';

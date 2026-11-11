@@ -22,9 +22,9 @@ def _insert_audit_log(conn, pipeline: str, status: str, rows: int, error: str | 
     with conn.cursor() as cur:
         cur.execute(
             """INSERT INTO audit.etl_execution_log
-               (pipeline_name, start_time, end_time, status, rows_processed, error_message)
-               VALUES (%s, %s, %s, %s, %s, %s)""",
-            (pipeline, datetime.now(), datetime.now(), status, rows, error),
+               (pipeline_name, stage_name, started_at, completed_at, status, records_processed, error_message)
+               VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+            (pipeline, "load_trusted", datetime.now(), datetime.now(), status, rows, error),
         )
         conn.commit()
 

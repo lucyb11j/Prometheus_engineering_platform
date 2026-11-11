@@ -1,0 +1,321 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{geometry}
+\geometry{left=2cm, right=2cm, top=2.5cm, bottom=2.5cm}
+\usepackage{pdflscape}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=blue,
+    urlcolor=blue,
+    citecolor=blue,
+    pdftitle={Diccionario de la EDT y Diagrama WBS - Prometheus Analytics Platform},
+    pdfauthor={Analytics Engineering Team},
+}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{trees, shapes, positioning, arrows.meta, calc}
+\usepackage{caption}
+
+% Colores Corporativos
+\definecolor{primaryblue}{RGB}{0,82,136}
+\definecolor{secondaryblue}{RGB}{30,144,255}
+\definecolor{darkgray}{RGB}{64,64,64}
+\definecolor{lightgray}{RGB}{245,245,245}
+
+% Ajuste de espaciado de columnas para evitar desbordes de margen
+\setlength{\tabcolsep}{4pt}
+
+% Encabezado y Pie de Pagina
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{primaryblue}{\scriptsize Prometheus Analytics Platform}}
+\fancyhead[R]{\textcolor{primaryblue}{\scriptsize Diccionario de la EDT / WBS - PMBOK}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Titulos
+\titleformat{\section}{\Large\bfseries\color{primaryblue}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{darkgray}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{darkgray}}{\thesubsubsection}{1em}{}
+
+\begin{document}
+
+\begin{center}
+    {\Huge\bfseries\color{primaryblue} DICCIONARIO DE LA EDT}\\[0.3cm]
+    {\LARGE\bfseries\color{darkgray} (WBS DICTIONARY \& GRAPHICAL WBS)}\\[0.2cm]
+    {\Large\color{primaryblue} Prometheus Analytics Platform (PAP)}\\[0.5cm]
+    \textbf{Estándar:} PMI / PMBOK 7th Edition -- Estructura de Desglose del Trabajo\\[0.2cm]
+    \textbf{Versión:} 1.0 \quad | \quad \textbf{Fecha:} Octubre 2026
+\end{center}
+
+\vspace{0.5cm}
+
+\begin{table}[h!]
+\centering
+\caption{Control del documento}\label{tab:control-documento}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|p{3.5cm}|p{5cm}|p{4cm}|p{3cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Rol}} & \textcolor{white}{\textbf{Nombre y Cargo}} & \textcolor{white}{\textbf{Área / Organización}} & \textcolor{white}{\textbf{Fecha}} \\ \hline
+\textbf{Preparado por:} & PMO / Project Planner & Gestión de Proyectos & 17/10/2026 \\ \hline
+\textbf{Revisado por:} & Technical Project Manager & Analytics Engineering & 19/10/2026 \\ \hline
+\textbf{Aprobado por:} & Sponsor Ejecutivo & Vicepresidencia de Operaciones & 21/10/2026 \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Introducción y Estructura de Desglose}
+El presente documento contiene la definición detallada de todos los paquetes de trabajo de la Estructura de Desglose del Trabajo (EDT/WBS) del proyecto \textbf{Prometheus Analytics Platform}, organizados jerárquicamente en 8 paquetes principales de nivel 2 y sus correspondientes cuentas de control y componentes de nivel 3.
+
+% Pagina Horizontal para el Grafico TikZ de la WBS
+\begin{landscape}
+\section{Estructura Gráfica de la EDT (WBS Chart)}
+\vspace{-0.5cm}
+\begin{center}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\begin{tikzpicture}[
+    level 1/.style={sibling distance=3cm, level distance=2.2cm},
+    level 2/.style={sibling distance=2.6cm, level distance=2.6cm},
+    edge from parent/.style={draw=primaryblue, thick, -{Stealth[scale=0.8]}},
+    rootnode/.style={rectangle, draw=primaryblue, fill=primaryblue!20, text=primaryblue, font=\bfseries\small, minimum width=3.8cm, minimum height=1.1cm, rounded corners, align=center},
+    l1node/.style={rectangle, draw=primaryblue, fill=lightgray, text=black, font=\scriptsize\bfseries, minimum width=2.7cm, minimum height=1cm, rounded corners, align=center},
+    l2node/.style={rectangle, draw=darkgray, fill=white, text=black, font=\tiny, text width=2.6cm, minimum width=2.6cm, minimum height=0.9cm, align=center}
+]
+
+\node[rootnode] {1.0 Prometheus Analytics\\Platform (PAP)}
+    child { node[l1node] {1.1 Gestión del\\Proyecto}
+        child { node[l2node] {1.1.1 Project Charter\\1.1.2 Cronograma y Costos\\1.1.3 Gestión de Riesgos} }
+    }
+    child { node[l1node] {1.2 Arquitectura\\y Diseño}
+        child { node[l2node] {1.2.1 Doc. Arquitectura C4\\1.2.2 Modelo de Seguridad IAM\\1.2.3 Especificación API} }
+    }
+    child { node[l1node] {1.3 Framework\\de Ingesta ETL}
+        child { node[l2node] {1.3.1 Pipelines ERP Batch\\1.3.2 Conectores Hojas Cálculo\\1.3.3 Módulo Calidad de Datos} }
+    }
+    child { node[l1node] {1.4 Data\\Warehouse}
+        child { node[l2node] {1.4.1 Modelo Estrella dbt\\1.4.2 Dimensiones SCD 2\\1.4.3 Fact Tables Proyectos} }
+    }
+    child { node[l1node] {1.5 Analítica\\y BI}
+        child { node[l2node] {1.5.1 Dashboard Ejecutivo\\1.5.2 Módulo Costos/Desvíos\\1.5.3 Analítica de Maquinaria} }
+    }
+    child { node[l1node] {1.6 Machine\\Learning}
+        child { node[l2node] {1.6.1 Forecast Sobrecostos\\1.6.2 Modelo RUL Mantenimiento\\1.6.3 Registro MLflow} }
+    }
+    child { node[l1node] {1.7 Portal Web\\Corporativo}
+        child { node[l2node] {1.7.1 Frontend React/Next\\1.7.2 Backend FastAPI\\1.7.3 Exportador PDF/Excel} }
+    }
+    child { node[l1node] {1.8 Despliegue\\y Pruebas}
+        child { node[l2node] {1.8.1 Pipelines CI/CD\\1.8.2 Pruebas QA \& PenTest\\1.8.3 Capacitación y Pase Prod.} }
+    };
+\end{tikzpicture}
+\end{center}
+\end{landscape}
+
+\section{Diccionario de la EDT: Fichas de Paquetes de Trabajo}
+
+% Ficha 1.1
+\subsection{EDT 1.1: Gestión del Proyecto}
+\begin{longtable}{|p{4.5cm}|p{10.5cm}|}
+\caption{Ficha del paquete de trabajo EDT 1.1: Gestión del Proyecto}\label{tab:edt-1-1}\\
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Campo}} & \textcolor{white}{\textbf{Detalle del Paquete de Trabajo}} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Campo}} & \textcolor{white}{\textbf{Detalle del Paquete de Trabajo}} \\ \hline
+\endhead
+\hline
+\endfoot
+\textbf{Código del Entregable (WBS ID)} & \textbf{1.1 (Cuentas 1.1.1, 1.1.2, 1.1.3)} \\ \hline
+\textbf{Nombre del Paquete de Trabajo} & Gestión del Proyecto (Project Management \& Governance) \\ \hline
+\textbf{Cuenta de Control} & CC-PM-01 \\ \hline
+\textbf{Líder Responsable} & Lead Project Manager / PMO \\ \hline
+\textbf{Descripción del Trabajo} & Planificación, seguimiento del cronograma, control presupuestario de valor ganado (EVM), gestión del registro de riesgos y facilitación de ceremonias ágiles/comités de seguimiento. \\ \hline
+\textbf{Entregables Asociados} & Project Charter, Plan de Gestión de Proyecto, Informes de Avance Quincenales, Matriz de Riesgos actualizada y Acta de Cierre. \\ \hline
+\textbf{Criterios de Aceptación} & Aprobación formal por parte del Comité Directivo con variaciones de cronograma (SPI) y costo (CPI) entre $0.95$ y $1.05$. \\ \hline
+\textbf{Recursos Asignados} & 1 Project Manager Senior (100\%), 1 Agile Coach / Scrum Master (50\%). \\ \hline
+\textbf{Duración Estimada} & 24 semanas continuas a lo largo de todo el proyecto. \\ \hline
+\end{longtable}
+
+% Ficha 1.2
+\subsection{EDT 1.2: Arquitectura y Diseño Técnico}
+\begin{longtable}{|p{4.5cm}|p{10.5cm}|}
+\caption{Ficha del paquete de trabajo EDT 1.2: Arquitectura y Diseño Técnico}\label{tab:edt-1-2}\\
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Campo}} & \textcolor{white}{\textbf{Detalle del Paquete de Trabajo}} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Campo}} & \textcolor{white}{\textbf{Detalle del Paquete de Trabajo}} \\ \hline
+\endhead
+\hline
+\endfoot
+\textbf{Código del Entregable (WBS ID)} & \textbf{1.2 (Cuentas 1.2.1, 1.2.2, 1.2.3)} \\ \hline
+\textbf{Nombre del Paquete de Trabajo} & Arquitectura de Software, Datos y Ciberseguridad \\ \hline
+\textbf{Cuenta de Control} & CC-ENG-01 \\ \hline
+\textbf{Líder Responsable} & Principal Solutions Architect \\ \hline
+\textbf{Descripción del Trabajo} & Diseño del modelo C4, diagramas de topología cloud, diseño de arquitectura de microservicios e interfaces de programación REST/GraphQL, diseño de autenticación SSO y roles RBAC. \\ \hline
+\textbf{Entregables Asociados} & Arquitectura de Referencia (ADD), OpenAPI Specs (Swagger) y Matriz de Políticas IAM y Cifrado. \\ \hline
+\textbf{Criterios de Aceptación} & Validación y firma formal por parte de los Comités de Ciberseguridad y Arquitectura Empresarial. \\ \hline
+\textbf{Recursos Asignados} & 1 Arquitecto Cloud/Datos (100\%), 1 Ingeniero de Ciberseguridad (50\%). \\ \hline
+\textbf{Duración Estimada} & 4 semanas (Semanas 1 a 4). \\ \hline
+\end{longtable}
+
+% Ficha 1.3
+\subsection{EDT 1.3: Framework de Ingesta y Pipelines ETL}
+\begin{longtable}{|p{4.5cm}|p{10.5cm}|}
+\caption{Ficha del paquete de trabajo EDT 1.3: Framework de Ingesta y Pipelines ETL}\label{tab:edt-1-3}\\
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Campo}} & \textcolor{white}{\textbf{Detalle del Paquete de Trabajo}} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Campo}} & \textcolor{white}{\textbf{Detalle del Paquete de Trabajo}} \\ \hline
+\endhead
+\hline
+\endfoot
+\textbf{Código del Entregable (WBS ID)} & \textbf{1.3 (Cuentas 1.3.1, 1.3.2, 1.3.3)} \\ \hline
+\textbf{Nombre del Paquete de Trabajo} & Desarrollo de Pipelines de Ingestión y Calidad de Datos \\ \hline
+\textbf{Cuenta de Control} & CC-DAT-01 \\ \hline
+\textbf{Líder Responsable} & Lead Data Engineer \\ \hline
+\textbf{Descripción del Trabajo} & Construcción de DAGs en Apache Airflow para extracción automatizada de bases ERP, conectores para ingestion de archivos de obra, y validaciones de schema y reglas con Great Expectations. \\ \hline
+\textbf{Entregables Asociados} & Repositorio de pipelines ETL versionados, suite de tests de calidad de datos, y logs centralizados de ejecución. \\ \hline
+\textbf{Criterios de Aceptación} & Ingesta sin fallos de las 45 planillas históricas y ejecución de carga diaria completada antes de las 05:00 AM con tasa de error $< 0.1\%$. \\ \hline
+\textbf{Recursos Asignados} & 2 Data Engineers Senior (100\%). \\ \hline
+\textbf{Duración Estimada} & 6 semanas (Semanas 3 a 8). \\ \hline
+\end{longtable}
+
+% Ficha 1.4
+\subsection{EDT 1.4: Data Warehouse y Modelado Dimensional}
+\begin{longtable}{|p{4.5cm}|p{10.5cm}|}
+\caption{Ficha del paquete de trabajo EDT 1.4: Data Warehouse y Modelado Dimensional}\label{tab:edt-1-4}\\
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Campo}} & \textcolor{white}{\textbf{Detalle del Paquete de Trabajo}} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Campo}} & \textcolor{white}{\textbf{Detalle del Paquete de Trabajo}} \\ \hline
+\endhead
+\hline
+\endfoot
+\textbf{Código del Entregable (WBS ID)} & \textbf{1.4 (Cuentas 1.4.1, 1.4.2, 1.4.3)} \\ \hline
+\textbf{Nombre del Paquete de Trabajo} & Modelado y Despliegue del Data Warehouse Empresarial \\ \hline
+\textbf{Cuenta de Control} & CC-DAT-02 \\ \hline
+\textbf{Líder Responsable} & Analytics Engineer Specialist \\ \hline
+\textbf{Descripción del Trabajo} & Definición y construcción del modelo dimensional en estrella en dbt; implementación de dimensiones conformadas (Dim\_Tiempo, Dim\_Proyecto, Dim\_Equipo) con soporte de SCD Tipo 2 y tablas de hechos (Fact\_Costos, Fact\_Mantenimiento, Fact\_Avance). \\ \hline
+\textbf{Entregables Asociados} & Modelos dbt compilados, catálogo de datos documentado y esquemas desplegados en PostgreSQL/Cloud DW. \\ \hline
+\textbf{Criterios de Aceptación} & Cuadre contable al 100\% de las tablas de hechos contra los balances oficiales del ERP del año en curso. \\ \hline
+\textbf{Recursos Asignados} & 1 Analytics Engineer (100\%), 1 Database Administrator (50\%). \\ \hline
+\textbf{Duración Estimada} & 6 semanas (Semanas 6 a 11). \\ \hline
+\end{longtable}
+
+% Ficha 1.5
+\subsection{EDT 1.5: Inteligencia de Negocios y Dashboards}
+\begin{longtable}{|p{4.5cm}|p{10.5cm}|}
+\caption{Ficha del paquete de trabajo EDT 1.5: Inteligencia de Negocios y Dashboards}\label{tab:edt-1-5}\\
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Campo}} & \textcolor{white}{\textbf{Detalle del Paquete de Trabajo}} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Campo}} & \textcolor{white}{\textbf{Detalle del Paquete de Trabajo}} \\ \hline
+\endhead
+\hline
+\endfoot
+\textbf{Código del Entregable (WBS ID)} & \textbf{1.5 (Cuentas 1.5.1, 1.5.2, 1.5.3)} \\ \hline
+\textbf{Nombre del Paquete de Trabajo} & Cuadros de Mando Ejecutivos y Analítica Operativa \\ \hline
+\textbf{Cuenta de Control} & CC-BI-01 \\ \hline
+\textbf{Líder Responsable} & BI Lead Developer \\ \hline
+\textbf{Descripción del Trabajo} & Desarrollo de tableros de control interactivos para Alta Dirección, Jefaturas de Obra y Mantenimiento; visualización de métricas CPI/SPI, curvas de costos reales vs planificados y mapas de calor de maquinaria. \\ \hline
+\textbf{Entregables Asociados} & Dashboards desplegados y operativos con filtros dinámicos, exportación de reportes ejecutivos. \\ \hline
+\textbf{Criterios de Aceptación} & Aprobación de la experiencia de usuario (UX) por los Stakeholders clave con tiempo de renderizado $\leq 2.0$ segundos. \\ \hline
+\textbf{Recursos Asignados} & 2 BI Developers (100\%), 1 Diseñador UX/UI (50\%). \\ \hline
+\textbf{Duración Estimada} & 6 semanas (Semanas 9 a 14). \\ \hline
+\end{longtable}
+
+% Ficha 1.6
+\subsection{EDT 1.6: Modelos Predictivos y Machine Learning}
+\begin{longtable}{|p{4.5cm}|p{10.5cm}|}
+\caption{Ficha del paquete de trabajo EDT 1.6: Modelos Predictivos y Machine Learning}\label{tab:edt-1-6}\\
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Campo}} & \textcolor{white}{\textbf{Detalle del Paquete de Trabajo}} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Campo}} & \textcolor{white}{\textbf{Detalle del Paquete de Trabajo}} \\ \hline
+\endhead
+\hline
+\endfoot
+\textbf{Código del Entregable (WBS ID)} & \textbf{1.6 (Cuentas 1.6.1, 1.6.2, 1.6.3)} \\ \hline
+\textbf{Nombre del Paquete de Trabajo} & Analítica Avanzada, Modelos de Forecast y MLOps \\ \hline
+\textbf{Cuenta de Control} & CC-ML-01 \\ \hline
+\textbf{Líder Responsable} & Senior Data Scientist \\ \hline
+\textbf{Descripción del Trabajo} & Entrenamiento y validación de modelos de pronóstico de costos futuros y algoritmos predictivos de Remaining Useful Life (RUL) de componentes críticos; empaquetado de modelos en MLflow y creación de APIs de inferencia. \\ \hline
+\textbf{Entregables Asociados} & Pipelines de entrenamiento en Python, modelos registrados en MLflow Registry y servicio de predicción REST API. \\ \hline
+\textbf{Criterios de Aceptación} & Error porcentual absoluto medio (MAPE) $\leq 6.5\%$ en predicción presupuestaria y detección de anomalías de telemetría validada por ingeniería mecánica. \\ \hline
+\textbf{Recursos Asignados} & 1 Senior Data Scientist (100\%), 1 MLOps Engineer (50\%). \\ \hline
+\textbf{Duración Estimada} & 6 semanas (Semanas 12 a 17). \\ \hline
+\end{longtable}
+
+% Ficha 1.7
+\subsection{EDT 1.7: Portal Web Corporativo PAP}
+\begin{longtable}{|p{4.5cm}|p{10.5cm}|}
+\caption{Ficha del paquete de trabajo EDT 1.7: Portal Web Corporativo PAP}\label{tab:edt-1-7}\\
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Campo}} & \textcolor{white}{\textbf{Detalle del Paquete de Trabajo}} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Campo}} & \textcolor{white}{\textbf{Detalle del Paquete de Trabajo}} \\ \hline
+\endhead
+\hline
+\endfoot
+\textbf{Código del Entregable (WBS ID)} & \textbf{1.7 (Cuentas 1.7.1, 1.7.2, 1.7.3)} \\ \hline
+\textbf{Nombre del Paquete de Trabajo} & Desarrollo de la Aplicación Web Empresarial \\ \hline
+\textbf{Cuenta de Control} & CC-DEV-01 \\ \hline
+\textbf{Líder Responsable} & Fullstack Tech Lead \\ \hline
+\textbf{Descripción del Trabajo} & Desarrollo del portal web unificado en React/Next.js y FastAPI; integración del catálogo de reportes, administración de perfiles de usuario, notificaciones y generador automatizado de reportes ejecutivos en PDF. \\ \hline
+\textbf{Entregables Asociados} & Código fuente en monorepo, contenedores Docker productivos y documentación técnica de APIs. \\ \hline
+\textbf{Criterios de Aceptación} & Funcionamiento responsivo, soporte multilingüe inicial y auditoría Lighthouse con puntaje $\geq 90$ en accesibilidad y rendimiento. \\ \hline
+\textbf{Recursos Asignados} & 1 Frontend Engineer (100\%), 1 Backend Engineer (100\%). \\ \hline
+\textbf{Duración Estimada} & 8 semanas (Semanas 10 a 17). \\ \hline
+\end{longtable}
+
+% Ficha 1.8
+\subsection{EDT 1.8: Despliegue, Calidad y Transición Operativa}
+\begin{longtable}{|p{4.5cm}|p{10.5cm}|}
+\caption{Ficha del paquete de trabajo EDT 1.8: Despliegue, Calidad y Transición Operativa}\label{tab:edt-1-8}\\
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Campo}} & \textcolor{white}{\textbf{Detalle del Paquete de Trabajo}} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Campo}} & \textcolor{white}{\textbf{Detalle del Paquete de Trabajo}} \\ \hline
+\endhead
+\hline
+\endfoot
+\textbf{Código del Entregable (WBS ID)} & \textbf{1.8 (Cuentas 1.8.1, 1.8.2, 1.8.3)} \\ \hline
+\textbf{Nombre del Paquete de Trabajo} & QA, Pruebas de Carga, Puesta en Producción y Capacitación \\ \hline
+\textbf{Cuenta de Control} & CC-OPS-01 \\ \hline
+\textbf{Líder Responsable} & DevOps \& QA Lead \\ \hline
+\textbf{Descripción del Trabajo} & Ejecución de pruebas de carga concurrentes (k6), análisis estático de código (SonarQube), despliegue productivo automatizado vía GitHub Actions, redacción de manuales operativos y dictado de talleres de formación. \\ \hline
+\textbf{Entregables Asociados} & Informe de certificación QA/PenTest, manual de operaciones (Runbook), grabaciones de capacitación y actas de aceptación. \\ \hline
+\textbf{Criterios de Aceptación} & 0 defectos críticos/bloqueantes en producción y conformidad de pase a producción firmada por el Sponsor. \\ \hline
+\textbf{Recursos Asignados} & 1 DevOps Engineer (100\%), 1 QA Engineer (100\%), 1 Formador/Capacitador (50\%). \\ \hline
+\textbf{Duración Estimada} & 6 semanas (Semanas 18 a 23). \\ \hline
+\end{longtable}
+
+\vspace{0.8cm}
+\noindent\begin{tabular}{cc}
+\rule{7.5cm}{0.4pt} & \rule{7.5cm}{0.4pt} \\
+\textbf{Aprobado por: PMO Lead} & \textbf{Aprobado por: Lead Project Manager} \\
+Oficina de Gestión de Proyectos & Project Manager -- PAP
+\end{tabular}
+
+\end{document}

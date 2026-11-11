@@ -93,7 +93,7 @@ class PostgresRepository(IngestionRepository):
                         row.append(i + 1)
                     else:
                         val = record.get(col)
-                        row.append(str(val) if val is not None else "")
+                        row.append(str(val) if val not in (None, "") else None)
                 rows_to_insert.append(row)
 
             with conn.cursor() as cur:
@@ -125,6 +125,25 @@ class PostgresRepository(IngestionRepository):
             cur.execute(statement, params)
             conn.commit()
             return cur.rowcount
+
+    def cleanup_staging(self, table_name: str, source_system: str | None = None) -> int:
+        import re
+        if not re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_]*\.[a-zA-Z_][a-zA-Z0-9_]*", table_name):
+            raise ValueError(f"Invalid table name: {table_name}")
+        conn = self._get_connection()
+        try:
+            with conn.cursor() as cur:
+                if source_system:
+                    cur.execute(f"DELETE FROM {table_name} WHERE source_system = %s", (source_system,))
+                else:
+                    cur.execute(f"TRUNCATE TABLE {table_name}")
+                deleted = cur.rowcount
+            conn.commit()
+            return deleted if deleted >= 0 else 0
+        except Exception as e:
+            conn.rollback()
+            log.error("Error cleaning up staging table %s: %s", table_name, e)
+            raise
 
     def health_check(self) -> bool:
         try:

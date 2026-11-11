@@ -1,0 +1,280 @@
+export type Role = "Admin" | "Executive" | "Director" | "Analyst" | "Engineer";
+
+export interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+  message: string;
+}
+
+export interface TokenData {
+  access_token: string;
+  token_type: string;
+  expires_in_minutes: number;
+  role: Role;
+  username: string;
+}
+
+export interface UserOut {
+  user_id: number;
+  username: string;
+  email: string;
+  full_name: string;
+  role: Role;
+  is_active: boolean;
+  created_at: string;
+  last_login_at: string | null;
+}
+
+export interface DataSourceOut {
+  source_id: number;
+  name: string;
+  source_type: string;
+  description: string | null;
+  connection_config: Record<string, unknown>;
+  is_enabled: boolean;
+  last_status: string | null;
+  last_checked_at: string | null;
+  last_error: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export interface ConnectionTestResult {
+  source_id: number;
+  source_name: string;
+  source_type: string;
+  ok: boolean;
+  latency_ms: number;
+  detail: string;
+}
+
+export interface SourcePreviewResult {
+  source_id: number;
+  source_name: string;
+  row_count: number;
+  records: Record<string, unknown>[];
+}
+
+export interface EtlExecutionOut {
+  execution_id: string;
+  pipeline_name: string;
+  stage_name: string;
+  source_system: string | null;
+  status: string;
+  started_at: string;
+  completed_at: string | null;
+  duration_seconds: number | null;
+  records_processed: number;
+  records_rejected: number;
+  error_message: string | null;
+}
+
+export interface DataQualityLogOut {
+  check_id: number;
+  source_system: string;
+  table_name: string;
+  check_name: string;
+  check_type: string;
+  total_records: number;
+  passed_records: number;
+  failed_records: number;
+  pass_rate: number | null;
+  status: string;
+  checked_at: string;
+}
+
+export interface ExecutiveSummaryOut {
+  snapshot_date: string | null;
+  total_projects: number;
+  active_projects: number;
+  total_budget: number;
+  total_actual_cost: number;
+  total_planned_cost: number;
+  avg_spi: number;
+  avg_risk_score: number;
+  total_hours_worked: number;
+  total_maintenance_cost: number;
+}
+
+export interface ProjectDashboardOut {
+  project_key: number;
+  project_id: string;
+  project_name: string;
+  project_type: string | null;
+  status: string;
+  budget: number;
+  total_planned_cost: number;
+  total_actual_cost: number;
+  total_cost_variance: number;
+  avg_spi: number;
+  latest_actual_progress: number;
+  latest_planned_progress: number;
+  performance_status: string;
+}
+
+export interface PaginatedRowsOut {
+  total: number;
+  limit: number;
+  offset: number;
+  items: Record<string, unknown>[];
+}
+
+export interface PortfolioTrendsOut {
+  monthly_costs: { period: string; planned_cost: number; actual_cost: number }[];
+  risk_distribution: { level: string; count: number; total_impact: number }[];
+  cost_by_type: { project_type: string; budget: number; actual_cost: number }[];
+}
+
+export interface ProjectDetailOut {
+  project: {
+    project_key: number;
+    project_id: string;
+    project_name: string;
+    project_type: string | null;
+    status: string;
+    budget: number;
+    location_city: string | null;
+    location_country: string | null;
+    total_planned_cost: number;
+    total_actual_cost: number;
+    total_cost_variance: number;
+    avg_spi: number;
+    cpi: number;
+    performance_status: string;
+    latest_actual_progress: number;
+    latest_planned_progress: number;
+    risk_count: number;
+    employee_count: number;
+    total_hours_worked: number;
+  };
+  schedule_curve: { period: string; planned_progress: number; actual_progress: number; spi: number }[];
+  monthly_costs: { period: string; planned_cost: number; actual_cost: number; cost_variance: number }[];
+  vendor_breakdown: { vendor_name: string; vendor_category: string; actual_cost: number }[];
+  risks: {
+    risk_id: string;
+    risk_name: string;
+    risk_category: string;
+    probability: number;
+    severity_score: number;
+    impact_cost: number;
+    impact_days: number;
+    risk_score: number;
+    computed_risk_level: string;
+  }[];
+  workforce: {
+    employee_id: string;
+    full_name: string;
+    department: string;
+    role: string;
+    hours_worked: number;
+    avg_productivity: number;
+  }[];
+}
+
+export interface DomainAnalyticsOut {
+  summary: Record<string, number>;
+  breakdown: Record<string, unknown>[];
+  items: Record<string, unknown>[];
+}
+
+export interface PortfolioForecastOut {
+  summary: {
+    total_budget: number;
+    total_predicted_eac: number;
+    projected_portfolio_overrun: number;
+    delayed_projects_count: number;
+    high_risk_equipment_count: number;
+    total_risk_emv: number;
+  };
+  cost_forecasts: {
+    project_id: string;
+    project_name: string;
+    budget: number;
+    actual_cost_to_date: number;
+    cpi: number;
+    predicted_eac: number;
+    projected_overrun: number;
+    projected_overrun_pct: number;
+    monthly_burn_slope: number;
+    model_type: string;
+    cost_risk_status: string;
+  }[];
+  schedule_forecasts: {
+    project_id: string;
+    project_name: string;
+    current_progress_pct: number;
+    planned_progress_pct: number;
+    avg_spi: number;
+    estimated_delay_days: number;
+    schedule_status: string;
+  }[];
+  equipment_failures: {
+    equipment_id: string;
+    equipment_name: string;
+    equipment_type: string;
+    event_count: number;
+    corrective_count: number;
+    total_downtime_hours: number;
+    failure_probability: number;
+    failure_risk_tier: string;
+    estimated_next_30d_downtime: number;
+    recommended_action: string;
+  }[];
+  risk_scores: {
+    risk_id: string;
+    project_id: string;
+    project_name: string;
+    risk_name: string;
+    risk_category: string;
+    risk_level: string;
+    emv_cost: number;
+    emv_days: number;
+    ml_risk_index: number;
+    recommended_mitigation: string;
+  }[];
+}
+
+export interface ProjectForecastDetailOut {
+  project_id: string;
+  project_name: string;
+  budget: number;
+  cpi: number;
+  predicted_eac: number;
+  slope_per_month: number;
+  model_type: string;
+  historical: { period: string; planned_cost: number; actual_cost: number }[];
+  forecast: { period: string; predicted_cost: number; lower_bound: number; upper_bound: number }[];
+}
+
+export interface MlModelMeta {
+  model_name: string;
+  version: number;
+  algorithm: string;
+  sample_count: number;
+  metrics: Record<string, number>;
+  feature_importances: Record<string, number>;
+  trained_at: string;
+  monitoring_status: string;
+}
+
+export interface MlStatusOut {
+  models: MlModelMeta[];
+  project_insights: {
+    project_id: string;
+    project_name: string;
+    predicted_overrun_pct: number;
+    delay_probability: number;
+    ml_alert_level: string;
+  }[];
+  scada_anomalies: {
+    equipment_id: string;
+    sensor_type: string;
+    reading_value: number;
+    unit: string;
+    z_score: number;
+    anomaly_score: number;
+    reading_timestamp: string;
+    severity: string;
+  }[];
+}
+

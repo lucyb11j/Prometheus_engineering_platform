@@ -1,0 +1,1179 @@
+\documentclass[11pt,a4paper]{article}
+
+% ============================================================
+% PAQUETES NECESARIOS
+% ============================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{geometry}
+\geometry{left=2cm, right=2cm, top=2.5cm, bottom=2.5cm}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=blue,
+    urlcolor=blue,
+    citecolor=blue,
+    pdftitle={Project Charter - Prometheus Analytics Platform},
+    pdfauthor={Analytics Engineering Team},
+}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{shapes, arrows, positioning}
+\usepackage{caption}
+
+% ============================================================
+% COLORES CORPORATIVOS
+% ============================================================
+\definecolor{primaryblue}{RGB}{0,82,136}
+\definecolor{darkgray}{RGB}{64,64,64}
+\definecolor{lightgray}{RGB}{240,240,240}
+
+% ============================================================
+% ESTILOS DE ENCABEZADO Y PIE DE PAGINA
+% ============================================================
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{primaryblue}{\scriptsize Prometheus Analytics Platform}}
+\fancyhead[R]{\textcolor{primaryblue}{\scriptsize Project Charter - PMBOK}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% ============================================================
+% TITULOS - Numeración automática por LaTeX
+% ============================================================
+\titleformat{\section}
+  {\Large\bfseries\color{primaryblue}}{\thesection}{1em}{}
+\titleformat{\subsection}
+  {\large\bfseries\color{darkgray}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}
+  {\normalsize\bfseries\color{darkgray}}{\thesubsubsection}{1em}{}
+
+% ============================================================
+% INICIO DEL DOCUMENTO
+% ============================================================
+\begin{document}
+
+% ============================================================
+% PORTADA
+% ============================================================
+\begin{titlepage}
+\centering
+\vspace*{1.5cm}
+
+{\Huge\bfseries\textcolor{primaryblue}{PROJECT CHARTER}\\[0.4cm]}
+{\Large\bfseries\textcolor{primaryblue}{ACTA DE CONSTITUCI\'ON DEL PROYECTO}\\[0.8cm]}
+
+\vspace{0.8cm}
+
+{\LARGE\textcolor{darkgray}{Prometheus Analytics Platform (PAP)}\\[0.3cm]}
+{\large\textcolor{darkgray}{Enterprise Infrastructure Predictive Control Tower}\\[1.5cm]}
+
+\begin{tikzpicture}
+\node[draw=primaryblue, thick, rounded corners, minimum width=12cm, minimum height=6cm, fill=lightgray] {
+\begin{minipage}{11cm}
+\centering
+\vspace{0.3cm}
+{\normalsize\textbf{Informaci\'on del Documento}}
+\vspace{0.3cm}
+
+\begin{tabular}{ll}
+\textbf{Nombre:} & Prometheus Analytics Platform (PAP) \\
+\textbf{Tipo:} & Project Charter (PMBOK) \\
+\textbf{Metodolog\'ia:} & PMBOK 7th Edition \\
+\textbf{Versi\'on:} & 1.0 \\
+\textbf{Estado:} & Draft \\
+\textbf{Elaborado:} & Analytics Engineering Team \\
+\textbf{Patrocinador:} & COO \\
+\textbf{Aprobaci\'on:} & TBD \\
+\end{tabular}
+\vspace{0.3cm}
+\end{minipage}
+};
+\end{tikzpicture}
+
+\vfill
+
+{\normalsize\textcolor{darkgray}{Clasificaci\'on: Internal / Portfolio Project}\\[0.2cm]}
+{\normalsize\textcolor{darkgray}{\'Ultima Actualizaci\'on: \today}}
+
+\end{titlepage}
+
+% ============================================================
+% TABLA DE CONTENIDOS
+% ============================================================
+\tableofcontents
+\newpage
+
+% ============================================================
+% HISTORIAL DE REVISI\'ON
+% ============================================================
+\section*{Historial de Revisi\'on}
+\addcontentsline{toc}{section}{Historial de Revisi\'on}
+
+\begin{longtable}{|c|l|l|l|}
+\hline
+\textbf{Versi\'on} & \textbf{Fecha} & \textbf{Autor} & \textbf{Descripci\'on} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Versi\'on} & \textbf{Fecha} & \textbf{Autor} & \textbf{Descripci\'on} \\
+\hline
+\endhead
+\hline
+1.0 & \today & Analytics Engineering Team & Versi\'on Inicial \\
+\hline
+\end{longtable}
+
+\newpage
+
+% ============================================================
+% 1. T\'ITULO Y PROP\'OSITO
+% ============================================================
+\section{T\'ITULO Y PROP\'OSITO DEL PROYECTO}
+
+\subsection{Nombre del Proyecto}
+
+\textbf{Prometheus Analytics Platform (PAP)}
+
+Nombre alternativo: Prometheus (PAP)
+
+\subsection{Prop\'osito del Proyecto}
+
+El \textbf{Prometheus Analytics Platform (PAP)} es una iniciativa estrat\'egica de anal\'itica dise\~nada para transformar la manera en que las organizaciones de infraestructura, construcci\'on, industria y activos intensivos monitorean, gestionan y optimizan la ejecuci\'on de proyectos.
+
+\textbf{Problema que Resuelve:}
+
+Las organizaciones que manejan grandes proyectos de infraestructura operan t\'ipicamente con m\'ultiples sistemas desconectados:
+\begin{itemize}[leftmargin=*]
+    \item Sistemas ERP
+    \item Sistemas de gesti\'on financiera
+    \item Primavera P6
+    \item Microsoft Project
+    \item Software de gesti\'on de equipos
+    \item Hojas de c\'alculo Excel
+    \item Sistemas de seguimiento de mano de obra
+\end{itemize}
+
+Este entorno fragmentado genera:
+\begin{itemize}[leftmargin=*]
+    \item Visibilidad limitada
+    \item Decisiones retrasadas
+    \item Sobrecostos en proyectos
+    \item Retrasos en cronogramas
+    \item Ineficiencia en equipos
+    \item Pr\'acticas de gesti\'on reactivas
+\end{itemize}
+
+\textbf{Oportunidad que Aprovecha:}
+
+La plataforma consolidar\'a la informaci\'on operacional, financiera, de mano de obra, de equipos y de gesti\'on de proyectos en un ecosistema anal\'itico centralizado capaz de proporcionar:
+\begin{itemize}[leftmargin=*]
+    \item Visibilidad en tiempo real
+    \item Pron\'ostico predictivo
+    \item Soporte para la toma de decisiones basada en datos
+\end{itemize}
+
+\subsection{Alineaci\'on Estrat\'egica}
+
+El proyecto apoya los objetivos corporativos relacionados con:
+\begin{itemize}[leftmargin=*]
+    \item Transformaci\'on Digital
+    \item Excelencia Operacional
+    \item Toma de Decisiones Basada en Datos
+    \item Reducci\'on de Riesgos
+    \item Optimizaci\'on de Costos
+    \item Modernizaci\'on de Business Intelligence
+\end{itemize}
+
+\newpage
+
+% ============================================================
+% 2. OBJETIVOS MEDIBLES (SMART)
+% ============================================================
+\section{OBJETIVOS MEDIBLES (SMART)}
+
+\subsection{Objetivos Operacionales}
+
+\begin{longtable}{|p{0.5cm}|p{2.8cm}|p{2.5cm}|p{2.5cm}|p{1.8cm}|p{3cm}|}
+\hline
+\textbf{ID} & \textbf{Objetivo} & \textbf{M\'etrica} & \textbf{Meta} & \textbf{Plazo} & \textbf{Responsable} \\
+\hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Objetivo} & \textbf{M\'etrica} & \textbf{Meta} & \textbf{Plazo} & \textbf{Responsable} \\
+\hline
+\endhead
+O1 & Integrar 100\% fuentes de datos & \% fuentes integradas & 100\% & 4 meses & Data Engineering \\
+\hline
+O2 & Automatizar recolecci\'on de datos & N\'umero pipelines & 100\% cr\'iticas & 3 meses & ETL Team \\
+\hline
+O3 & Monitoreo KPIs tiempo real & Tiempo respuesta & $<$ 3 seg & 4 meses & Frontend Team \\
+\hline
+\end{longtable}
+
+\subsection{Objetivos de Negocio}
+
+\begin{longtable}{|p{0.5cm}|p{2.8cm}|p{2.5cm}|p{2.5cm}|p{1.8cm}|p{3cm}|}
+\hline
+\textbf{ID} & \textbf{Objetivo} & \textbf{M\'etrica} & \textbf{Meta} & \textbf{Plazo} & \textbf{Responsable} \\
+\hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Objetivo} & \textbf{M\'etrica} & \textbf{Meta} & \textbf{Plazo} & \textbf{Responsable} \\
+\hline
+\endhead
+B1 & Reducir sobrecostos & Reducci\'on \% & $\geq$ 15\% & 6 meses & Analytics Engineering \\
+\hline
+B2 & Reducir inactividad equipos & Reducci\'on \% & $\geq$ 10\% & 6 meses & Maintenance Planning \\
+\hline
+B3 & Mejorar adherencia cronogramas & Mejora \% & $\geq$ 12\% & 6 meses & Project Management \\
+\hline
+B4 & Alertas desviaciones presupuestarias & Sensibilidad & $>$ 5\% & 4 meses & Analytics Engineering \\
+\hline
+\end{longtable}
+
+\subsection{Objetivos Anal\'iticos}
+
+\begin{longtable}{|p{0.5cm}|p{2.8cm}|p{2.5cm}|p{2.5cm}|p{1.8cm}|p{3cm}|}
+\hline
+\textbf{ID} & \textbf{Objetivo} & \textbf{M\'etrica} & \textbf{Meta} & \textbf{Plazo} & \textbf{Responsable} \\
+\hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Objetivo} & \textbf{M\'etrica} & \textbf{Meta} & \textbf{Plazo} & \textbf{Responsable} \\
+\hline
+\endhead
+A1 & Desarrollar modelos pron\'ostico & Precisi\'on & MAPE $<$ 10\% & 3 meses & ML Engineering \\
+\hline
+A2 & Implementar scoring de riesgo & Cobertura & 100\% portafolio & 4 meses & Analytics Engineering \\
+\hline
+\end{longtable}
+
+\subsection{Criterios de \'Exito T\'ecnicos}
+
+\begin{itemize}[leftmargin=*]
+    \item Disponibilidad del Data Warehouse: $>$ 99\%
+    \item Tasa de \'exito ETL: $>$ 98\%
+    \item Tiempo de respuesta de dashboards: $<$ 3 segundos
+    \item Cobertura de tests automatizados: $>$ 80\%
+\end{itemize}
+
+\subsection{Criterios de \'Exito de Negocio}
+
+\begin{itemize}[leftmargin=*]
+    \item Reducci\'on en sobrecostos: $\geq$ 15\%
+    \item Reducci\'on en inactividad de equipos: $\geq$ 10\%
+    \item Reducci\'on en tiempo de preparaci\'on de reportes: $\geq$ 80\%
+\end{itemize}
+
+\subsection{Criterios de Adopci\'on}
+
+\begin{itemize}[leftmargin=*]
+    \item Al menos 85\% de usuarios objetivo usando activamente la plataforma
+    \item Satisfacci\'on del usuario: $\geq$ 4/5
+\end{itemize}
+
+\newpage
+
+% ============================================================
+% 3. RIESGOS DE ALTO NIVEL
+% ============================================================
+\section{RIESGOS DE ALTO NIVEL}
+
+\subsection{Registro Inicial de Riesgos}
+
+\begin{longtable}{|p{1.2cm}|p{3.5cm}|p{1.8cm}|p{1.8cm}|p{4cm}|}
+\hline
+\textbf{ID} & \textbf{Descripci\'on} & \textbf{Prob.} & \textbf{Impacto} & \textbf{Mitigaci\'on} \\
+\hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Descripci\'on} & \textbf{Prob.} & \textbf{Impacto} & \textbf{Mitigaci\'on} \\
+\hline
+\endhead
+R-001 & Calidad hist\'orica de datos deficiente & Alta & Alta & Controles de calidad; profiling de datos \\
+\hline
+R-002 & Resistencia al cambio por usuarios & Media & Alta & Change management; capacitaci\'on \\
+\hline
+R-003 & Retrasos en integraci\'on sistemas fuente & Media & Alta & SLA con equipos; prototipos tempranos \\
+\hline
+R-004 & Requisitos de negocio incompletos & Media & Media & Workshops; validaci\'on iterativa \\
+\hline
+R-005 & Adopci\'on insuficiente por usuarios & Media & Alta & Users adoption; m\'etricas de uso \\
+\hline
+R-006 & Cambios requisitos seguridad datos & Baja & Alta & Arquitectura modular; revisiones \\
+\hline
+R-007 & Limitaciones infraestructura & Media & Media & Evaluaci\'on temprana; escalabilidad \\
+\hline
+R-008 & Alcance no controlado & Media & Media & Control de cambios estricto \\
+\hline
+\end{longtable}
+
+\subsection{Matriz de Probabilidad e Impacto}
+
+\begin{center}
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Riesgo} & \textbf{Probabilidad} & \textbf{Impacto} & \textbf{Nivel} \\
+\hline
+R-001 & Alta (0.8) & Alta (0.9) & Cr\'itico \\
+\hline
+R-002 & Media (0.5) & Alta (0.9) & Alto \\
+\hline
+R-003 & Media (0.5) & Alta (0.9) & Alto \\
+\hline
+R-004 & Media (0.5) & Media (0.5) & Medio \\
+\hline
+R-005 & Media (0.5) & Alta (0.9) & Alto \\
+\hline
+R-006 & Baja (0.2) & Alta (0.9) & Medio \\
+\hline
+R-007 & Media (0.5) & Media (0.5) & Medio \\
+\hline
+R-008 & Media (0.5) & Media (0.5) & Medio \\
+\hline
+\end{tabular}
+\end{center}
+
+\newpage
+
+% ============================================================
+% 4. CRONOGRAMA DE HITOS
+% ============================================================
+\section{CRONOGRAMA DE HITOS}
+
+\subsection{Calendario del Proyecto}
+
+\begin{longtable}{|p{0.5cm}|p{3.5cm}|p{2.5cm}|p{5cm}|p{2.5cm}|}
+\hline
+\textbf{Fase} & \textbf{Hito Principal} & \textbf{Fecha Estimada} & \textbf{Entregables Principales} & \textbf{Estado} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Fase} & \textbf{Hito Principal} & \textbf{Fecha Estimada} & \textbf{Entregables Principales} & \textbf{Estado} \\
+\hline
+\endhead
+1 & An\'alisis de Requisitos y Arquitectura de Datos & Mes 1 & Documento de requisitos; Dise\~no ETL; An\'alisis de fuentes & Pendiente \\
+\hline
+2 & Desarrollo del Data Warehouse & Mes 2 & Implementaci\'on PostgreSQL; Modelado dimensional; C\'alculo de KPIs & Pendiente \\
+\hline
+3 & Anal\'itica y Machine Learning & Mes 3 & Modelos de pron\'ostico; Anal\'itica de riesgos; Mantenimiento predictivo & Pendiente \\
+\hline
+4 & Desarrollo de Aplicaci\'on y Despliegue & Mes 4 & Frontend; Integraci\'on backend; UAT; Despliegue en producci\'on & Pendiente \\
+\hline
+\end{longtable}
+
+\subsection{Diagrama de Gantt Simplificado}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.7]
+% Eje X
+\draw[->, thick] (0,0) -- (14,0) node[right] {Semanas};
+
+% Eje Y
+\draw[->, thick] (0,0) -- (0,8) node[above] {Fases};
+
+% Etiquetas de semanas
+\foreach \x in {1,2,...,12}
+    \draw (\x, 0.1) -- (\x, -0.1) node[below, font=\scriptsize] {\x};
+
+% Etiquetas de fases
+\draw (-0.3, 1) node[left, font=\small] {Fase 1};
+\draw (-0.3, 3) node[left, font=\small] {Fase 2};
+\draw (-0.3, 5) node[left, font=\small] {Fase 3};
+\draw (-0.3, 7) node[left, font=\small] {Fase 4};
+
+% Barras de Gantt
+\filldraw[fill=primaryblue!70] (0, 0.7) rectangle (3, 1.3);
+\filldraw[fill=primaryblue!50] (3, 2.7) rectangle (6, 3.3);
+\filldraw[fill=primaryblue!30] (6, 4.7) rectangle (9, 5.3);
+\filldraw[fill=primaryblue!15] (9, 6.7) rectangle (12, 7.3);
+
+% Leyenda (fuera del gráfico)
+\matrix [draw, below, row sep=0.2cm, column sep=0.5cm, nodes={anchor=west}] at (7, -1.5) {
+\node[fill=primaryblue!70, minimum width=0.3cm, minimum height=0.3cm] {}; & \node[font=\small] {Fase 1: Arquitectura}; \\
+\node[fill=primaryblue!50, minimum width=0.3cm, minimum height=0.3cm] {}; & \node[font=\small] {Fase 2: Data Warehouse}; \\
+\node[fill=primaryblue!30, minimum width=0.3cm, minimum height=0.3cm] {}; & \node[font=\small] {Fase 3: Anal\'itica}; \\
+\node[fill=primaryblue!15, minimum width=0.3cm, minimum height=0.3cm] {}; & \node[font=\small] {Fase 4: App y Despliegue}; \\
+};
+\end{tikzpicture}
+\end{center}
+
+\subsection{Detalle de Actividades por Fase}
+
+\subsubsection{Fase 1: Arquitectura de Datos y ETL (Mes 1)}
+\begin{itemize}[leftmargin=*]
+    \item Recolecci\'on de requisitos
+    \item An\'alisis de sistemas fuente
+    \item Dise\~no de pipelines ETL
+    \item Dise\~no de modelo de datos
+\end{itemize}
+
+\subsubsection{Fase 2: Desarrollo del Data Warehouse (Mes 2)}
+\begin{itemize}[leftmargin=*]
+    \item Implementaci\'on de PostgreSQL
+    \item Modelado dimensional (hechos y dimensiones)
+    \item Implementaci\'on de c\'alculos de KPI
+    \item Pruebas de integridad de datos
+\end{itemize}
+
+\subsubsection{Fase 3: Anal\'itica y Machine Learning (Mes 3)}
+\begin{itemize}[leftmargin=*]
+    \item Modelos de pron\'ostico de costos
+    \item Anal\'itica de riesgos
+    \item Modelos de mantenimiento predictivo
+    \item Validaci\'on de modelos
+\end{itemize}
+
+\subsubsection{Fase 4: Desarrollo de Aplicaci\'on y Despliegue (Mes 4)}
+\begin{itemize}[leftmargin=*]
+    \item Desarrollo de frontend (React)
+    \item Integraci\'on backend (FastAPI)
+    \item Testing de aceptaci\'on de usuarios (UAT)
+    \item Despliegue en producci\'on
+    \item Capacitaci\'on a usuarios
+\end{itemize}
+
+\newpage
+
+% ============================================================
+% 5. PRESUPUESTO ESTIMADO
+% ============================================================
+\section{PRESUPUESTO ESTIMADO}
+
+\subsection{Desglose Presupuestario}
+
+\begin{longtable}{|p{4cm}|p{3cm}|p{3cm}|p{4cm}|}
+\hline
+\textbf{Categor\'ia} & \textbf{Costo Estimado} & \textbf{Porcentaje} & \textbf{Notas} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Categor\'ia} & \textbf{Costo Estimado} & \textbf{Porcentaje} & \textbf{Notas} \\
+\hline
+\endhead
+Recursos de Desarrollo & TBD & 55-65\% & Ingenieros de datos, analistas, desarrolladores \\
+\hline
+Infraestructura Cloud & TBD & 15-20\% & Servidores, almacenamiento, bases de datos \\
+\hline
+Licencias de Software & TBD & 5-10\% & Herramientas de BI, monitoreo \\
+\hline
+Capacitaci\'on & TBD & 3-5\% & Training para usuarios finales \\
+\hline
+Contingencia & TBD & 10-15\% & Reserva para imprevistos \\
+\hline
+\textbf{TOTAL} & \textbf{TBD} & \textbf{100\%} & \\
+\hline
+\end{longtable}
+
+\subsection{Fuentes de Financiamiento}
+
+\begin{itemize}[leftmargin=*]
+    \item Presupuesto operacional del departamento de TI
+    \item Fondos de transformaci\'on digital
+    \item Inversi\'on en activos anal\'iticos
+\end{itemize}
+
+\subsection{Control de Costos}
+
+\begin{itemize}[leftmargin=*]
+    \item Aprobaci\'on requerida para variaciones $>$ 5\% del presupuesto total
+    \item Revisiones mensuales de avance financiero
+    \item Dashboard de seguimiento de costos en tiempo real
+\end{itemize}
+
+\newpage
+
+% ============================================================
+% 6. STAKEHOLDERS CLAVE
+% ============================================================
+\section{STAKEHOLDERS CLAVE}
+
+\subsection{Registro de Stakeholders}
+
+\begin{longtable}{|p{3cm}|p{3cm}|p{2cm}|p{2cm}|p{4cm}|}
+\hline
+\textbf{Stakeholder} & \textbf{Rol} & \textbf{Influencia} & \textbf{Inter\'es} & \textbf{Responsabilidades} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Stakeholder} & \textbf{Rol} & \textbf{Influencia} & \textbf{Inter\'es} & \textbf{Responsabilidades} \\
+\hline
+\endhead
+COO (Patrocinador) & Executive Sponsor & Alta & Alta & Visi\'on estrat\'egica; Aprobaci\'on de fondos; Soporte ejecutivo \\
+\hline
+CFO & Chief Financial Officer & Alta & Alta & Monitoreo financiero; Revisi\'on de presupuesto \\
+\hline
+Project Director & Director de Proyecto & Alta & Alta & Supervisi\'on de ejecuci\'on; Decisiones operacionales \\
+\hline
+Maintenance Manager & Gerente de Mantenimiento & Media & Alta & Monitoreo de flota; Planificaci\'on de mantenimiento \\
+\hline
+Analytics Engineering Team & Equipo T\'ecnico & Media & Alta & Dise\~no de plataforma; Arquitectura de datos; Implementaci\'on \\
+\hline
+End Users & Usuarios Finales & Media & Media & Uso de plataforma; Provisión de feedback \\
+\hline
+\end{longtable}
+
+\subsection{Matriz de Poder-Inter\'es}
+
+\begin{center}
+\begin{tabular}{|l|c|c|}
+\hline
+\textbf{Stakeholder} & \textbf{Poder (Influencia)} & \textbf{Inter\'es} \\
+\hline
+COO & Alto & Alto \\
+\hline
+CFO & Alto & Alto \\
+\hline
+Project Director & Alto & Alto \\
+\hline
+Maintenance Manager & Medio & Alto \\
+\hline
+Analytics Engineering Team & Medio & Alto \\
+\hline
+End Users & Medio & Medio \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Estrategia de Comunicaci\'on}
+
+\begin{longtable}{|p{3cm}|p{3cm}|p{3cm}|p{4cm}|}
+\hline
+\textbf{Stakeholder} & \textbf{Frecuencia} & \textbf{Canal} & \textbf{Contenido} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Stakeholder} & \textbf{Frecuencia} & \textbf{Canal} & \textbf{Contenido} \\
+\hline
+\endhead
+COO & Semanal & Reuni\'on ejecutiva & Dashboard de avance; KPIs estrat\'egicos \\
+\hline
+CFO & Quincenal & Reporte financiero & Presupuesto; Variaciones de costos \\
+\hline
+Project Director & Diaria & Stand-up & Avance de tareas; Bloqueos \\
+\hline
+Maintenance Manager & Semanal & Reuni\'on operacional & M\'etricas de equipos; Alertas \\
+\hline
+Analytics Team & Diaria & Slack/Teams & Progreso t\'ecnico; Decisiones de arquitectura \\
+\hline
+End Users & Mensual & Demo/Sprint Review & Nuevas funcionalidades; Feedback \\
+\hline
+\end{longtable}
+
+\newpage
+
+% ============================================================
+% 7. AUTORIDAD DEL PROJECT MANAGER
+% ============================================================
+\section{AUTORIDAD DEL PROJECT MANAGER}
+
+\subsection{Alcance de Autoridad}
+
+El Project Manager designado tiene autoridad para tomar decisiones dentro de los l\'mites establecidos en esta secci\'on. La autoridad se clasifica en dos categor\'ias:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Decisiones Aut\'onomas:} El PM puede tomar estas decisiones sin requerir aprobaci\'on adicional.
+    \item \textbf{Requiere Aprobaci\'on:} Estas decisiones requieren aprobaci\'on del Sponsor o del comité directivo.
+\end{enumerate}
+
+\subsection{Decisiones Aut\'onomas del PM}
+
+El Project Manager tiene autoridad para:
+
+\begin{longtable}{|p{0.5cm}|p{5cm}|p{5cm}|}
+\hline
+\textbf{ID} & \textbf{Decisi\'on} & \textbf{Condici\'on} \\
+\hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Decisi\'on} & \textbf{Condici\'on} \\
+\hline
+\endhead
+A1 & Asignaci\'on de tareas diarias al equipo & Dentro del alcance del sprint actual \\
+\hline
+A2 & Selecci\'on de herramientas de desarrollo secundarias & Sin impacto en presupuesto \\
+\hline
+A3 & Gesti\'on de cambios que no afecten presupuesto $>$ 5\% & Cambios menores al plan \\
+\hline
+A4 & Aprobaci\'on de entregables menores & Conforme a requisitos aprobados \\
+\hline
+A5 & Reuni\'on de equipo y follow-ups & Iniciativa del PM \\
+\hline
+A6 & Actualizaci\'on de documentaci\'on t\'ecnica & Sin cambio de alcance \\
+\hline
+A7 & Resoluci\'on de conflictos técnicos dentro del equipo & Sin impacto externo \\
+\hline
+\end{longtable}
+
+\subsection{Decisiones que Requieren Aprobaci\'on}
+
+Las siguientes decisiones requieren aprobaci\'on formal del Sponsor o Comité Directivo:
+
+\begin{longtable}{|p{0.5cm}|p{5cm}|p{5cm}|}
+\hline
+\textbf{ID} & \textbf{Decisi\'on} & \textbf{Aprobador} \\
+\hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Decisi\'on} & \textbf{Aprobador} \\
+\hline
+\endhead
+R1 & Ampliaci\'on de presupuesto $>$ 5\% & Sponsor (COO) \\
+\hline
+R2 & Cambios en la fecha de lanzamiento oficial & Sponsor (COO) \\
+\hline
+R3 & Contrataci\'on de personal externo adicional & Sponsor + CFO \\
+\hline
+R4 & Cambios en el alcance del proyecto & Comité Directivo \\
+\hline
+R5 & Adquisici\'on de software licencias nuevas $>$ \$5,000 & CFO \\
+\hline
+R6 & Modificaci\'on de la arquitectura de seguridad & CISO + Sponsor \\
+\hline
+R7 & Cambios en la estrategia de despliegue & Comité Directivo \\
+\hline
+\end{longtable}
+
+\subsection{Niveles de Escalamiento}
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=1.5cm,
+    decision/.style={rectangle, draw=primaryblue, thick, fill=primaryblue!10, minimum width=3cm, minimum height=1cm, align=center},
+    arrow/.style={->, thick, color=darkgray}
+]
+\node[decision] (pm) {Project Manager\\(Decisiones Diarias)};
+\node[decision, below=of pm] (dir) {Project Director\\(Impacto Operacional)};
+\node[decision, below=of dir] (sponsor) {Sponsor (COO)\\(Presupuesto/Alcance)};
+\node[decision, below=of sponsor] (comite) {Comité Directivo\\(Estrat\'egico)};
+
+\draw[arrow] (pm) -- (dir);
+\draw[arrow] (dir) -- (sponsor);
+\draw[arrow] (sponsor) -- (comite);
+\end{tikzpicture}
+\end{center}
+
+\newpage
+
+% ============================================================
+% 8. SUPUESTOS Y RESTRICCIONES
+% ============================================================
+\section{SUPUESTOS Y RESTRICCIONES}
+
+\subsection{Supuestos}
+
+El proyecto asume que:
+
+\begin{enumerate}[leftmargin=*]
+    \item Los datos hist\'oricos de proyectos est\'an disponibles y son accesibles.
+    \item Los sistemas existentes proporcionan acceso a los datos necesarios.
+    \item Los stakeholders participar\'an activamente en la recopilaci\'on de requisitos.
+    \item Los recursos de infraestructura requeridos est\'an disponibles.
+    \item Los Subject Matter Experts (SMEs) est\'an disponibles durante la implementaci\'on.
+    \item El patrocinador ejecutivo mantiene su apoyo durante el ciclo de vida del proyecto.
+    \item Los usuarios adoptar\'an flujos de trabajo basados en dashboards.
+\end{enumerate}
+
+\subsection{Restricciones}
+
+El proyecto est\'a limitado por:
+
+\begin{enumerate}[leftmargin=*]
+    \item Limitaciones de presupuesto aprobado.
+    \item Problemas de calidad de datos en sistemas fuente.
+    \item Disponibilidad de recursos humanos especializados.
+    \item Complejidad de integraci\'on con sistemas legacy.
+    \item Requisitos de cumplimiento normativo (privacidad de datos, auditor\'ia).
+    \item Ventanas de mantenimiento programado.
+\end{enumerate}
+
+\newpage
+
+% ============================================================
+% 9. ALCANCE DEL PROYECTO
+% ============================================================
+\section{ALCANCE DEL PROYECTO}
+
+\subsection{Dentro del Alcance (In Scope)}
+
+\subsubsection{Integraci\'on de Datos}
+\begin{itemize}[leftmargin=*]
+    \item Pipelines ETL
+    \item Validaci\'on de datos
+    \item Limpieza de datos
+    \item Sincronizaci\'on de datos
+\end{itemize}
+
+\subsubsection{Gesti\'on de Datos}
+\begin{itemize}[leftmargin=*]
+    \item Data Warehouse en PostgreSQL
+    \item Modelado dimensional
+    \item Controles de gobernanza de datos
+\end{itemize}
+
+\subsubsection{Anal\'itica}
+\begin{itemize}[leftmargin=*]
+    \item Anal\'itica de costos
+    \item Anal\'itica de cronogramas
+    \item Anal\'itica de mano de obra
+    \item Anal\'itica de equipos
+\end{itemize}
+
+\subsubsection{Machine Learning}
+\begin{itemize}[leftmargin=*]
+    \item Modelos de pron\'ostico
+    \item Modelos de riesgo
+    \item Modelos de mantenimiento predictivo
+\end{itemize}
+
+\subsubsection{Visualizaci\'on}
+\begin{itemize}[leftmargin=*]
+    \item Dashboards ejecutivos
+    \item Dashboards operacionales
+    \item Monitoreo de KPIs
+\end{itemize}
+
+\subsubsection{Gesti\'on de Usuarios}
+\begin{itemize}[leftmargin=*]
+    \item Autenticaci\'on
+    \item Autorizaci\'on
+    \item Control de acceso basado en roles (RBAC)
+\end{itemize}
+
+\subsection{Fuera del Alcance (Out of Scope)}
+
+\begin{itemize}[leftmargin=*]
+    \item Desarrollo de sistemas ERP
+    \item Sistemas de n\'omina
+    \item Sistemas contables
+    \item Sistemas de gesti\'on de compras
+    \item Procesamiento directo de transacciones financieras
+    \item Desarrollo de aplicaciones m\'oviles (versi\'on inicial)
+\end{itemize}
+
+\newpage
+
+% ============================================================
+% 10. ENTREGABLES
+% ============================================================
+\section{ENTREGABLES DEL PROYECTO}
+
+\begin{longtable}{|p{1cm}|p{4cm}|p{3cm}|p{3cm}|p{2cm}|}
+\hline
+\textbf{ID} & \textbf{Entregable} & \textbf{Responsable} & \textbf{Fecha Estimada} & \textbf{Estado} \\
+\hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Entregable} & \textbf{Responsable} & \textbf{Fecha Estimada} & \textbf{Estado} \\
+\hline
+\endhead
+D1 & Paquete de Documentaci\'on del Proyecto & PM & Mes 1 & Pendiente \\
+\hline
+D2 & Framework ETL & Data Engineering & Mes 1 & En Progreso \\
+\hline
+D3 & Data Warehouse PostgreSQL & Data Engineering & Mes 2 & Pendiente \\
+\hline
+D4 & Framework de Gobernanza de Datos & Data Governance & Mes 2 & Pendiente \\
+\hline
+D5 & Dashboard Ejecutivo & Frontend Team & Mes 3 & Pendiente \\
+\hline
+D6 & M\'odulos de Anal\'itica Operacional & Analytics Team & Mes 3 & Pendiente \\
+\hline
+D7 & Modelos de Machine Learning & ML Team & Mes 3 & Pendiente \\
+\hline
+D8 & Aplicaci\'on Web & Full Stack Team & Mes 4 & Pendiente \\
+\hline
+D9 & Entorno de Despliegue & DevOps & Mes 4 & Pendiente \\
+\hline
+D10 & Materiales de Capacitaci\'on & Training Team & Mes 4 & Pendiente \\
+\hline
+\end{longtable}
+
+\newpage
+
+% ============================================================
+% 11. ARQUITECTURA DE ALTO NIVEL
+% ============================================================
+\section{VISI\'ON DE ARQUITECTURA}
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=1.2cm,
+    layer/.style={rectangle, draw=primaryblue, thick, fill=primaryblue!10, minimum width=8cm, minimum height=1.2cm, align=center},
+    arrow/.style={->, thick, color=darkgray}
+]
+
+\node[layer] (sources) {\textbf{Fuentes de Datos}\\ERP, P6, Excel, Sensores};
+\node[layer, below=of sources] (etl) {\textbf{Capa ETL}\\Extracci\'on, Validaci\'on, Transformaci\'on};
+\node[layer, below=of etl] (dw) {\textbf{Data Warehouse PostgreSQL}\\Tablas de Hechos, Dimensiones, Metadata};
+\node[layer, below=of dw] (analytics) {\textbf{Capa de Anal\'itica}\\BI, Pron\'ostico, Riesgos, ML};
+\node[layer, below=of analytics] (app) {\textbf{Plataforma Web}\\Dashboards, Reportes, Alertas};
+\node[layer, below=of app] (users) {\textbf{Usuarios}\\Directores, Gerentes, Analistas};
+
+\draw[arrow] (sources) -- (etl);
+\draw[arrow] (etl) -- (dw);
+\draw[arrow] (dw) -- (analytics);
+\draw[arrow] (analytics) -- (app);
+\draw[arrow] (app) -- (users);
+
+\end{tikzpicture}
+\end{center}
+
+\newpage
+
+% ============================================================
+% 12. APROBACI\'ON DEL PROYECTO
+% ============================================================
+\section{APROBACI\'ON Y AUTORIZACI\'ON}
+
+\subsection{Autorizaci\'on}
+
+La aprobaci\'on de este Project Charter autoriza formalmente la iniciaci\'on del proyecto \textbf{Prometheus Analytics Platform (PAP)} y otorga autoridad al equipo del proyecto para proceder con las actividades de planificaci\'on y ejecuci\'on.
+
+\subsection{Firmas de Aprobaci\'on}
+
+\vspace{1cm}
+
+\begin{tabular}{p{7cm}p{7cm}}
+\textbf{Aprobaci\'on del Patrocinador (Sponsor)} & \textbf{Aprobaci\'on del Project Manager} \\
+\vspace{2cm} & \vspace{2cm} \\
+\rule{6cm}{0.4pt} & \rule{6cm}{0.4pt} \\
+Nombre: \rule{4cm}{0.4pt} & Nombre: \rule{4cm}{0.4pt} \\
+Cargo: Chief Operations Officer (COO) & Cargo: Project Manager \\
+Fecha: \rule{4cm}{0.4pt} & Fecha: \rule{4cm}{0.4pt} \\
+\end{tabular}
+
+\vspace{2cm}
+
+\begin{tabular}{p{7cm}p{7cm}}
+\textbf{Aprobaci\'on del L\'ider de Anal\'itica} & \textbf{Aprobaci\'on del CFO} \\
+\vspace{2cm} & \vspace{2cm} \\
+\rule{6cm}{0.4pt} & \rule{6cm}{0.4pt} \\
+Nombre: \rule{4cm}{0.4pt} & Nombre: \rule{4cm}{0.4pt} \\
+Cargo: Analytics Engineering Lead & Cargo: Chief Financial Officer \\
+Fecha: \rule{4cm}{0.4pt} & Fecha: \rule{4cm}{0.4pt} \\
+\end{tabular}
+
+\newpage
+
+% ============================================================
+% AP\'ENDICE A: TRAZABILIDAD
+% ============================================================
+\appendix
+\section{Ap\'endice A: Matriz de Trazabilidad}
+
+\begin{longtable}{|p{4cm}|p{4cm}|p{4cm}|}
+\hline
+\textbf{Objetivo de Negocio} & \textbf{Requisitos Funcionales} & \textbf{Requisitos No Funcionales} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Objetivo de Negocio} & \textbf{Requisitos Funcionales} & \textbf{Requisitos No Funcionales} \\
+\hline
+\endhead
+Reducir Sobrecostos & FR-031 a FR-035 (Cost Analytics) & NFR-001, NFR-003 \\
+\hline
+Mejorar Adherencia a Cronogramas & FR-025 a FR-030 (Project Analytics) & NFR-001 \\
+\hline
+Mejorar Confiabilidad de Equipos & FR-036 a FR-042 (Equipment Analytics) & NFR-014 \\
+\hline
+Habilitar Pron\'ostico & FR-048 a FR-057 (Forecasting \& ML) & NFR-005 \\
+\hline
+Mejorar Visibilidad Ejecutiva & FR-021 a FR-024 (Executive Dashboard) & NFR-001 \\
+\hline
+Mejorar Gobernanza de Datos & FR-010 a FR-020 (Data Integration \& DW) & DQ-001 a DQ-008 \\
+\hline
+\end{longtable}
+
+\section{Ap\'endice B: Atributos de Calidad}
+
+\begin{longtable}{|p{5cm}|p{3cm}|}
+\hline
+\textbf{Atributo} & \textbf{Meta} \\
+\hline
+Disponibilidad del Sistema & 99\% \\
+\hline
+Tiempo de Respuesta API & $<$ 2 segundos \\
+\hline
+Tiempo de Respuesta Dashboard & $<$ 3 segundos \\
+\hline
+Tasa de \'exito ETL & $>$ 98\% \\
+\hline
+Cobertura de Tests & $>$ 80\% \\
+\hline
+Usuarios Concurrentes & 500 \\
+\hline
+Retenci\'on de Datos & 10 a\~nos \\
+\hline
+Objetivo de Recuperaci\'on (RTO) & 4 horas \\
+\hline
+Precisi\'on de Pron\'ostico & MAPE $<$ 10\% \\
+\hline
+\end{longtable}
+
+\section{Ap\'endice C: M\'odulos Funcionales}
+
+\begin{longtable}{|p{2.5cm}|p{4.5cm}|p{3.5cm}|}
+\hline
+\textbf{M\'odulo} & \textbf{Descripci\'on} & \textbf{Requisitos} \\
+\hline
+\endfirsthead
+\hline
+\textbf{M\'odulo} & \textbf{Descripci\'on} & \textbf{Requisitos} \\
+\hline
+\endhead
+Auth \& User Mgmt & Autenticaci\'on, RBAC, Gesti\'on de usuarios & FR-001 a FR-009 \\
+\hline
+Data Integration & Registro de fuentes, extracci\'on, ETL & FR-010 a FR-016 \\
+\hline
+Data Warehouse & Tablas de hechos, dimensiones, metadata & FR-017 a FR-020 \\
+\hline
+Executive Dashboard & Visi\'on de portafolio, KPIs ejecutivos & FR-021 a FR-024 \\
+\hline
+Project Analytics & Monitoreo, status, rendimiento & FR-025 a FR-030 \\
+\hline
+Cost Analytics & Presupuesto, variaci\'on, valor ganado & FR-031 a FR-035 \\
+\hline
+Equipment Analytics & Inventario, utilizaci\'on, MTBF, MTTR & FR-036 a FR-042 \\
+\hline
+Workforce Analytics & Productividad, asistencia, costos laborales & FR-043 a FR-047 \\
+\hline
+Forecasting & Pron\'ostico de costos, retrasos, recursos & FR-048 a FR-052 \\
+\hline
+Machine Learning & Entrenamiento, validaci\'on, despliegue & FR-053 a FR-057 \\
+\hline
+Alerts & Alertas de presupuesto, cronograma, equipos & FR-058 a FR-062 \\
+\hline
+Reporting & Reportes PDF, Excel, programados & FR-063 a FR-066 \\
+\hline
+Administration & Configuraci\'on, logs de auditor\'ia, backups & FR-067 a FR-070 \\
+\hline
+\end{longtable}
+
+\section{Ap\'endice D: Requisitos Funcionales Detallados (FR)}
+
+\begin{longtable}{|p{1.3cm}|p{2.2cm}|p{6cm}|p{3cm}|}
+\hline
+\textbf{ID} & \textbf{Nombre} & \textbf{Descripci\'on} & \textbf{M\'odulo} \\
+\hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Nombre} & \textbf{Descripci\'on} & \textbf{M\'odulo} \\
+\hline
+\endhead
+FR-001 & Autenticaci\'on de Usuario & El sistema autentica usuarios con credenciales usuario/contrase\~na & Auth \& User Mgmt \\
+\hline
+FR-002 & Generaci\'on JWT & El sistema genera tokens JWT de acceso tras autenticaci\'on exitosa & Auth \& User Mgmt \\
+\hline
+FR-003 & Encriptaci\'on de Contrase\~na & El sistema almacena contrase\~nas con algoritmos hash seguros & Auth \& User Mgmt \\
+\hline
+FR-004 & Recuperaci\'on de Contrase\~na & Los usuarios pueden restablecer contrase\~nas olvidadas & Auth \& User Mgmt \\
+\hline
+FR-005 & Control de Acceso RBAC & El sistema aplica permisos seg\'un roles de usuario & Auth \& User Mgmt \\
+\hline
+FR-006 & Crear Usuario & Los administradores pueden crear usuarios & User Management \\
+\hline
+FR-007 & Editar Usuario & Los administradores pueden modificar informaci\'on de usuario & User Management \\
+\hline
+FR-008 & Deshabilitar Usuario & Los administradores pueden desactivar usuarios & User Management \\
+\hline
+FR-009 & Ver Lista de Usuarios & Los administradores pueden ver todos los usuarios registrados & User Management \\
+\hline
+FR-010 & Registro de Fuentes & El sistema registra fuentes de datos (ERP, Primavera, Excel, APIs) & Data Integration \\
+\hline
+FR-011 & Extracci\'on de Datos & El sistema extrae datos de fuentes configuradas & Data Integration \\
+\hline
+FR-012 & ETL Programado & El sistema soporta procesos ETL programados & Data Integration \\
+\hline
+FR-013 & ETL Manual & Usuarios autorizados ejecutan ETL manualmente & Data Integration \\
+\hline
+FR-014 & Validaci\'on de Datos & El sistema valida registros entrantes (nulos, tipos, rangos) & Data Integration \\
+\hline
+FR-015 & Log de ETL & El sistema registra resultados de ejecuci\'on ETL & Data Integration \\
+\hline
+FR-016 & M\'etricas de Calidad & El sistema calcula indicadores: completitud, consistencia, precisi\'on & Data Integration \\
+\hline
+FR-017 & Cargar Tablas de Hechos & El sistema pobla tablas de hechos & Data Warehouse \\
+\hline
+FR-018 & Cargar Tablas de Dimensiones & El sistema pobla tablas de dimensiones & Data Warehouse \\
+\hline
+FR-019 & Almacenamiento Hist\'orico & El sistema preserva registros hist\'oricos & Data Warehouse \\
+\hline
+FR-020 & Gesti\'on de Metadata & El sistema almacena informaci\'on de metadata & Data Warehouse \\
+\hline
+FR-021 & Dashboard Visi\'on de Portafolio & Muestra proyectos activos, presupuesto total, costos reales, progreso & Executive Dashboard \\
+\hline
+FR-022 & KPIs Ejecutivos & Muestra CPI, SPI, variaci\'on de costos, variaci\'on de cronograma & Executive Dashboard \\
+\hline
+FR-023 & Alertas Ejecutivas & Muestra alertas cr\'iticas en dashboard & Executive Dashboard \\
+\hline
+FR-024 & Ranking de Proyectos & Proyectos clasificados por nivel de riesgo & Executive Dashboard \\
+\hline
+FR-025 & Monitoreo de Proyectos & El sistema muestra avance de proyectos & Project Analytics \\
+\hline
+FR-026 & Tracking de Status & Estados: En Camino, Advertencia, Cr\'itico & Project Analytics \\
+\hline
+FR-027 & Rendimiento de Cronograma & El sistema calcula m\'etricas de cronograma & Project Analytics \\
+\hline
+FR-028 & Rendimiento de Costos & El sistema calcula m\'etricas de costos & Project Analytics \\
+\hline
+FR-029 & Utilizaci\'on de Recursos & El sistema monitorea consumo de recursos & Project Analytics \\
+\hline
+FR-030 & Comparaci\'on con Baseline & Compara avance real contra planes baseline & Project Analytics \\
+\hline
+FR-031 & Monitoreo de Presupuesto & El sistema rastrea presupuestos de proyectos & Cost Analytics \\
+\hline
+FR-032 & An\'alisis de Variaci\'on de Costos & El sistema calcula desviaciones de costos & Cost Analytics \\
+\hline
+FR-033 & An\'alisis de Valor Ganado & Calcula EV, PV, AC, CPI, SPI & Cost Analytics \\
+\hline
+FR-034 & Pron\'ostico de Costos & El sistema estima costos finales del proyecto & Cost Analytics \\
+\hline
+FR-035 & Visualizaci\'on de Tendencias & El sistema visualiza evoluci\'on de costos & Cost Analytics \\
+\hline
+FR-036 & Inventario de Equipos & El sistema gestiona registros de equipos & Equipment Analytics \\
+\hline
+FR-037 & Utilizaci\'on de Equipos & El sistema calcula tasas de utilizaci\'on & Equipment Analytics \\
+\hline
+FR-038 & Disponibilidad de Equipos & El sistema calcula porcentajes de disponibilidad & Equipment Analytics \\
+\hline
+FR-039 & An\'alisis de Tiempo Muerto & El sistema monitorea tiempo de inactividad & Equipment Analytics \\
+\hline
+FR-040 & Tracking de Mantenimiento & El sistema monitorea actividades de mantenimiento & Equipment Analytics \\
+\hline
+FR-041 & C\'alculo MTBF & Calcula Tiempo Medio Entre Fallas & Equipment Analytics \\
+\hline
+FR-042 & C\'alculo MTTR & Calcula Tiempo Medio Para Reparar & Equipment Analytics \\
+\hline
+FR-043 & Registro de Empleados & El sistema mantiene informaci\'on de fuerza laboral & Workforce Analytics \\
+\hline
+FR-044 & Monitoreo de Productividad & El sistema calcula m\'etricas de productividad & Workforce Analytics \\
+\hline
+FR-045 & Control de Asistencia & El sistema monitorea registros de asistencia & Workforce Analytics \\
+\hline
+FR-046 & Monitoreo de Costos Laborales & El sistema calcula costos de mano de obra & Workforce Analytics \\
+\hline
+FR-047 & Pron\'ostico de Fuerza Laboral & El sistema pronostica requerimientos de personal & Workforce Analytics \\
+\hline
+FR-048 & Pron\'ostico de Costos & El sistema predice costos futuros del proyecto & Forecasting \\
+\hline
+FR-049 & Predicci\'on de Retrasos & El sistema estima retrasos de cronograma & Forecasting \\
+\hline
+FR-050 & Predicci\'on de Fallas & El sistema predice fallas de equipos & Forecasting \\
+\hline
+FR-051 & Pron\'ostico de Demanda & El sistema estima demanda futura de recursos & Forecasting \\
+\hline
+FR-052 & Intervalos de Confianza & El sistema provee rangos de confianza de predicci\'on & Forecasting \\
+\hline
+FR-053 & Entrenamiento de Modelos & El sistema entrena modelos predictivos & Machine Learning \\
+\hline
+FR-054 & Validaci\'on de Modelos & El sistema valida rendimiento de modelos & Machine Learning \\
+\hline
+FR-055 & Despliegue de Modelos & El sistema despliega modelos aprobados & Machine Learning \\
+\hline
+FR-056 & Monitoreo de Modelos & El sistema monitorea calidad de predicciones & Machine Learning \\
+\hline
+FR-057 & Re-entrenamiento & El sistema soporta flujos de re-entrenamiento & Machine Learning \\
+\hline
+FR-058 & Alerta de Presupuesto & Genera alertas cuando desviaciones superan umbrales & Alerts \\
+\hline
+FR-059 & Alerta de Cronograma & Genera alertas para proyectos retrasados & Alerts \\
+\hline
+FR-060 & Alerta de Equipos & Genera alertas para riesgos de mantenimiento & Alerts \\
+\hline
+FR-061 & Alerta de Riesgo & Genera alertas para proyectos de alto riesgo & Alerts \\
+\hline
+FR-062 & Entrega de Notificaciones & Env\'a alertas por Dashboard, Email, SMS (futuro) & Alerts \\
+\hline
+FR-063 & Generar Reportes PDF & El sistema exporta reportes en formato PDF & Reporting \\
+\hline
+FR-064 & Generar Reportes Excel & El sistema exporta reportes en formato Excel & Reporting \\
+\hline
+FR-065 & Reportes Programados & El sistema genera reportes autom\'aticamente & Reporting \\
+\hline
+FR-066 & Historial de Reportes & El sistema almacena reportes generados & Reporting \\
+\hline
+FR-067 & Configuraci\'on del Sistema & Administradores configuran par\'ametros de la plataforma & Administration \\
+\hline
+FR-068 & Logs de Auditor\'ia & El sistema registra acciones de usuarios & Administration \\
+\hline
+FR-069 & Gesti\'on de Backups & El sistema soporta ejecuci\'on de backups & Administration \\
+\hline
+FR-070 & Monitoreo de Salud & El sistema monitorea disponibilidad del sistema & Administration \\
+\hline
+\end{longtable}
+
+\section{Ap\'endice E: Requisitos No Funcionales Detallados (NFR)}
+
+\begin{longtable}{|p{1.3cm}|p{2.5cm}|p{6cm}|p{2.5cm}|}
+\hline
+\textbf{ID} & \textbf{Nombre} & \textbf{Descripci\'on} & \textbf{Categor\'ia} \\
+\hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Nombre} & \textbf{Descripci\'on} & \textbf{Categor\'ia} \\
+\hline
+\endhead
+NFR-001 & Tiempo de Respuesta Dashboard & El sistema retorna informaci\'on del dashboard en $<$ 3 segundos & Performance \\
+\hline
+NFR-002 & Tiempo de Respuesta API & Responde requests API en $<$ 2 segundos para 95\% de transacciones & Performance \\
+\hline
+NFR-003 & Ejecuci\'on de Consultas & Consultas anal\'iticas completan en $<$ 10 seg para datasets hasta 50M registros & Performance \\
+\hline
+NFR-004 & Usuarios Concurrentes & La plataforma soporta al menos 500 usuarios simult\'aneos & Performance \\
+\hline
+NFR-005 & Procesamiento de Pron\'osticos & Modelos predictivos completan inferencia en $<$ 30 segundos & Performance \\
+\hline
+NFR-006 & Disponibilidad del Sistema & La plataforma mantiene 99.0\% de uptime & Availability \\
+\hline
+NFR-007 & Mantenimiento Programado & Ventanas de mantenimiento se anuncian con 48h de anticipaci\'on & Availability \\
+\hline
+NFR-008 & Recuperaci\'on ante Desastres & El sistema se recupera de fallos catastr\'o-ficos en $<$ 4 horas & Availability \\
+\hline
+NFR-009 & Escalabilidad Horizontal & La plataforma soporta expansi\'on horizontal & Scalability \\
+\hline
+NFR-010 & Capacidad de Proyectos & Soporta al menos 1,000 Proyectos, 10,000 Usuarios, 100M Registros & Scalability \\
+\hline
+NFR-011 & Expansi\'on Futura & Arquitectura soporta integraci\'on futura con IoT y Digital Twin & Scalability \\
+\hline
+NFR-012 & Confiabilidad ETL & Tasa de \'exito ETL supera 98\% & Reliability \\
+\hline
+NFR-013 & Consistencia de Datos & Datos cargados mantienen integridad referencial & Reliability \\
+\hline
+NFR-014 & Tolerancia a Fallos & Servicios contin\'uan operando ante fallos aislados & Reliability \\
+\hline
+NFR-015 & Arquitectura Modular & Componentes del sistema son mantenidos independientemente & Maintainability \\
+\hline
+NFR-016 & Documentaci\'on de C\'odigo & Todo c\'odigo contiene documentaci\'on t\'ecnica & Maintainability \\
+\hline
+NFR-017 & Documentaci\'on API & Todas las APIs documentadas con OpenAPI & Maintainability \\
+\hline
+NFR-018 & Cobertura de Tests & Cobertura automatizada supera 80\% & Maintainability \\
+\hline
+NFR-019 & Interfaz de Usuario & Interfaz intuitiva con m\'inimo entrenamiento & Usability \\
+\hline
+NFR-020 & Navegaci\'on en Dashboard & Usuario llega a informaci\'on cr\'itica en $<$ 3 clics & Usability \\
+\hline
+NFR-021 & Dise\~no Responsivo & Plataforma soporta desktop y tablet & Usability \\
+\hline
+NFR-022 & Compatibilidad API & La plataforma soporta REST APIs & Interoperability \\
+\hline
+NFR-023 & Formatos de Intercambio & Formatos soportados: JSON, CSV, XLSX & Interoperability \\
+\hline
+NFR-024 & Integraci\'on con Sistemas & Integraci\'on posible con SAP, Oracle ERP, Primavera P6, MS Project & Interoperability \\
+\hline
+\end{longtable}
+
+\end{document}

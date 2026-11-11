@@ -86,6 +86,7 @@ def _generate_attendance(count: int = 1000) -> list[dict]:
     if _attendance_cache:
         return _attendance_cache
     employees = _generate_employees()
+    projects = [f"P6-PRJ{i:03d}" for i in range(1, 11)]
     for i in range(1, count + 1):
         emp = random.choice(employees)
         att_date = datetime(2025, 1, 1) + timedelta(days=random.randint(0, 545))
@@ -94,9 +95,11 @@ def _generate_attendance(count: int = 1000) -> list[dict]:
         _attendance_cache.append({
             "attendance_id": f"ATT{i:05d}",
             "employee_id": emp["employee_id"],
+            "project_id": random.choice(projects),
             "attendance_date": att_date.strftime("%Y-%m-%d"),
             "hours_worked": str(hours),
             "overtime_hours": str(overtime),
+            "productivity_score": str(round(random.uniform(0.65, 1.0), 2)),
             "status": random.choice(["PRESENT", "PRESENT", "PRESENT", "ABSENT", "HALF_DAY", "ON_LEAVE"]),
             "check_in": f"0{random.randint(6, 9)}:{random.randint(0, 59):02d}",
             "check_out": f"{random.randint(16, 20)}:{random.randint(0, 59):02d}",

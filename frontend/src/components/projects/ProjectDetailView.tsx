@@ -1,0 +1,157 @@
+import React, { useEffect, useState } from "react";
+import { ArrowLeft, MapPin } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { apiRequest } from "../../api/client";
+import { ColumnDef, DataTable } from "../ui/DataTable";
+import { KpiCard } from "../ui/KpiCard";
+import { StatusBadge } from "../ui/StatusBadge";
+import { ProjectDetailOut } from "../../types/api";
+import { formatUsd } from "../../utils/format";
+
+interface ProjectDetailViewProps {
+  projectId: string;
+  onBack: () => void;
+}
+
+export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack }) => {
+  const [detail, setDetail] = useState<ProjectDetailOut | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest<ProjectDetailOut>(`/analytics/projects/${encodeURIComponent(projectId)}`)
+      .then((res) => active && setDetail(res))
+      .catch((err) => active && setError(err.message));
+    return () => {
+      active = false;
+    };
+  }, [projectId]);
+
+  if (error) {
+    return (
+      <div>
+        <button className="btn" onClick={onBack} style={{ marginBottom: 16 }}>
+          <ArrowLeft size={15} /> Volver al Portafolio
+        </button>
+        <div className="card" style={{ color: "var(--danger)" }}>{error}</div>
+      </div>
+    );
+  }
+
+  if (!detail) {
+    return <div className="card">Cargando ficha 360° del proyecto {projectId}...</div>;
+  }
+
+  const p = detail.project;
+
+  const riskCols: ColumnDef<ProjectDetailOut["risks"][number]>[] = [
+    { key: "id", header: "ID", render: (r) => <strong>{r.risk_id}</strong> },
+    { key: "name", header: "Riesgo", render: (r) => r.risk_name },
+    { key: "cat", header: "Categoría", render: (r) => r.risk_category },
+    { key: "imp", header: "Impacto ($)", render: (r) => formatUsd(r.impact_cost) },
+    { key: "days", header: "Días", render: (r) => r.impact_days },
+    { key: "lvl", header: "Nivel", render: (r) => <StatusBadge value={r.computed_risk_level} /> },
+  ];
+
+  const wfCols: ColumnDef<ProjectDetailOut["workforce"][number]>[] = [
+    { key: "name", header: "Colaborador", render: (r) => <strong>{r.full_name}</strong> },
+    { key: "dept", header: "Departamento", render: (r) => r.department },
+    { key: "role", header: "Cargo", render: (r) => r.role },
+    { key: "hrs", header: "Horas", render: (r) => `${r.hours_worked} h` },
+    { key: "prod", header: "Productividad", render: (r) => r.avg_productivity.toFixed(2) },
+  ];
+
+  return (
+    <div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18, flexWrap: "wrap", gap: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <button className="btn" onClick={onBack}>
+            <ArrowLeft size={15} /> Portafolio
+          </button>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 22 }}>{p.project_name}</h1>
+            <div style={{ fontSize: 13, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 8, marginTop: 2 }}>
+              <span>{p.project_id} · {p.project_type || "Infraestructura"}</span>
+              {p.location_city && (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                  <MapPin size={13} /> {p.location_city}, {p.location_country}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+        <StatusBadge value={p.performance_status} />
+      </div>
+
+      <div className="kpi-grid">
+        <KpiCard label="Presupuesto Base" value={formatUsd(p.budget)} />
+        <KpiCard
+          label="Costo Real"
+          value={formatUsd(p.total_actual_cost)}
+          hint={`Variación: ${formatUsd(p.total_cost_variance)}`}
+        />
+        <KpiCard label="CPI (Eficiencia Costo)" value={p.cpi.toFixed(2)} hint=">= 1.00 bajo presupuesto" />
+        <KpiCard label="SPI (Eficiencia Plazo)" value={p.avg_spi.toFixed(2)} hint={`Avance real: ${p.latest_actual_progress.toFixed(1)}%`} />
+        <KpiCard label="Riesgos / Equipo" value={`${p.risk_count} / ${p.employee_count}`} hint={`${Math.round(p.total_hours_worked)} hrs hombre`} />
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(440px, 1fr))", gap: 20, marginBottom: 20 }}>
+        <div className="card">
+          <h3 className="card-title">Curva S de Avance Físico (Planificado vs Real %)</h3>
+          <div style={{ width: "100%", height: 280 }}>
+            <ResponsiveContainer>
+              <LineChart data={detail.schedule_curve}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="period" tick={{ fontSize: 11 }} />
+                <YAxis unit="%" tick={{ fontSize: 11 }} />
+                <Tooltip />
+                <Legend />
+                <Line type="monotone" dataKey="planned_progress" name="Avance Planificado (%)" stroke="#2563eb" strokeWidth={2} dot={false} />
+                <Line type="monotone" dataKey="actual_progress" name="Avance Real (%)" stroke="#16a34a" strokeWidth={2.5} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="card">
+          <h3 className="card-title">Ejecución Mensual de Costos (Plan vs Real)</h3>
+          <div style={{ width: "100%", height: 280 }}>
+            <ResponsiveContainer>
+              <BarChart data={detail.monthly_costs}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="period" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} />
+                <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
+                <Legend />
+                <Bar dataKey="planned_cost" name="Planificado" fill="#60a5fa" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="actual_cost" name="Real" fill="#1d4ed8" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 20 }}>
+        <div className="card">
+          <h3 className="card-title">Riesgos Asociados al Proyecto</h3>
+          <DataTable rows={detail.risks} columns={riskCols} keyExtractor={(r) => r.risk_id} emptyText="Sin riesgos registrados" />
+        </div>
+        <div className="card">
+          <h3 className="card-title">Equipo y Horas Asignadas</h3>
+          <DataTable rows={detail.workforce} columns={wfCols} keyExtractor={(r) => r.employee_id} emptyText="Sin personal asignado" />
+        </div>
+      </div>
+    </div>
+  );
+};

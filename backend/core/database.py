@@ -1,0 +1,39 @@
+from typing import Generator
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+from backend.core.config import settings
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+engine: Engine = create_engine(
+    settings.database_url,
+    pool_pre_ping=True,
+    pool_size=10,
+    max_overflow=20,
+)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+
+def init_platform_schema(target_engine: Engine | None = None) -> None:
+    """Crea el esquema `app` (en PostgreSQL) y las tablas operativas de plataforma."""
+    active_engine = target_engine or engine
+    if active_engine.dialect.name == "postgresql":
+        with active_engine.begin() as conn:
+            conn.execute(text("CREATE SCHEMA IF NOT EXISTS app"))
+    Base.metadata.create_all(bind=active_engine)
+
+
+def get_db() -> Generator[Session, None, None]:
+    """Dependencia FastAPI para entregar una sesión SQLAlchemy por request."""
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+

@@ -35,20 +35,63 @@ ACTIVITY_TEMPLATES = {
 
 _projects_cache: list[dict] = []
 _activities_cache: dict[str, list[dict]] = {}
+_locations_cache: list[dict] = []
+_risks_cache: list[dict] = []
+
+LOCATION_DATA = [
+    ("LOC001", "Peru", "Lima", "Lima", "Sede Central Lima"),
+    ("LOC002", "Peru", "Cusco", "Cusco", "Proyecto Mina Cusco"),
+    ("LOC003", "Chile", "Antofagasta", "Antofagasta", "Planta Desaladora ANF"),
+    ("LOC004", "Colombia", "Antioquia", "Medellín", "Túnel Antioquia"),
+    ("LOC005", "Argentina", "Neuquén", "Añelo", "Yacimiento Vaca Muerta"),
+    ("LOC006", "Peru", "Arequipa", "Arequipa", "Ampliación Aeropuerto AQP"),
+    ("LOC007", "Ecuador", "Orellana", "Coca", "Bloque Amazonas"),
+    ("LOC008", "Chile", "Santiago", "Santiago", "Edificio Corporativo Costanera"),
+    ("LOC009", "Peru", "Piura", "Piura", "Terminal Portuario Norte"),
+    ("LOC010", "Brazil", "São Paulo", "São Paulo", "Planta Industrial SP"),
+]
+
+RISK_CATALOG = [
+    ("RSK001", "Geotechnical Failure", "Technical", "Landslide or geological instability"),
+    ("RSK002", "Budget Overrun", "Financial", "Project execution exceeds approved budget"),
+    ("RSK003", "Schedule Delay", "Schedule", "Critical path activities behind plan"),
+    ("RSK004", "Equipment Breakdown", "Operational", "Unexpected failure of heavy equipment"),
+    ("RSK005", "Labor Shortage", "Workforce", "Insufficient skilled labor available"),
+    ("RSK006", "Supply Chain Disruption", "Procurement", "Delay in material or part delivery"),
+    ("RSK007", "Environmental Incident", "Regulatory", "Spill, emission or permit violation"),
+    ("RSK008", "Safety Accident", "HSE", "Personal injury or HSE non-compliance"),
+]
+
+
+def _generate_locations() -> list[dict]:
+    global _locations_cache
+    if _locations_cache:
+        return _locations_cache
+    for lid, country, region, city, site in LOCATION_DATA:
+        _locations_cache.append({
+            "location_id": lid,
+            "country": country,
+            "region": region,
+            "city": city,
+            "site_name": site,
+        })
+    return _locations_cache
 
 
 def _generate_projects(count: int = 10) -> list[dict]:
     global _projects_cache
     if _projects_cache:
         return _projects_cache
+    locations = _generate_locations()
     for i in range(1, count + 1):
         start = datetime(2025, 1, 1) + timedelta(days=random.randint(0, 365))
         duration = random.randint(180, 730)
         end = start + timedelta(days=duration)
         _projects_cache.append({
             "project_id": f"P6-PRJ{i:03d}",
-            "project_name": random.choice(PROJECT_NAMES),
+            "project_name": PROJECT_NAMES[(i - 1) % len(PROJECT_NAMES)],
             "project_type": random.choice(["Infrastructure", "Industrial", "Energy", "Mining"]),
+            "location_id": locations[(i - 1) % len(locations)]["location_id"],
             "start_date": start.strftime("%Y-%m-%d"),
             "end_date": end.strftime("%Y-%m-%d"),
             "baseline_budget": str(random.randint(500000, 8000000)),
@@ -56,6 +99,33 @@ def _generate_projects(count: int = 10) -> list[dict]:
             "percent_complete": str(round(random.uniform(5, 95), 1)),
         })
     return _projects_cache
+
+
+def _generate_risks(count: int = 40) -> list[dict]:
+    global _risks_cache
+    if _risks_cache:
+        return _risks_cache
+    projects = _generate_projects(10)
+    for i in range(1, count + 1):
+        proj = random.choice(projects)
+        r_id, r_name, r_cat, r_desc = random.choice(RISK_CATALOG)
+        prob = round(random.uniform(0.1, 0.9), 2)
+        sev = random.randint(1, 10)
+        risk_date = datetime(2025, 1, 1) + timedelta(days=random.randint(0, 545))
+        _risks_cache.append({
+            "risk_event_id": f"REVT{i:04d}",
+            "risk_id": r_id,
+            "risk_name": r_name,
+            "risk_category": r_cat,
+            "risk_description": r_desc,
+            "project_id": proj["project_id"],
+            "probability": str(prob),
+            "severity_score": str(sev),
+            "impact_cost": str(round(random.uniform(10000, 500000), 2)),
+            "impact_days": str(random.randint(2, 90)),
+            "risk_date": risk_date.strftime("%Y-%m-%d"),
+        })
+    return _risks_cache
 
 
 def _generate_activities(project: dict) -> list[dict]:
@@ -108,9 +178,25 @@ def _generate_milestones(project: dict) -> list[dict]:
 
 @router.on_event("startup")
 def startup():
+    _generate_locations()
     _generate_projects(10)
     for proj in _projects_cache:
         _generate_activities(proj)
+    _generate_risks(40)
+
+
+@router.get("/locations")
+def get_locations():
+    locs = _generate_locations()
+    return {"data": locs, "count": len(locs)}
+
+
+@router.get("/risks")
+def get_risks(project_id: Optional[str] = Query(None)):
+    risks = _generate_risks(40)
+    if project_id:
+        risks = [r for r in risks if r["project_id"] == project_id]
+    return {"data": risks, "count": len(risks)}
 
 
 @router.get("/projects")

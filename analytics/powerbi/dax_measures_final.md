@@ -53,7 +53,7 @@ Variance % = DIVIDE([Cost Variance], [Total Budget], 0)
 
 **CPI:**
 ```
-CPI = DIVIDE(SUM('curated fact_cost'[earned_value]), SUM('curated fact_cost'[actual_cost]), 0)
+CPI = DIVIDE(SUM('curated fact_cost'[planned_cost]), SUM('curated fact_cost'[actual_cost]), 0)
 ```
 
 **Budget Utilization %:**
@@ -116,7 +116,7 @@ At Risk Projects = CALCULATE(COUNTROWS(DISTINCT('curated v_project_dashboard'[pr
 
 **High Risks:**
 ```
-High Risks = CALCULATE(COUNTROWS('curated dim_risk'), 'curated dim_risk'[risk_level] = "High")
+High Risks = CALCULATE(COUNTROWS('curated v_risk_dashboard'), 'curated v_risk_dashboard'[computed_risk_level] = "High")
 ```
 
 **Total Risks:**
@@ -126,7 +126,7 @@ Total Risks = COUNTROWS('curated fact_risk')
 
 **Critical Risks:**
 ```
-Critical Risks = CALCULATE(COUNTROWS('curated fact_risk'), 'curated v_risk_dashboard'[computed_risk_level] = "Critical")
+Critical Risks = CALCULATE(COUNTROWS('curated v_risk_dashboard'), 'curated v_risk_dashboard'[computed_risk_level] = "Critical")
 ```
 
 **Avg Risk Score:**
@@ -160,7 +160,7 @@ Avg Hours Per Employee = DIVIDE([Total Hours Worked], [Total Employees], 0)
 
 **Total Overtime:**
 ```
-Total Overtime = SUM('curated fact_workforce'[overtime_hours])
+Total Overtime = SUM('curated fact_hr_attendance'[overtime_hours])
 ```
 
 **Overtime %:**
@@ -175,17 +175,12 @@ Avg Productivity = AVERAGE('curated fact_workforce'[productivity_score])
 
 **Attendance Rate:**
 ```
-Attendance Rate = DIVIDE(CALCULATE(COUNTROWS('curated fact_workforce'), 'curated fact_workforce'[attendance_flag] = TRUE()), COUNTROWS('curated fact_workforce'), 0)
+Attendance Rate = DIVIDE(CALCULATE(COUNTROWS('curated fact_hr_attendance'), 'curated fact_hr_attendance'[status] = "PRESENT"), COUNTROWS('curated fact_hr_attendance'), 0)
 ```
 
 ---
 
 ## Maintenance
-
-**Avg Availability:**
-```
-Avg Availability = AVERAGE('curated fact_maintenance'[availability_pct])
-```
 
 **Total Downtime:**
 ```
@@ -205,11 +200,6 @@ Preventive Count = CALCULATE(COUNTROWS('curated fact_maintenance'), 'curated fac
 **Corrective Count:**
 ```
 Corrective Count = CALCULATE(COUNTROWS('curated fact_maintenance'), 'curated fact_maintenance'[maintenance_type] = "Corrective")
-```
-
-**MTBF:**
-```
-MTBF = DIVIDE(SUM('curated fact_maintenance'[running_hours]), COUNTROWS('curated fact_maintenance'), 0)
 ```
 
 **MTTR:**

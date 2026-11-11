@@ -19,25 +19,24 @@ def sync_metadata_from_information_schema():
     log.info("Syncing metadata from information_schema...")
 
     query = """
-        SELECT 
-            table_schema,
-            table_name,
-            column_name,
-            data_type,
-            is_nullable,
-            CASE 
-                WHEN constraint_type = 'PRIMARY KEY' THEN TRUE 
-                ELSE FALSE 
-            END as is_primary_key
+        SELECT
+            c.table_schema,
+            c.table_name,
+            c.column_name,
+            c.data_type,
+            c.is_nullable,
+            BOOL_OR(COALESCE(tc.constraint_type = 'PRIMARY KEY', FALSE)) AS is_primary_key
         FROM information_schema.columns c
         LEFT JOIN information_schema.key_column_usage kcu
-            ON c.table_schema = kcu.table_schema 
-            AND c.table_name = kcu.table_name 
+            ON c.table_schema = kcu.table_schema
+            AND c.table_name = kcu.table_name
             AND c.column_name = kcu.column_name
         LEFT JOIN information_schema.table_constraints tc
-            ON kcu.constraint_name = tc.constraint_name 
+            ON kcu.constraint_name = tc.constraint_name
+            AND kcu.table_schema = tc.table_schema
             AND tc.constraint_type = 'PRIMARY KEY'
         WHERE c.table_schema IN ('staging', 'raw', 'trusted', 'curated')
+        GROUP BY c.table_schema, c.table_name, c.column_name, c.data_type, c.is_nullable, c.ordinal_position
         ORDER BY c.table_schema, c.table_name, c.ordinal_position
     """
 
@@ -46,20 +45,26 @@ def sync_metadata_from_information_schema():
     tables = {}
     for col in columns:
         key = (col["table_schema"], col["table_name"])
-        if key not in tables:
-            tables[key] = []
-        tables[key].append(col)
+        tables.setdefault(key, []).append(col)
 
     for (schema, table_name), cols in tables.items():
+        try:
+            count_res = ingestion_service.execute_query(f'SELECT COUNT(*) AS cnt FROM "{schema}"."{table_name}"')
+            row_count = count_res[0]["cnt"] if count_res else 0
+        except Exception:
+            row_count = 0
+
         ingestion_service.execute_statement(
             """
-            INSERT INTO metadata.tables (schema_name, table_name, column_count, last_refreshed)
-            VALUES (%s, %s, %s, NOW())
+            INSERT INTO metadata.tables (schema_name, table_name, column_count, row_count, last_refreshed)
+            VALUES (%s, %s, %s, %s, NOW())
             ON CONFLICT (schema_name, table_name) DO UPDATE SET
                 column_count = EXCLUDED.column_count,
-                last_refreshed = NOW()
+                row_count = EXCLUDED.row_count,
+                last_refreshed = NOW(),
+                updated_at = NOW()
             """,
-            (schema, table_name, len(cols)),
+            (schema, table_name, len(cols), row_count),
         )
 
         table_id_query = ingestion_service.execute_query(
@@ -78,8 +83,13 @@ def sync_metadata_from_information_schema():
                     INSERT INTO metadata.columns (table_id, column_name, data_type, is_nullable, is_primary_key)
                     VALUES (%s, %s, %s, %s, %s)
                     """,
-                    (table_id, col["column_name"], col["data_type"], 
-                     col["is_nullable"] == "YES", col["is_primary_key"]),
+                    (
+                        table_id,
+                        col["column_name"],
+                        col["data_type"],
+                        col["is_nullable"] == "YES",
+                        bool(col["is_primary_key"]),
+                    ),
                 )
 
     log.info("Metadata sync completed: %d tables, %d columns", len(tables), len(columns))

@@ -48,6 +48,11 @@ class IngestionRepository(ABC):
         pass
 
     @abstractmethod
+    def cleanup_staging(self, table_name: str, source_system: str | None = None) -> int:
+        """Limpia datos previos en la tabla de staging antes de una carga."""
+        pass
+
+    @abstractmethod
     def health_check(self) -> bool:
         """Verifica si el repositorio está disponible."""
         pass

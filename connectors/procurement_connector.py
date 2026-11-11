@@ -56,3 +56,6 @@ class ProcurementConnector(BaseConnector):
         if status:
             params["status"] = status
         return self.fetch(f"{self.prefix}/deliveries", params)
+
+    def fetch_vendors(self) -> list[dict[str, Any]]:
+        return self.fetch(f"{self.prefix}/vendors")

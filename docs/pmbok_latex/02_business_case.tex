@@ -1,0 +1,213 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{geometry}
+\geometry{left=2cm, right=2cm, top=2.5cm, bottom=2.5cm}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=blue,
+    urlcolor=blue,
+    citecolor=blue,
+    pdftitle={Caso de Negocio - Prometheus Analytics Platform},
+    pdfauthor={Analytics Engineering Team},
+}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, calc}
+\usepackage{caption}
+
+% Colores Corporativos
+\definecolor{primaryblue}{RGB}{0,82,136}
+\definecolor{secondaryblue}{RGB}{30,144,255}
+\definecolor{darkgray}{RGB}{64,64,64}
+\definecolor{lightgray}{RGB}{245,245,245}
+\definecolor{accentgreen}{RGB}{46,125,50}
+
+% Ajuste de espaciado de columnas para evitar desbordes de margen
+\setlength{\tabcolsep}{4pt}
+
+% Encabezado y Pie de Pagina
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{primaryblue}{\scriptsize Prometheus Analytics Platform}}
+\fancyhead[R]{\textcolor{primaryblue}{\scriptsize Caso de Negocio (Business Case) - PMBOK}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Formato de Titulos
+\titleformat{\section}{\Large\bfseries\color{primaryblue}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{darkgray}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{darkgray}}{\thesubsubsection}{1em}{}
+
+\begin{document}
+
+% Portada / Encabezado
+\begin{center}
+    {\Huge\bfseries\color{primaryblue} CASO DE NEGOCIO}\\[0.3cm]
+    {\LARGE\bfseries\color{darkgray} (BUSINESS CASE)}\\[0.2cm]
+    {\Large\color{primaryblue} Prometheus Analytics Platform (PAP)}\\[0.5cm]
+    \textbf{Estándar:} PMI / PMBOK 7th Edition -- Gestión Estratégica y de Valor\\[0.2cm]
+    \textbf{Versión:} 1.0 \quad | \quad \textbf{Fecha:} Octubre 2026
+\end{center}
+
+\vspace{0.5cm}
+
+% Control del Documento
+\begin{table}[h!]
+\centering
+\caption{Control del documento}\label{tab:control-documento}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|p{3.5cm}|p{5cm}|p{4cm}|p{3cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Rol}} & \textcolor{white}{\textbf{Nombre y Cargo}} & \textcolor{white}{\textbf{Área / Organización}} & \textcolor{white}{\textbf{Fecha}} \\ \hline
+\textbf{Preparado por:} & Analytics Engineering Team & Data Engineering & 15/10/2026 \\ \hline
+\textbf{Revisado por:} & PMO Lead / Head of Data & Oficina de Gestión de Proyectos & 18/10/2026 \\ \hline
+\textbf{Presentado por:} & Project Manager (PAP) & Analytics \& Engineering & 20/10/2026 \\ \hline
+\textbf{Aprobado por:} & Sponsor Ejecutivo & Vicepresidencia de Operaciones & 21/10/2026 \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Identificación del Proyecto}
+\begin{itemize}[leftmargin=5.3cm,labelwidth=5cm,labelsep=0.3cm]
+    \item[\textbf{Área Promotora:}] Gerencia de Analítica y Operaciones de Ingeniería
+    \item[\textbf{Nombre del Proyecto:}] Prometheus Analytics Platform (PAP)
+    \item[\textbf{Patrocinador (Sponsor):}] Chief Information Officer (CIO) / Vicepresidente de Operaciones
+    \item[\textbf{Gerente de Proyecto:}] Lead Project Manager -- Data Platform
+\end{itemize}
+
+\section{Justificación del Proyecto}
+La organización enfrenta una fragmentación crítica de información operativa, costos de maquinaria, rendimiento de personal y métricas de avance de proyectos. Actualmente, la toma de decisiones se apoya en más de 45 reportes aislados en hojas de cálculo (Excel), provocando una latencia de consolidación de 5 a 10 días, inconsistencia de datos del 28\% y nula capacidad analítica predictiva.
+
+\begin{table}[h!]
+\centering
+\caption{Identificación de oportunidades y necesidades}\label{tab:oportunidades}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|p{6cm}|c|p{8.5cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Tipo de Oportunidad / Necesidad}} & \textcolor{white}{\textbf{Aplica}} & \textcolor{white}{\textbf{Detalle}} \\ \hline
+\textbf{Necesidad de la organización} & \textbf{SÍ} & Unificar silos operacionales y financieros en una única verdad. \\ \hline
+\textbf{Requerimiento de cliente} & \textbf{SÍ} & Requerimiento de visibilidad ejecutiva en tiempo real para inversores. \\ \hline
+\textbf{Oportunidad para aprovechar} & \textbf{SÍ} & Reducción del 25\% de tiempos ociosos mediante mantenimiento predictivo. \\ \hline
+\textbf{Disminución de costos / riesgos} & \textbf{SÍ} & Mitigación de desviaciones presupuestarias superiores a USD 1.2M anuales. \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Alineamiento Estratégico del Proyecto}
+\begin{longtable}{|p{2.5cm}|p{6.5cm}|p{6.5cm}|}
+\caption{Alineamiento estratégico del proyecto}\label{tab:alineamiento}\\
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Cód. Objetivo}} & \textcolor{white}{\textbf{Objetivo Estratégico Corporativo}} & \textcolor{white}{\textbf{Contribución del Proyecto PAP}} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Cód. Objetivo}} & \textcolor{white}{\textbf{Objetivo Estratégico Corporativo}} & \textcolor{white}{\textbf{Contribución del Proyecto PAP}} \\ \hline
+\endhead
+\hline
+\endfoot
+\textbf{OE-01} & Transformación digital e industrialización basada en datos. & Despliegue de un Data Warehouse centralizado con ETL automatizado diario. \\ \hline
+\textbf{OE-02} & Eficiencia operativa y reducción de costos operativos en un 15\%. & Identificación temprana de sobrecostos de combustible, mano de obra y desvíos de cronograma. \\ \hline
+\textbf{OE-03} & Maximización de disponibilidad de activos y maquinaria al 95\%. & Modelos de Machine Learning para predecir fallas críticas y RUL con 15 días de anticipación. \\ \hline
+\textbf{OE-04} & Excelencia en gobierno, seguridad y calidad de la información. & Implementación de catálogo de datos, linaje de transformación y RBAC auditado. \\ \hline
+\end{longtable}
+
+\section{Análisis de Alternativas de Solución}
+\begin{longtable}{|p{3cm}|p{4.2cm}|p{4.2cm}|p{4.2cm}|}
+\caption{Análisis de alternativas de solución}\label{tab:alternativas}\\
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Criterio}} & \textcolor{white}{\textbf{Alt. 1: Status Quo (Excel/Manual)}} & \textcolor{white}{\textbf{Alt. 2: SaaS Comercial Propietario}} & \textcolor{white}{\textbf{Alt. 3: PAP (Plataforma Modular)}} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Criterio}} & \textcolor{white}{\textbf{Alt. 1: Status Quo (Excel/Manual)}} & \textcolor{white}{\textbf{Alt. 2: SaaS Comercial Propietario}} & \textcolor{white}{\textbf{Alt. 3: PAP (Plataforma Modular)}} \\ \hline
+\endhead
+\hline
+\endfoot
+\textbf{Descripción} & Mantener procesos manuales y reportes descentralizados. & Adquisición de paquete Enterprise cerrado llave en mano. & Desarrollo e integración de stack modular Open-Source / Cloud moderno. \\ \hline
+\textbf{Costo de Inversión} & USD 0 inicial (alto costo oculto en horas hombre). & USD 450,000 licencias iniciales + USD 120,000/año. & USD 185,000 desarrollo e implantación inicial. \\ \hline
+\textbf{Tiempo Puesta Marcha} & Inmediato pero deficiente. & 9 a 12 meses (personalización rígida). & 6 meses estructurado en 4 entregas funcionales. \\ \hline
+\textbf{Alineación Negocio} & Nula escalabilidad; alto error. & Media; adaptación forzada a modelos externos. & 100\% adaptado a los modelos operacionales propios. \\ \hline
+\textbf{Decisión} & \textbf{Descartada por alto riesgo} & \textbf{Descartada por costo y vendor lock-in} & \textbf{Alternativa Seleccionada} \\ \hline
+\end{longtable}
+
+\section{Arquitectura Conceptual de la Solución Propuesta}
+La solución se basa en una arquitectura por capas desacopladas que garantizan rendimiento, escalabilidad y seguridad de la información corporativa:
+
+\begin{center}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\begin{tikzpicture}[
+    layer/.style={rectangle, draw=primaryblue, fill=lightgray, thick, rounded corners, minimum width=15.6cm, text width=15.6cm, minimum height=0.9cm, align=center, font=\small},
+    arrow/.style={-{Stealth[scale=1.2]}, thick, primaryblue}
+]
+    \node[layer, fill=primaryblue!15] (l1) at (0,0) {\textbf{Capa de Presentación / BI:} Dashboards Interactivos, Reportes Ejecutivos, Alertas Push (Web/PWA)};
+    \node[layer, fill=primaryblue!25] (l2) at (0,-1.4) {\textbf{Capa de Analítica Avanzada:} Modelos ML, Forecast de Costos, Detección de Anomalías, RUL de Equipos};
+    \node[layer, fill=primaryblue!15] (l3) at (0,-2.8) {\textbf{Capa de Almacenamiento (Data Warehouse):} Esquema Estrella / Copo de Nieve (PostgreSQL / Snowflake / BigQuery)};
+    \node[layer, fill=primaryblue!25] (l4) at (0,-4.2) {\textbf{Capa de Procesamiento \& Orquestación:} Pipelines ETL/ELT automatizados, validaciones y dbt};
+    \node[layer, fill=primaryblue!15] (l5) at (0,-5.6) {\textbf{Fuentes de Datos Operativas:} ERP, Hojas Técnicas, Sistemas IoT de Telemetría, Bitácoras de Obra};
+
+    \draw[arrow] (l5) -- (l4);
+    \draw[arrow] (l4) -- (l3);
+    \draw[arrow] (l3) -- (l2);
+    \draw[arrow] (l2) -- (l1);
+\end{tikzpicture}
+\end{center}
+
+\section{Análisis de Costos y Beneficios (CBA)}
+\begin{longtable}{|p{8cm}|r|p{5cm}|}
+\caption{Análisis de costos y beneficios (CBA)}\label{tab:cba}\\
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Rubro Presupuestario / Beneficio}} & \textcolor{white}{\textbf{Monto (USD)}} & \textcolor{white}{\textbf{Observaciones}} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Rubro Presupuestario / Beneficio}} & \textcolor{white}{\textbf{Monto (USD)}} & \textcolor{white}{\textbf{Observaciones}} \\ \hline
+\endhead
+\hline
+\endfoot
+\textbf{Inversión Inicial (CAPEX) - Desarrollo \& Infraestructura} & \textbf{\$185,000} & Desarrollo de software, modelado DW, pipelines y consultoría especializada. \\ \hline
+\textbf{Costos Operativos Anuales (OPEX) - Cloud Hosting \& Soporte} & \textbf{\$28,000} & Infraestructura administrada, monitoreo, licencias complementarias. \\ \hline
+\textbf{Ahorro Anual por Eficiencia Operativa (Reducción de HH)} & \textbf{\$95,000} & Eliminación de 12,000 horas hombre en consolidación manual de informes. \\ \hline
+\textbf{Ahorro por Optimización de Mantenimiento de Maquinaria} & \textbf{\$140,000} & Evitación de fallas catastróficas y reducción de paradas no programadas. \\ \hline
+\textbf{Beneficio Total Anual Proyectado} & \textbf{\$235,000} & Beneficios recurrentes a partir del Año 1 post-despliegue. \\ \hline
+\textbf{Retorno de Inversión (ROI) Estimado a 3 Años} & \textbf{215\%} & Payback estimado en 11.2 meses. \\ \hline
+\textbf{Valor Actual Neto (VAN / NPV al 12\% tasa descuento)} & \textbf{\$312,450} & Viabilidad económica sólida. \\ \hline
+\textbf{Tasa Interna de Retorno (TIR / IRR)} & \textbf{54.8\%} & Supera el costo de oportunidad de capital. \\ \hline
+\end{longtable}
+
+\section{Riesgos del Negocio y Estrategias de Mitigación}
+\begin{longtable}{|p{1.5cm}|p{4.5cm}|c|c|p{6cm}|}
+\caption{Riesgos del negocio y estrategias de mitigación}\label{tab:riesgos}\\
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{ID}} & \textcolor{white}{\textbf{Riesgo Identificado}} & \textcolor{white}{\textbf{Prob.}} & \textcolor{white}{\textbf{Imp.}} & \textcolor{white}{\textbf{Estrategia de Mitigación}} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{ID}} & \textcolor{white}{\textbf{Riesgo Identificado}} & \textcolor{white}{\textbf{Prob.}} & \textcolor{white}{\textbf{Imp.}} & \textcolor{white}{\textbf{Estrategia de Mitigación}} \\ \hline
+\endhead
+\hline
+\endfoot
+\textbf{R-01} & Resistencia al cambio por parte de supervisores de obra. & Media & Alto & Plan estructurado de gestión del cambio, capacitación por roles e incentivos. \\ \hline
+\textbf{R-02} & Baja calidad o inconsistencia en fuentes de datos origen. & Alta & Alto & Módulo de validación de esquemas (Data Quality Checks) previo a ingestión. \\ \hline
+\textbf{R-03} & Retrasos en autorizaciones de acceso a BD corporativas. & Media & Medio & Protocolos de seguridad preaprobados con el área de ciberseguridad desde el sprint 0. \\ \hline
+\end{longtable}
+
+\section{Conclusión y Recomendación}
+El proyecto \textbf{Prometheus Analytics Platform} representa una inversión estratégica crítica con un impacto financiero y operativo directo de alto valor, un período de recuperación de inversión inferior a un año y una tasa de rentabilidad del 54.8\%. Se recomienda formalmente la aprobación de los fondos y el inicio formal de la fase de planificación del proyecto.
+
+\vspace{1cm}
+\noindent\begin{tabular}{cc}
+\rule{7.5cm}{0.4pt} & \rule{7.5cm}{0.4pt} \\
+\textbf{Firma del Patrocinador Ejecutivo} & \textbf{Firma del Gerente de Proyecto} \\
+Sponsor / Vicepresidente de Operaciones & Lead Project Manager -- PAP
+\end{tabular}
+
+\end{document}

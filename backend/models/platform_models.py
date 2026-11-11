@@ -1,0 +1,85 @@
+from datetime import datetime, timezone
+
+from sqlalchemy import Boolean, DateTime, Integer, JSON, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from backend.core.database import Base
+
+_JSON_TYPE = JSON().with_variant(JSONB, "postgresql")
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class PlatformUser(Base):
+    """Usuarios de plataforma y roles RBAC (Epics E01 / E02)."""
+
+    __tablename__ = "users"
+    __table_args__ = {"schema": "app"}
+
+    user_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(String(80), unique=True, nullable=False, index=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    full_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    role: Mapped[str] = mapped_column(String(32), nullable=False, default="Analyst")
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
+    )
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class UserActivityAudit(Base):
+    """Bitácora de auditoría de autenticación y administración (US-009)."""
+
+    __tablename__ = "user_activity_audit"
+    __table_args__ = {"schema": "app"}
+
+    audit_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    action: Mapped[str] = mapped_column(String(80), nullable=False)
+    details: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
+
+
+class DataSourceRegistry(Base):
+    """Registro centralizado de fuentes reales y simuladas (Epic E03)."""
+
+    __tablename__ = "data_sources"
+    __table_args__ = {"schema": "app"}
+
+    source_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(120), unique=True, nullable=False, index=True)
+    source_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    connection_config: Mapped[dict] = mapped_column(_JSON_TYPE, nullable=False, default=dict)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by: Mapped[str] = mapped_column(String(80), nullable=False, default="system")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
+    )
+
+
+class EtlJobRecord(Base):
+    """Persistencia de jobs ETL lanzados desde la API (US-015 / US-017)."""
+
+    __tablename__ = "etl_jobs"
+    __table_args__ = {"schema": "app"}
+
+    job_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    mode: Mapped[str] = mapped_column(String(20), nullable=False)
+    pid: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="RUNNING")
+    exit_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    triggered_by: Mapped[str] = mapped_column(String(80), nullable=False, default="system")
+    log_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -30,6 +30,24 @@ MATERIALS = [
 _contracts_cache: list[dict] = []
 _tenders_cache: list[dict] = []
 _deliveries_cache: list[dict] = []
+_vendors_cache: list[dict] = []
+
+VENDOR_CATEGORIES = ["Materials", "Services", "Equipment Rental", "Transport", "Consulting", "Technology"]
+VENDOR_COUNTRIES = ["Peru", "Chile", "Colombia", "Brazil", "Argentina", "Ecuador"]
+
+
+def _generate_vendors() -> list[dict]:
+    global _vendors_cache
+    if _vendors_cache:
+        return _vendors_cache
+    for i, name in enumerate(VENDOR_NAMES, 1):
+        _vendors_cache.append({
+            "vendor_id": f"VEN{i:03d}",
+            "vendor_name": name,
+            "category": VENDOR_CATEGORIES[(i - 1) % len(VENDOR_CATEGORIES)],
+            "country": VENDOR_COUNTRIES[(i - 1) % len(VENDOR_COUNTRIES)],
+        })
+    return _vendors_cache
 
 
 def _generate_contracts(count: int = 50) -> list[dict]:
@@ -113,9 +131,16 @@ def _generate_deliveries(count: int = 80) -> list[dict]:
 
 @router.on_event("startup")
 def startup():
+    _generate_vendors()
     _generate_contracts(50)
     _generate_tenders(30)
     _generate_deliveries(80)
+
+
+@router.get("/vendors")
+def get_vendors():
+    vendors = _generate_vendors()
+    return {"data": vendors, "count": len(vendors)}
 
 
 @router.get("/contracts")

@@ -11,6 +11,11 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d analytics_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   pgadmin:
     image: dpage/pgadmin4
@@ -20,7 +25,7 @@ services:
       PGADMIN_DEFAULT_EMAIL: admin@admin.com
       PGADMIN_DEFAULT_PASSWORD: admin
     ports:
-      - "8080:80"
+      - "8081:80"
     depends_on:
       - postgres
 
@@ -42,6 +47,38 @@ services:
       timeout: 10s
       retries: 3
 
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: platform_backend
+    restart: always
+    ports:
+      - "8001:8001"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: analytics_db
+      DB_USER: admin
+      DB_PASSWORD: tu_password_secreto
+      SOURCE_API_URL: "http://source_apis:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      source_apis:
+        condition: service_started
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: platform_frontend
+    restart: always
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
   prometheus:
     build:
       context: .
@@ -52,11 +89,12 @@ services:
       - "9090:9090"
     volumes:
       - prometheus_data:/prometheus
-    command: 
+    command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
     depends_on:
       - postgres
+      - backend
 
 volumes:
   postgres_data:

@@ -2,85 +2,39 @@
 
 ## Orden de ejecución
 
-Los scripts deben ejecutarse en este orden estricto:
+Los scripts deben ejecutarse en este orden estricto sobre una base de datos limpia (`analytics_db`):
 
-```powershell
-# 1. Crear esquemas (raw, trusted, curated, audit)
-Get-Content warehouse/sql/create_schemas.sql | docker exec -i platform_postgres psql -U admin -d analytics_db
-
-# 2. Crear tablas dimensionales (curated)
-Get-Content warehouse/sql/create_dimensions.sql | docker exec -i platform_postgres psql -U admin -d analytics_db
-
-# 3. Crear tablas de hechos + particiones + auditoría (curated, audit)
-Get-Content warehouse/sql/create_facts.sql | docker exec -i platform_postgres psql -U admin -d analytics_db
-
-# 4. Cargar datos semilla
-Get-Content warehouse/sql/seed_data.sql | docker exec -i platform_postgres psql -U admin -d analytics_db
+```bash
+PGPASSWORD=tu_password_secreto psql -h localhost -U admin -d analytics_db -f warehouse/sql/create_schemas.sql
+PGPASSWORD=tu_password_secreto psql -h localhost -U admin -d analytics_db -f warehouse/sql/create_staging_tables.sql
+PGPASSWORD=tu_password_secreto psql -h localhost -U admin -d analytics_db -f warehouse/sql/create_raw_tables.sql
+PGPASSWORD=tu_password_secreto psql -h localhost -U admin -d analytics_db -f warehouse/sql/create_trusted_tables.sql
+PGPASSWORD=tu_password_secreto psql -h localhost -U admin -d analytics_db -f warehouse/sql/create_dimensions.sql
+PGPASSWORD=tu_password_secreto psql -h localhost -U admin -d analytics_db -f warehouse/sql/create_facts.sql
+PGPASSWORD=tu_password_secreto psql -h localhost -U admin -d analytics_db -f warehouse/sql/create_audit_tables.sql
+PGPASSWORD=tu_password_secreto psql -h localhost -U admin -d analytics_db -f warehouse/sql/create_metadata_tables.sql
+PGPASSWORD=tu_password_secreto psql -h localhost -U admin -d analytics_db -f warehouse/sql/table.sql
 ```
 
-## Reset completo (borra todo y vuelve a empezar)
-
-```powershell
-docker exec platform_postgres psql -U admin -d analytics_db -c "DROP SCHEMA curated CASCADE; DROP SCHEMA audit CASCADE;"
+*(Opcional para pruebas sin APIs)* Cargar datos semilla:
+```bash
+PGPASSWORD=tu_password_secreto psql -h localhost -U admin -d analytics_db -f warehouse/sql/seed_data.sql
 ```
 
-Luego ejecutar los pasos 1–4 de arriba.
+## Ejecución del Pipeline Completo (APIs → Staging → Raw → Trusted → Curated → dbt)
 
-## Conexión a la base de datos
+```bash
+# 1. Levantar APIs origen
+python -m source_apis.main
 
-| Variable | Valor |
-|---|---|
-| Host | `localhost` |
-| Puerto | `5432` |
-| Usuario | `admin` |
-| Base de datos | `analytics_db` |
+# 2. Ejecutar pipeline completo (7 etapas + sync metadata)
+python etl/main.py
 
-## Verificación
-
-```powershell
-docker exec platform_postgres psql -U admin -d analytics_db -c "
-SELECT table_name, rows FROM (
-  SELECT 'dim_date' AS table_name, COUNT(*) AS rows FROM curated.dim_date
-  UNION ALL SELECT 'dim_location', COUNT(*) FROM curated.dim_location
-  UNION ALL SELECT 'dim_project', COUNT(*) FROM curated.dim_project
-  UNION ALL SELECT 'dim_equipment', COUNT(*) FROM curated.dim_equipment
-  UNION ALL SELECT 'dim_employee', COUNT(*) FROM curated.dim_employee
-  UNION ALL SELECT 'dim_vendor', COUNT(*) FROM curated.dim_vendor
-  UNION ALL SELECT 'dim_risk', COUNT(*) FROM curated.dim_risk
-  UNION ALL SELECT 'fact_cost', COUNT(*) FROM curated.fact_cost
-  UNION ALL SELECT 'fact_schedule', COUNT(*) FROM curated.fact_schedule
-  UNION ALL SELECT 'fact_maintenance', COUNT(*) FROM curated.fact_maintenance
-  UNION ALL SELECT 'fact_workforce', COUNT(*) FROM curated.fact_workforce
-  UNION ALL SELECT 'fact_risk', COUNT(*) FROM curated.fact_risk
-  UNION ALL SELECT 'etl_execution_log', COUNT(*) FROM audit.etl_execution_log
-) sub ORDER BY table_name;
-"
+# 3. Ejecutar pruebas de calidad
+pytest tests/
 ```
 
-## Esquema del modelo
-
+También soporta modo CSV clásico (`datasets/*.csv`):
+```bash
+python etl/main.py --mode csv
 ```
-raw         → Staging / carga inicial (datos sin transformar)
-trusted     → Datos limpiados y validados
-curated     → Modelo dimensional (estrellas)
-  ├── dim_date         (calendario)
-  ├── dim_location     (SCD Type 1)
-  ├── dim_project      (SCD Type 2)
-  ├── dim_equipment    (SCD Type 2)
-  ├── dim_employee     (SCD Type 2)
-  ├── dim_vendor       (SCD Type 1)
-  ├── dim_risk         (SCD Type 1)
-  ├── fact_cost        (particionada por date_key)
-  ├── fact_schedule    (particionada por date_key)
-  ├── fact_maintenance (particionada por date_key)
-  ├── fact_workforce   (particionada por date_key)
-  └── fact_risk        (particionada por date_key)
-audit       → Logs de ejecución ETL
-  └── etl_execution_log
-```
-
-## Notas
-
-- Las tablas de hechos usan `PARTITION BY RANGE (date_key)` con particiones anuales (`_2024`, `_2025`, `_2026`) más una partición `_default`.
-- El seed data cubre calendario 2025–2026 y datos de muestra para 8 proyectos.
-- Para conectarte desde otra herramienta (DBeaver, Tableau, etc.) usa las credenciales de `docker-compose.yml`.

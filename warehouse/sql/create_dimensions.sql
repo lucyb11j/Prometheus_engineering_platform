@@ -52,6 +52,7 @@ CREATE TABLE curated.dim_project (
     start_date       DATE,
     planned_end_date DATE,
     status           VARCHAR(50),
+    budget           NUMERIC(18, 2),
     effective_date   DATE        NOT NULL DEFAULT CURRENT_DATE,
     expiration_date  DATE        NOT NULL DEFAULT '9999-12-31',
     is_current       BOOLEAN     NOT NULL DEFAULT TRUE,
@@ -63,6 +64,10 @@ CREATE TABLE curated.dim_project (
 
 CREATE INDEX idx_dim_project_status
     ON curated.dim_project (status);
+
+CREATE UNIQUE INDEX uq_dim_project_current
+    ON curated.dim_project (project_id)
+    WHERE is_current = TRUE;
 
 COMMENT ON TABLE curated.dim_project IS 'Project dimension (SCD Type 2 — full history tracked)';
 
@@ -84,6 +89,10 @@ CREATE TABLE curated.dim_equipment (
     CONSTRAINT pk_dim_equipment PRIMARY KEY (equipment_key)
 );
 
+CREATE UNIQUE INDEX uq_dim_equipment_current
+    ON curated.dim_equipment (equipment_id)
+    WHERE is_current = TRUE;
+
 COMMENT ON TABLE curated.dim_equipment IS 'Equipment dimension (SCD Type 2 — full history tracked)';
 
 
@@ -96,12 +105,17 @@ CREATE TABLE curated.dim_employee (
     full_name     VARCHAR(200),
     role          VARCHAR(100),
     department    VARCHAR(100),
+    salary        NUMERIC(18, 2),
     hire_date     DATE,
     effective_date   DATE    NOT NULL DEFAULT CURRENT_DATE,
     expiration_date  DATE    NOT NULL DEFAULT '9999-12-31',
     is_current       BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT pk_dim_employee PRIMARY KEY (employee_key)
 );
+
+CREATE UNIQUE INDEX uq_dim_employee_current
+    ON curated.dim_employee (employee_id)
+    WHERE is_current = TRUE;
 
 COMMENT ON TABLE curated.dim_employee IS 'Employee dimension (SCD Type 2 — full history tracked)';
 
@@ -136,3 +150,16 @@ CREATE TABLE curated.dim_risk (
 );
 
 COMMENT ON TABLE curated.dim_risk IS 'Risk classification dimension (SCD Type 1)';
+
+-- ============================================================================
+-- SCD Type: 1 (overwrite)
+-- Grain: One record per SCADA sensor type
+CREATE TABLE curated.dim_sensor (
+    sensor_key   BIGSERIAL    NOT NULL,
+    sensor_type  VARCHAR(100) NOT NULL,
+    unit         VARCHAR(50),
+    CONSTRAINT pk_dim_sensor PRIMARY KEY (sensor_key),
+    CONSTRAINT uq_dim_sensor_type UNIQUE (sensor_type)
+);
+
+COMMENT ON TABLE curated.dim_sensor IS 'SCADA IoT sensor type dimension';

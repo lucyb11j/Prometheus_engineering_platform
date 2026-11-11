@@ -1,0 +1,158 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{geometry}
+\geometry{left=2cm, right=2cm, top=2.5cm, bottom=2.5cm}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=blue,
+    urlcolor=blue,
+    citecolor=blue,
+    pdftitle={Declaración del Alcance del Proyecto - Prometheus Analytics Platform},
+    pdfauthor={Analytics Engineering Team},
+}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{caption}
+
+% Colores Corporativos
+\definecolor{primaryblue}{RGB}{0,82,136}
+\definecolor{secondaryblue}{RGB}{30,144,255}
+\definecolor{darkgray}{RGB}{64,64,64}
+\definecolor{lightgray}{RGB}{245,245,245}
+
+% Ajuste de espaciado de columnas para evitar desbordes de margen
+\setlength{\tabcolsep}{4pt}
+
+% Encabezado y Pie de Pagina
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{primaryblue}{\scriptsize Prometheus Analytics Platform}}
+\fancyhead[R]{\textcolor{primaryblue}{\scriptsize Declaración de Alcance - PMBOK}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Titulos
+\titleformat{\section}{\Large\bfseries\color{primaryblue}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{darkgray}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{darkgray}}{\thesubsubsection}{1em}{}
+
+\begin{document}
+
+\begin{center}
+    {\Huge\bfseries\color{primaryblue} DECLARACIÓN DEL ALCANCE}\\[0.3cm]
+    {\LARGE\bfseries\color{darkgray} (PROJECT SCOPE STATEMENT)}\\[0.2cm]
+    {\Large\color{primaryblue} Prometheus Analytics Platform (PAP)}\\[0.5cm]
+    \textbf{Estándar:} PMI / PMBOK 7th Edition -- Gestión del Alcance del Proyecto\\[0.2cm]
+    \textbf{Versión:} 1.0 \quad | \quad \textbf{Fecha:} Octubre 2026
+\end{center}
+
+\vspace{0.5cm}
+
+\begin{table}[h!]
+\centering
+\caption{Control del documento}\label{tab:control-documento}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|p{3.5cm}|p{5cm}|p{4cm}|p{3cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Rol}} & \textcolor{white}{\textbf{Nombre y Cargo}} & \textcolor{white}{\textbf{Área / Organización}} & \textcolor{white}{\textbf{Fecha}} \\ \hline
+\textbf{Preparado por:} & Lead Project Manager & Analytics Engineering & 16/10/2026 \\ \hline
+\textbf{Revisado por:} & Technical Director / Lead Architect & Architecture Board & 19/10/2026 \\ \hline
+\textbf{Aprobado por:} & Project Sponsor / VP Operations & Alta Dirección & 21/10/2026 \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Descripción del Alcance del Producto}
+La \textbf{Prometheus Analytics Platform (PAP)} es una plataforma integral de ingeniería de datos y analítica avanzada orientada a la industria de construcción, minería e infraestructura pesada. El producto consolida datos de sistemas ERP, hojas de cálculo de avance de obra, registros contables y telemetría de activos físicos para proporcionar analítica descriptiva, diagnóstica y predictiva en tiempo real a través de dashboards interactivos y modelos de Machine Learning.
+
+\section{Entregables Principales del Proyecto (Deliverables)}
+\begin{longtable}{|p{2cm}|p{4.5cm}|p{8.5cm}|}
+\caption{Entregables principales del proyecto}\label{tab:entregables}\\
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Cód.}} & \textcolor{white}{\textbf{Entregable}} & \textcolor{white}{\textbf{Descripción y Criterio de Finalización}} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Cód.}} & \textcolor{white}{\textbf{Entregable}} & \textcolor{white}{\textbf{Descripción y Criterio de Finalización}} \\ \hline
+\endhead
+\hline
+\endfoot
+\textbf{D-01} & Documentación de Arquitectura e Infraestructura & Blueprint de arquitectura cloud/on-premise, diagramas C4 y especificaciones de seguridad validadas. \\ \hline
+\textbf{D-02} & Framework de Ingesta y Pipelines ETL & Pipelines automatizados en Airflow con validación Great Expectations para ingestión de ERP y sensores. \\ \hline
+\textbf{D-03} & Data Warehouse Dimensional & Esquema estrella desplegado en BD con tablas de hechos de costos, horas, mantenimiento y dimensiones conformadas. \\ \hline
+\textbf{D-04} & Módulo de Dashboards Ejecutivos y Operativos & Conjunto de tableros interactivos (Streamlit/Next.js) con métricas de margen, desvíos y utilización. \\ \hline
+\textbf{D-05} & Modelos de Analítica Predictiva y MLOps & Modelos entrenados y empaquetados en MLflow para forecasting de costos y cálculo de RUL de activos. \\ \hline
+\textbf{D-06} & Aplicación Web Corporativa PAP & Portal seguro con autenticación SSO/MFA, RBAC y exportación automática de reportes ejecutivos. \\ \hline
+\textbf{D-07} & Suite de Calidad y Pruebas (QA) & Batería de pruebas unitarias, de integración, carga (k6) y seguridad con cobertura $\geq$ 80\%. \\ \hline
+\textbf{D-08} & Manuales y Programa de Capacitación & Manual de usuario, runbook de operaciones y ejecución de 4 talleres de capacitación a usuarios clave. \\ \hline
+\end{longtable}
+
+\section{Límites del Proyecto: Dentro del Alcance (In Scope)}
+\begin{itemize}[leftmargin=1.5cm]
+    \item Diseño, desarrollo y despliegue del Data Warehouse empresarial para los módulos de Proyectos, Finanzas, Maquinaria y Recursos Humanos.
+    \item Automatización de pipelines de extracción diaria y mensual para las 45 planillas operativas activas y bases ERP.
+    \item Implementación de modelos de pronóstico financiero basados en series de tiempo (ARIMA / Prophet / XGBoost).
+    \item Configuración de infraestructura en contenedores Docker y orquestación con Kubernetes/\allowbreak Compose con CI/CD automatizado.
+    \item Monitoreo continuo de salud del sistema, logs centralizados y auditoría de accesos.
+\end{itemize}
+
+\section{Límites del Proyecto: Fuera del Alcance (Out of Scope)}
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Modificación del Core ERP Transaccional:} No se realizarán alteraciones en las bases de datos de producción de los sistemas transaccionales origen.
+    \item \textbf{Adquisición o Instalación Física de Sensores IoT:} La plataforma ingesta los datos de telemetría existentes vía API o broker MQTT, no contempla cableado ni colocación de hardware físico.
+    \item \textbf{Soporte a Procesos no Relacionados:} No incluye módulos de nómina general, facturación electrónica directa ni gestión legal de contratos.
+    \item \textbf{Migración de Datos Históricos con Más de 5 Años:} La carga histórica inicial se acota estrictamente a los últimos 3 años fiscales.
+\end{itemize}
+
+\section{Criterios de Aceptación del Proyecto}
+\begin{longtable}{|p{2cm}|p{5cm}|p{8cm}|}
+\caption{Criterios de aceptación del proyecto}\label{tab:criterios-aceptacion}\\
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{ID}} & \textcolor{white}{\textbf{Área}} & \textcolor{white}{\textbf{Criterio de Aceptación}} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{ID}} & \textcolor{white}{\textbf{Área}} & \textcolor{white}{\textbf{Criterio de Aceptación}} \\ \hline
+\endhead
+\hline
+\endfoot
+\textbf{CA-01} & Integridad de Datos & Conciliación financiera del 100\% entre los totales calculados por PAP y los balances oficiales del ERP. \\ \hline
+\textbf{CA-02} & Rendimiento de Consultas & Tiempos de renderizado de reportes ejecutivos inferiores a 2.0 segundos para el 95\% de las consultas. \\ \hline
+\textbf{CA-03} & Disponibilidad Operativa & Funcionamiento continuo sin caídas imprevistas durante un período de prueba en producción de 15 días consecutivos. \\ \hline
+\textbf{CA-04} & Seguridad de la Información & Superar sin hallazgos críticos el análisis de vulnerabilidades y pruebas de penetración (PenTest). \\ \hline
+\textbf{CA-05} & Adopción de Usuarios & Certificación y firma de conformidad de al menos el 90\% de los usuarios clave capacitados. \\ \hline
+\end{longtable}
+
+\section{Supuestos y Restricciones del Proyecto}
+\subsection{Supuestos}
+\begin{itemize}[leftmargin=1.5cm]
+    \item Disponibilidad oportuna de accesos a las réplicas de lectura de los sistemas transaccionales en la semana 2.
+    \item El equipo clave de analítica y del negocio dedicará al menos 4 horas semanales para sesiones de validación y refinamiento.
+    \item La infraestructura cloud/on-premise asignada mantendrá conectividad de red con ancho de banda superior a 500 Mbps.
+\end{itemize}
+
+\subsection{Restricciones}
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Presupuesto:} Límite estricto no ampliable de USD 185,000 para el desarrollo de las fases 1 a 4.
+    \item \textbf{Plazo de Ejecución:} El lanzamiento del Release 2 (Data Warehouse + BI) debe culminar en un plazo máximo de 16 semanas.
+    \item \textbf{Cumplimiento Normativo:} Apego obligatorio a la normativa de protección de datos personales y secreto comercial corporativo.
+\end{itemize}
+
+\vspace{1cm}
+\noindent\begin{tabular}{cc}
+\rule{7.5cm}{0.4pt} & \rule{7.5cm}{0.4pt} \\
+\textbf{Aprobado por: Sponsor del Proyecto} & \textbf{Aprobado por: Lead Project Manager} \\
+Sponsor Ejecutivo -- Vicepresidencia & Project Manager -- PAP
+\end{tabular}
+
+\end{document}

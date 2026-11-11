@@ -122,18 +122,34 @@ def get_equipment():
 def get_readings(
     equipment_id: Optional[str] = Query(None),
     sensor_type: Optional[str] = Query(None),
-    date_from: str = Query(default=(datetime.now() - timedelta(days=7)).strftime("%Y-%m-%dT00:00:00")),
-    date_to: str = Query(default=datetime.now().strftime("%Y-%m-%dT23:59:59")),
-    limit: int = Query(default=500, le=5000),
+    date_from: Optional[str] = Query(default=None),
+    date_to: Optional[str] = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=500, ge=1, le=5000),
+    limit: Optional[int] = Query(default=None, ge=1, le=5000),
 ):
+    now = datetime.now()
+    resolved_from = date_from or (now - timedelta(days=7)).strftime("%Y-%m-%dT00:00:00")
+    resolved_to = date_to or now.strftime("%Y-%m-%dT23:59:59")
     all_readings = []
     equipment_list = _equipment_cache if not equipment_id else [e for e in _equipment_cache if e["equipment_id"] == equipment_id]
     for eq in equipment_list:
-        readings = _generate_readings(eq["equipment_id"], date_from, date_to, eq)
+        readings = _generate_readings(eq["equipment_id"], resolved_from, resolved_to, eq)
         if sensor_type:
             readings = [r for r in readings if r["sensor_type"] == sensor_type]
         all_readings.extend(readings)
-    return {"data": all_readings[:limit], "count": len(all_readings[:limit]), "total_available": len(all_readings)}
+
+    effective_size = limit if limit is not None else page_size
+    start_idx = (page - 1) * effective_size
+    end_idx = start_idx + effective_size
+    sliced = all_readings[start_idx:end_idx]
+    return {
+        "data": sliced,
+        "count": len(sliced),
+        "total_available": len(all_readings),
+        "page": page,
+        "page_size": effective_size,
+    }
 
 
 @router.get("/alerts")

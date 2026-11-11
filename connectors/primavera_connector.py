@@ -36,3 +36,12 @@ class PrimaveraConnector(BaseConnector):
         if project_id:
             params["project_id"] = project_id
         return self.fetch(f"{self.prefix}/milestones", params)
+
+    def fetch_locations(self) -> list[dict[str, Any]]:
+        return self.fetch(f"{self.prefix}/locations")
+
+    def fetch_risks(self, project_id: str | None = None) -> list[dict[str, Any]]:
+        params = {}
+        if project_id:
+            params["project_id"] = project_id
+        return self.fetch(f"{self.prefix}/risks", params)
