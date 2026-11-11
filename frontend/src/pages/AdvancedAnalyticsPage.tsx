@@ -4,19 +4,29 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { apiRequest } from "../api/client";
 import { ColumnDef, DataTable } from "../components/ui/DataTable";
 import { KpiCard } from "../components/ui/KpiCard";
+import { ProjectSelect } from "../components/ui/ProjectSelect";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import {
   CopilotResponseOut,
   MonteCarloOut,
-  ProjectDashboardOut,
   ResourceOptimizationOut,
   ScenarioOut,
 } from "../types/api";
-import { formatUsd } from "../utils/format";
+import { formatCompactUsd, formatUsd } from "../utils/format";
+
+function renderCleanCopilotText(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) =>
+    part.startsWith("**") && part.endsWith("**") ? (
+      <strong key={idx}>{part.slice(2, -2)}</strong>
+    ) : (
+      <React.Fragment key={idx}>{part}</React.Fragment>
+    )
+  );
+}
 
 export const AdvancedAnalyticsPage: React.FC = () => {
   const [tab, setTab] = useState<"simulation" | "optimization" | "copilot">("simulation");
-  const [projects, setProjects] = useState<ProjectDashboardOut[]>([]);
   const [projectId, setProjectId] = useState<string>("");
   const [iterations, setIterations] = useState<number>(2000);
   const [mc, setMc] = useState<MonteCarloOut | null>(null);
@@ -35,7 +45,6 @@ export const AdvancedAnalyticsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    apiRequest<ProjectDashboardOut[]>("/analytics/projects").then(setProjects).catch(() => {});
     apiRequest<CopilotResponseOut>("/advanced/copilot", {
       method: "POST",
       body: JSON.stringify({ question: "Dame un resumen ejecutivo del portafolio" }),
@@ -122,17 +131,17 @@ export const AdvancedAnalyticsPage: React.FC = () => {
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18, flexWrap: "wrap", gap: 12 }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: 22 }}>Simulación Científica, Optimización & AI Copilot (R6)</h1>
+          <h1 style={{ margin: 0, fontSize: 22 }}>Simulación de Escenarios, Presupuesto & Copilot</h1>
           <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--text-muted)" }}>
-            Monte Carlo estocástico, análisis What-If, programación lineal (SciPy) y asistente analítico en lenguaje natural
+            Análisis estocástico Monte Carlo, sensibilidad What-If, asignación óptima de recursos y asistente analítico
           </p>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <button className={`btn ${tab === "simulation" ? "btn-primary" : ""}`} onClick={() => setTab("simulation")}>
-            Monte Carlo & What-If
+            Monte Carlo & Sensibilidad
           </button>
           <button className={`btn ${tab === "optimization" ? "btn-primary" : ""}`} onClick={() => setTab("optimization")}>
-            Optimización de Recursos
+            Optimizador de Presupuesto
           </button>
           <button className={`btn ${tab === "copilot" ? "btn-primary" : ""}`} onClick={() => setTab("copilot")}>
             <Bot size={14} /> AI Copilot
@@ -144,52 +153,68 @@ export const AdvancedAnalyticsPage: React.FC = () => {
 
       {tab === "simulation" && (
         <div>
-          <div className="card" style={{ marginBottom: 20 }}>
-            <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-              <select className="select" style={{ maxWidth: 280 }} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-                <option value="">Todo el Portafolio</option>
-                {projects.map((p) => (
-                  <option key={p.project_id} value={p.project_id}>{p.project_id} — {p.project_name}</option>
-                ))}
-              </select>
-              <select className="select" style={{ maxWidth: 200 }} value={iterations} onChange={(e) => setIterations(Number(e.target.value))}>
-                <option value={1000}>1,000 simulaciones</option>
-                <option value={2000}>2,000 simulaciones</option>
-                <option value={5000}>5,000 simulaciones</option>
-              </select>
-            </div>
+          <div className="card" style={{ marginBottom: 20, display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+            <ProjectSelect value={projectId} onChange={setProjectId} allLabel="Todo el Portafolio" maxWidth={290} />
+            <select className="select" style={{ maxWidth: 200 }} value={iterations} onChange={(e) => setIterations(Number(e.target.value))}>
+              <option value={1000}>1,000 simulaciones</option>
+              <option value={2000}>2,000 simulaciones</option>
+              <option value={5000}>5,000 simulaciones</option>
+            </select>
           </div>
 
           {mc && (
             <>
               <div className="kpi-grid">
-                <KpiCard label="Presupuesto Base" value={formatUsd(mc.baseline_budget)} />
-                <KpiCard label="P50 (Mediana)" value={formatUsd(mc.p50)} />
-                <KpiCard label="P80 (Contingencia)" value={formatUsd(mc.p80)} />
-                <KpiCard label="P90 (Escenario Conservador)" value={formatUsd(mc.p90)} />
-                <KpiCard label="Prob. Sobrecosto" value={`${mc.prob_over_budget_pct}%`} />
+                <KpiCard label="Presupuesto Base" value={formatUsd(mc.baseline_budget)} tone="primary" />
+                <KpiCard label="P50 (Mediana)" value={formatUsd(mc.p50)} tone="primary" />
+                <KpiCard label="P80 (Contingencia)" value={formatUsd(mc.p80)} tone="warning" />
+                <KpiCard label="P90 (Conservador)" value={formatUsd(mc.p90)} tone="danger" />
+                <KpiCard
+                  label="Prob. Sobrecosto"
+                  value={`${mc.prob_over_budget_pct}%`}
+                  tone={mc.prob_over_budget_pct > 50 ? "danger" : "success"}
+                />
               </div>
 
-              <div className="card" style={{ marginBottom: 20 }}>
-                <h3 className="card-title">Distribución Estocástica Monte Carlo ({mc.iterations.toLocaleString()} corridas)</h3>
-                <div style={{ width: "100%", height: 260 }}>
-                  <ResponsiveContainer>
-                    <BarChart data={mc.histogram}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                      <XAxis dataKey="bin_label" tick={{ fontSize: 11 }} />
-                      <YAxis tick={{ fontSize: 11 }} />
-                      <Tooltip />
-                      <Bar dataKey="frequency" name="Frecuencia" fill="#2563eb" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
+              <div className="charts-grid-2">
+                <div className="card">
+                  <h3 className="card-title">Distribución Estocástica Monte Carlo ({mc.iterations.toLocaleString()} corridas)</h3>
+                  <div style={{ width: "100%", height: 260 }}>
+                    <ResponsiveContainer>
+                      <BarChart data={mc.histogram}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                        <XAxis dataKey="bin_label" tick={{ fontSize: 11 }} />
+                        <YAxis tick={{ fontSize: 11 }} />
+                        <Tooltip />
+                        <Bar dataKey="frequency" name="Frecuencia" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
                 </div>
+
+                {scenarios && (
+                  <div className="card">
+                    <h3 className="card-title">Análisis Tornado de Sensibilidad (Impacto en Costo Final)</h3>
+                    <div style={{ width: "100%", height: 260 }}>
+                      <ResponsiveContainer>
+                        <BarChart data={scenarios.sensitivity} layout="vertical">
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                          <XAxis type="number" tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
+                          <YAxis type="category" dataKey="factor" width={185} tick={{ fontSize: 11 }} />
+                          <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
+                          <Bar dataKey="swing" name="Amplitud de Variación ($USD)" fill="#ea580c" radius={[0, 4, 4, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                )}
               </div>
             </>
           )}
 
           <div className="card">
             <h3 className="card-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <Sliders size={16} /> Simulador What-If & Escenarios (D32 / D33)
+              <Sliders size={16} /> Simulador What-If & Escenarios
             </h3>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, marginBottom: 16 }}>
               <label style={{ fontSize: 13 }}>
@@ -223,7 +248,7 @@ export const AdvancedAnalyticsPage: React.FC = () => {
               value={extraBudget}
               onChange={(e) => setExtraBudget(Number(e.target.value))}
             />
-            <button className="btn btn-primary" type="submit">Optimizar Asignación (SciPy)</button>
+            <button className="btn btn-primary" type="submit">Optimizar Asignación</button>
             {opt && <StatusBadge value={opt.status === "OPTIMAL" ? "SUCCESS" : "AT RISK"} />}
           </form>
 
@@ -234,9 +259,9 @@ export const AdvancedAnalyticsPage: React.FC = () => {
                 <div style={{ width: "100%", height: 260 }}>
                   <ResponsiveContainer>
                     <BarChart data={opt.allocations}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                       <XAxis dataKey="project_id" tick={{ fontSize: 11 }} />
-                      <YAxis tick={{ fontSize: 11 }} />
+                      <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                       <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
                       <Legend />
                       <Bar dataKey="allocated_budget" name="Asignación Recomendada ($USD)" fill="#16a34a" radius={[4, 4, 0, 0]} />
@@ -290,16 +315,24 @@ export const AdvancedAnalyticsPage: React.FC = () => {
               <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 6 }}>
                 Intención detectada: <strong>{copilot.intent}</strong>
               </div>
-              <div style={{ fontSize: 15, lineHeight: 1.55, marginBottom: 14 }}>{copilot.answer}</div>
+              <div style={{ fontSize: 15, lineHeight: 1.6, marginBottom: 14 }}>
+                {renderCleanCopilotText(copilot.answer)}
+              </div>
               {copilot.citations.length > 0 && (
-                <details>
-                  <summary style={{ cursor: "pointer", fontSize: 12, color: "var(--primary)", fontWeight: 600 }}>
-                    Ver evidencia del Data Warehouse ({copilot.citations.length} registros)
-                  </summary>
-                  <pre style={{ background: "#0f172a", color: "#e2e8f0", padding: 12, borderRadius: 8, overflowX: "auto", fontSize: 12, marginTop: 8 }}>
-                    {JSON.stringify(copilot.citations, null, 2)}
-                  </pre>
-                </details>
+                <div style={{ marginTop: 10 }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted)", marginBottom: 8 }}>
+                    Evidencia del Data Warehouse ({copilot.citations.length} registros)
+                  </div>
+                  <DataTable<Record<string, unknown>>
+                    rows={copilot.citations}
+                    columns={Object.keys(copilot.citations[0]).slice(0, 6).map((k) => ({
+                      key: k,
+                      header: k,
+                      render: (r) => String(r[k] ?? "-"),
+                    }))}
+                    keyExtractor={(_, idx) => idx}
+                  />
+                </div>
               )}
             </div>
           )}
@@ -309,4 +342,3 @@ export const AdvancedAnalyticsPage: React.FC = () => {
   );
 };
 export default AdvancedAnalyticsPage;
-

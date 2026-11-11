@@ -5,7 +5,7 @@ import { ColumnDef, DataTable } from "../components/ui/DataTable";
 import { KpiCard } from "../components/ui/KpiCard";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { DomainAnalyticsOut } from "../types/api";
-import { formatUsd } from "../utils/format";
+import { formatCompactUsd, formatUsd } from "../utils/format";
 
 export const AssetsWorkforcePage: React.FC = () => {
   const [tab, setTab] = useState<"maintenance" | "workforce">("maintenance");
@@ -46,7 +46,12 @@ export const AssetsWorkforcePage: React.FC = () => {
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18, flexWrap: "wrap", gap: 12 }}>
-        <h1 style={{ margin: 0, fontSize: 22 }}>Equipos (SCADA / Mtto) y Fuerza Laboral</h1>
+        <div>
+          <h1 style={{ margin: 0, fontSize: 22 }}>Equipos (SCADA / Mantenimiento) y Fuerza Laboral</h1>
+          <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--text-muted)" }}>
+            Confiabilidad operativa de activos y productividad por departamento
+          </p>
+        </div>
         <div style={{ display: "flex", gap: 8 }}>
           <button className={`btn ${tab === "maintenance" ? "btn-primary" : ""}`} onClick={() => setTab("maintenance")}>
             Equipos y Mantenimiento
@@ -61,50 +66,90 @@ export const AssetsWorkforcePage: React.FC = () => {
 
       {tab === "maintenance" ? (
         <div className="kpi-grid">
-          <KpiCard label="Equipos Monitoreados" value={String(s.equipment_count ?? 0)} />
-          <KpiCard label="Eventos de Mantenimiento" value={String(s.total_events ?? 0)} />
-          <KpiCard label="Downtime Acumulado" value={`${s.total_downtime_hours ?? 0} hrs`} />
-          <KpiCard label="Costo Total Mantenimiento" value={formatUsd(s.total_maintenance_cost)} />
+          <KpiCard label="Equipos Monitoreados" value={String(s.equipment_count ?? 0)} tone="primary" />
+          <KpiCard label="Órdenes de Mantenimiento" value={String(s.total_events ?? 0)} tone="primary" />
+          <KpiCard label="Downtime Acumulado" value={`${s.total_downtime_hours ?? 0} hrs`} tone="warning" />
+          <KpiCard label="Costo Total Mantenimiento" value={formatUsd(s.total_maintenance_cost)} tone="danger" />
         </div>
       ) : (
         <div className="kpi-grid">
-          <KpiCard label="Colaboradores Activos" value={String(s.employee_count ?? 0)} />
-          <KpiCard label="Horas Hombre Totales" value={`${Number(s.total_hours_worked ?? 0).toLocaleString()} h`} />
-          <KpiCard label="Productividad Promedio" value={String(s.avg_productivity_score ?? 0)} />
+          <KpiCard label="Colaboradores Activos" value={String(s.employee_count ?? 0)} tone="primary" />
+          <KpiCard label="Horas Hombre Totales" value={`${Number(s.total_hours_worked ?? 0).toLocaleString()} h`} tone="success" />
+          <KpiCard label="Productividad Promedio" value={`${s.avg_productivity_score ?? 0}`} tone="primary" />
         </div>
       )}
 
       {data && (
-        <div className="card" style={{ marginBottom: 20 }}>
-          <h3 className="card-title">
-            {tab === "maintenance"
-              ? "Costo y Downtime por Tipo de Mantenimiento"
-              : "Horas Trabajadas por Departamento"}
-          </h3>
-          <div style={{ width: "100%", height: 260 }}>
-            <ResponsiveContainer>
-              {tab === "maintenance" ? (
-                <BarChart data={data.breakdown}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="maintenance_type" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Legend />
-                  <Bar dataKey="maintenance_cost" name="Costo ($USD)" fill="#1d4ed8" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="downtime_hours" name="Downtime (hrs)" fill="#ea580c" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              ) : (
-                <BarChart data={data.breakdown}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="department" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Legend />
-                  <Bar dataKey="hours_worked" name="Horas Trabajadas" fill="#16a34a" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              )}
-            </ResponsiveContainer>
-          </div>
+        <div className="charts-grid-2">
+          {tab === "maintenance" ? (
+            <>
+              <div className="card">
+                <h3 className="card-title">Costo y Downtime por Tipo de Mantenimiento (Doble Eje)</h3>
+                <div style={{ width: "100%", height: 260 }}>
+                  <ResponsiveContainer>
+                    <BarChart data={data.breakdown}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                      <XAxis dataKey="maintenance_type" tick={{ fontSize: 12 }} />
+                      <YAxis yAxisId="left" tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
+                      <YAxis yAxisId="right" orientation="right" unit="h" tick={{ fontSize: 11 }} />
+                      <Tooltip />
+                      <Legend />
+                      <Bar yAxisId="left" dataKey="maintenance_cost" name="Costo ($USD)" fill="#1d4ed8" radius={[4, 4, 0, 0]} />
+                      <Bar yAxisId="right" dataKey="downtime_hours" name="Downtime (hrs)" fill="#ea580c" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+              <div className="card">
+                <h3 className="card-title">Cantidad de Intervenciones por Tipo</h3>
+                <div style={{ width: "100%", height: 260 }}>
+                  <ResponsiveContainer>
+                    <BarChart data={data.breakdown}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                      <XAxis dataKey="maintenance_type" tick={{ fontSize: 12 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip />
+                      <Legend />
+                      <Bar dataKey="event_count" name="Eventos" fill="#0f766e" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="card">
+                <h3 className="card-title">Horas Trabajadas por Departamento</h3>
+                <div style={{ width: "100%", height: 260 }}>
+                  <ResponsiveContainer>
+                    <BarChart data={data.breakdown}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                      <XAxis dataKey="department" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip />
+                      <Legend />
+                      <Bar dataKey="hours_worked" name="Horas Trabajadas" fill="#16a34a" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+              <div className="card">
+                <h3 className="card-title">Productividad Promedio por Departamento</h3>
+                <div style={{ width: "100%", height: 260 }}>
+                  <ResponsiveContainer>
+                    <BarChart data={data.breakdown}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                      <XAxis dataKey="department" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip />
+                      <Legend />
+                      <Bar dataKey="avg_productivity" name="Índice Productividad" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       )}
 
@@ -119,4 +164,3 @@ export const AssetsWorkforcePage: React.FC = () => {
   );
 };
 export default AssetsWorkforcePage;
-

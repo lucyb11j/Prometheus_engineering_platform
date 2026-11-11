@@ -64,7 +64,7 @@ In **Model View**, create these relationships:
 
 ## Step 4: Create DAX Measures
 
-Copy all measures from `dax_measures.md` into Power BI using **New Measure** button.
+Copy all measures from `dax_measures_final.md` into Power BI using **New Measure** button (or run `tabular_editor_script.cs`).
 
 ## Step 5: Create 6 Pages
 

@@ -25,6 +25,14 @@ export interface UserOut {
   last_login_at: string | null;
 }
 
+export interface UserAuditOut {
+  audit_id: number;
+  username: string;
+  action: string;
+  details: string | null;
+  created_at: string;
+}
+
 export interface DataSourceOut {
   source_id: number;
   name: string;

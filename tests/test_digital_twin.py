@@ -52,3 +52,4 @@ def test_digital_twin_overview_stress_and_telemetry():
         )
         assert iot_post.status_code == 201
         assert iot_post.json()["data"]["equipment_id"] == first_eq
+

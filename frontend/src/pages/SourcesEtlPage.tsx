@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Play, PlugZap, Plus, Eye } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { ColumnDef, DataTable } from "../components/ui/DataTable";
+import { KpiCard } from "../components/ui/KpiCard";
 import { RoleGuard } from "../components/ui/RoleGuard";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import {
@@ -160,6 +161,26 @@ export const SourcesEtlPage: React.FC = () => {
 
       {message && <div className="card" style={{ borderColor: "var(--success)", color: "var(--success)", marginBottom: 14 }}>{message}</div>}
       {error && <div className="card" style={{ borderColor: "var(--danger)", color: "var(--danger)", marginBottom: 14 }}>{error}</div>}
+
+      <div className="kpi-grid">
+        <KpiCard
+          label="Fuentes Registradas"
+          value={String(sources.length)}
+          hint={`${sources.filter((s) => s.is_enabled).length} habilitadas`}
+          tone="primary"
+        />
+        <KpiCard
+          label="Última Etapa ETL"
+          value={history[0]?.status || "N/A"}
+          hint={history[0]?.stage_name || "Sin ejecuciones"}
+          tone={history[0]?.status === "SUCCESS" ? "success" : "warning"}
+        />
+        <KpiCard
+          label="Reglas Calidad (DQ)"
+          value={`${quality.filter((q) => q.status === "PASS").length} / ${quality.length} PASS`}
+          tone={quality.some((q) => q.status !== "PASS") ? "warning" : "success"}
+        />
+      </div>
 
       <RoleGuard permission="sources:write">
         <form className="card" onSubmit={handleRegisterSource} style={{ marginBottom: 20 }}>

@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useState } from "react";
 import { UserPlus } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { ColumnDef, DataTable } from "../components/ui/DataTable";
+import { KpiCard } from "../components/ui/KpiCard";
 import { StatusBadge } from "../components/ui/StatusBadge";
-import { Role, UserOut } from "../types/api";
+import { Role, UserAuditOut, UserOut } from "../types/api";
 
 export const UsersPage: React.FC = () => {
   const [users, setUsers] = useState<UserOut[]>([]);
+  const [auditLogs, setAuditLogs] = useState<UserAuditOut[]>([]);
   const [search, setSearch] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -17,8 +19,14 @@ export const UsersPage: React.FC = () => {
 
   const loadUsers = useCallback(() => {
     const qs = search ? `?search=${encodeURIComponent(search)}` : "";
-    apiRequest<UserOut[]>(`/users${qs}`)
-      .then(setUsers)
+    Promise.all([
+      apiRequest<UserOut[]>(`/users${qs}`),
+      apiRequest<UserAuditOut[]>("/users/audit?limit=15"),
+    ])
+      .then(([u, a]) => {
+        setUsers(u);
+        setAuditLogs(a);
+      })
       .catch((err) => setError(err.message));
   }, [search]);
 
@@ -71,10 +79,26 @@ export const UsersPage: React.FC = () => {
     },
   ];
 
+  const auditCols: ColumnDef<UserAuditOut>[] = [
+    { key: "ts", header: "Fecha", render: (r) => new Date(r.created_at).toLocaleString() },
+    { key: "u", header: "Usuario", render: (r) => <strong>{r.username}</strong> },
+    { key: "a", header: "Evento", render: (r) => <StatusBadge value={r.action.includes("FAIL") ? "ERROR" : "SUCCESS"} /> },
+    { key: "d", header: "Detalle", render: (r) => r.details || r.action },
+  ];
+
+  const activeUsers = users.filter((u) => u.is_active).length;
+  const admins = users.filter((u) => u.role === "Admin").length;
+
   return (
     <div>
-      <h1 style={{ margin: "0 0 18px", fontSize: 22 }}>Administración de Usuarios y Roles (RBAC)</h1>
+      <h1 style={{ margin: "0 0 18px", fontSize: 22 }}>Administración de Usuarios, Roles RBAC y Auditoría</h1>
       {error && <div className="card" style={{ color: "var(--danger)", marginBottom: 14 }}>{error}</div>}
+
+      <div className="kpi-grid">
+        <KpiCard label="Usuarios Registrados" value={String(users.length)} hint={`${activeUsers} activos`} tone="primary" />
+        <KpiCard label="Administradores" value={String(admins)} tone="warning" />
+        <KpiCard label="Eventos Auditados" value={String(auditLogs.length)} tone="success" />
+      </div>
 
       <form className="card" onSubmit={handleCreate} style={{ marginBottom: 20 }}>
         <h3 className="card-title">Crear Usuario</h3>
@@ -96,21 +120,27 @@ export const UsersPage: React.FC = () => {
         </div>
       </form>
 
-      <div className="card">
-        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
-          <h3 className="card-title" style={{ margin: 0 }}>Usuarios Registrados</h3>
-          <input
-            className="input"
-            style={{ maxWidth: 240 }}
-            placeholder="Buscar usuario..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+      <div className="charts-grid-2">
+        <div className="card">
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
+            <h3 className="card-title" style={{ margin: 0 }}>Usuarios Registrados</h3>
+            <input
+              className="input"
+              style={{ maxWidth: 220 }}
+              placeholder="Buscar usuario..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <DataTable rows={users} columns={columns} keyExtractor={(r) => r.user_id} />
         </div>
-        <DataTable rows={users} columns={columns} keyExtractor={(r) => r.user_id} />
+
+        <div className="card">
+          <h3 className="card-title">Bitácora Reciente de Seguridad y Accesos</h3>
+          <DataTable rows={auditLogs} columns={auditCols} keyExtractor={(r) => r.audit_id} />
+        </div>
       </div>
     </div>
   );
 };
 export default UsersPage;
-

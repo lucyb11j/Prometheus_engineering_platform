@@ -19,7 +19,7 @@ import { KpiCard } from "../components/ui/KpiCard";
 import { RoleGuard } from "../components/ui/RoleGuard";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { MlModelMeta, MlStatusOut, PortfolioForecastOut, ProjectForecastDetailOut } from "../types/api";
-import { formatUsd } from "../utils/format";
+import { formatCompactUsd, formatModelMetrics, formatUsd } from "../utils/format";
 
 export const ForecastingPage: React.FC = () => {
   const [portfolio, setPortfolio] = useState<PortfolioForecastOut | null>(null);
@@ -135,9 +135,18 @@ export const ForecastingPage: React.FC = () => {
     { key: "name", header: "Modelo", render: (r) => <strong>{r.model_name} (v{r.version})</strong> },
     { key: "alg", header: "Algoritmo", render: (r) => r.algorithm },
     { key: "cnt", header: "Muestras", render: (r) => r.sample_count },
-    { key: "met", header: "Métricas", render: (r) => JSON.stringify(r.metrics) },
+    { key: "met", header: "Métricas", render: (r) => formatModelMetrics(r.metrics) },
     { key: "st", header: "Monitoreo", render: (r) => <StatusBadge value={r.monitoring_status === "HEALTHY" ? "ONLINE" : "AT RISK"} /> },
   ];
+
+  const featureImportanceData = useMemo(() => {
+    const costModel = mlStatus?.models.find((m) => m.model_name === "cost_overrun_rf");
+    if (!costModel?.feature_importances) return [];
+    return Object.entries(costModel.feature_importances).map(([feature, importance]) => ({
+      feature,
+      importance_pct: Number((importance * 100).toFixed(1)),
+    }));
+  }, [mlStatus]);
 
   const anomalyCols: ColumnDef<MlStatusOut["scada_anomalies"][number]>[] = [
     { key: "eq", header: "Equipo", render: (r) => <strong>{r.equipment_id}</strong> },
@@ -200,9 +209,9 @@ export const ForecastingPage: React.FC = () => {
             <div style={{ width: "100%", height: 270 }}>
               <ResponsiveContainer>
                 <BarChart data={portfolio.cost_forecasts.slice(0, 8)}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                   <XAxis dataKey="project_id" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
+                  <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
                   <Legend />
                   <Bar dataKey="budget" name="Presupuesto" fill="#93c5fd" radius={[4, 4, 0, 0]} />
@@ -231,9 +240,9 @@ export const ForecastingPage: React.FC = () => {
             <div style={{ width: "100%", height: 260 }}>
               <ResponsiveContainer>
                 <ComposedChart data={combinedTrajectory}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                   <XAxis dataKey="period" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
+                  <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
                   <Legend />
                   <Area type="monotone" dataKey="upper_bound" name="Límite Superior 95%" stroke="#c4b5fd" fill="#ede9fe" />
@@ -262,9 +271,27 @@ export const ForecastingPage: React.FC = () => {
           {tab === "risk" && <DataTable rows={portfolio.risk_scores} columns={riskCols} keyExtractor={(r) => r.risk_id} />}
           {tab === "ml" && mlStatus && (
             <div style={{ display: "grid", gap: 20 }}>
-              <div>
-                <h3 className="card-title">Model Registry & Monitoreo (D23 / D28)</h3>
-                <DataTable rows={mlStatus.models} columns={modelCols} keyExtractor={(r) => r.model_name} />
+              <div className="charts-grid-2">
+                <div>
+                  <h3 className="card-title">Model Registry & Monitoreo (D23 / D28)</h3>
+                  <DataTable rows={mlStatus.models} columns={modelCols} keyExtractor={(r) => r.model_name} />
+                </div>
+                {featureImportanceData.length > 0 && (
+                  <div>
+                    <h3 className="card-title">Variables Explicativas de Sobrecosto (%)</h3>
+                    <div style={{ width: "100%", height: 220 }}>
+                      <ResponsiveContainer>
+                        <BarChart data={featureImportanceData} layout="vertical">
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                          <XAxis type="number" unit="%" tick={{ fontSize: 11 }} />
+                          <YAxis type="category" dataKey="feature" width={145} tick={{ fontSize: 11 }} />
+                          <Tooltip />
+                          <Bar dataKey="importance_pct" name="Importancia (%)" fill="#7c3aed" radius={[0, 4, 4, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                )}
               </div>
               <div>
                 <h3 className="card-title">Anomalías Detectadas en Telemetría SCADA (IsolationForest D27)</h3>

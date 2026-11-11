@@ -14,9 +14,11 @@ import {
 } from "recharts";
 import { apiRequest } from "../api/client";
 import { ColumnDef, DataTable } from "../components/ui/DataTable";
+import { KpiCard } from "../components/ui/KpiCard";
+import { ProjectSelect } from "../components/ui/ProjectSelect";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { PaginatedRowsOut } from "../types/api";
-import { formatUsd } from "../utils/format";
+import { formatCompactUsd, formatUsd } from "../utils/format";
 
 export const OperationsPage: React.FC = () => {
   const [tab, setTab] = useState<"costs" | "risks">("costs");
@@ -26,7 +28,7 @@ export const OperationsPage: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    const qs = projectId ? `?limit=40&project_id=${encodeURIComponent(projectId)}` : "?limit=40";
+    const qs = projectId ? `?limit=60&project_id=${encodeURIComponent(projectId)}` : "?limit=60";
     apiRequest<PaginatedRowsOut>(`/analytics/${tab}${qs}`)
       .then((res) => active && setData(res))
       .catch((err) => active && setError(err.message));
@@ -35,6 +37,33 @@ export const OperationsPage: React.FC = () => {
       active = false;
     };
   }, [tab, projectId]);
+
+  const costStats = useMemo(() => {
+    if (tab !== "costs" || !data?.items) return { planned: 0, actual: 0, variance: 0 };
+    let planned = 0;
+    let actual = 0;
+    let variance = 0;
+    for (const r of data.items) {
+      planned += Number(r.planned_cost || 0);
+      actual += Number(r.actual_cost || 0);
+      variance += Number(r.cost_variance || 0);
+    }
+    return { planned, actual, variance };
+  }, [tab, data]);
+
+  const riskStats = useMemo(() => {
+    if (tab !== "risks" || !data?.items) return { total: 0, criticalHigh: 0, totalImpact: 0, maxDays: 0 };
+    let criticalHigh = 0;
+    let totalImpact = 0;
+    let maxDays = 0;
+    for (const r of data.items) {
+      const lvl = String(r.computed_risk_level || "");
+      if (lvl === "Critical" || lvl === "High") criticalHigh += 1;
+      totalImpact += Number(r.impact_cost || 0);
+      maxDays = Math.max(maxDays, Number(r.impact_days || 0));
+    }
+    return { total: data.items.length, criticalHigh, totalImpact, maxDays };
+  }, [tab, data]);
 
   const vendorChartData = useMemo(() => {
     if (tab !== "costs" || !data?.items) return [];
@@ -45,13 +74,13 @@ export const OperationsPage: React.FC = () => {
       grouped[name].planned += Number(row.planned_cost || 0);
       grouped[name].actual += Number(row.actual_cost || 0);
     }
-    return Object.values(grouped).slice(0, 8);
+    return Object.values(grouped).sort((a, b) => b.actual - a.actual).slice(0, 8);
   }, [tab, data]);
 
   const riskScatterData = useMemo(() => {
     if (tab !== "risks" || !data?.items) return [];
     return data.items.map((r) => ({
-      name: String(r.risk_name || ""),
+      name: `${r.risk_name} (${r.project_name})`,
       impact_days: Number(r.impact_days || 0),
       impact_cost: Number(r.impact_cost || 0),
       risk_score: Number(r.risk_score || 1),
@@ -79,28 +108,42 @@ export const OperationsPage: React.FC = () => {
 
   return (
     <div>
-      <h1 style={{ margin: "0 0 16px", fontSize: 22 }}>Control de Costos (EVM) y Matriz de Riesgos</h1>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 12 }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: 22 }}>Control de Costos (EVM) y Matriz de Riesgos</h1>
+          <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--text-muted)" }}>
+            Seguimiento financiero por proveedor y exposición de riesgos por proyecto
+          </p>
+        </div>
 
-      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 16, flexWrap: "wrap", gap: 12 }}>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <button className={`btn ${tab === "costs" ? "btn-primary" : ""}`} onClick={() => setTab("costs")}>
             Control de Costos
           </button>
           <button className={`btn ${tab === "risks" ? "btn-primary" : ""}`} onClick={() => setTab("risks")}>
             Matriz de Riesgos
           </button>
+          <ProjectSelect value={projectId} onChange={setProjectId} />
         </div>
-
-        <input
-          className="input"
-          style={{ maxWidth: 240 }}
-          placeholder="Filtrar por Project ID (ej. PRJ-001)"
-          value={projectId}
-          onChange={(e) => setProjectId(e.target.value)}
-        />
       </div>
 
       {error && <div className="card" style={{ color: "var(--danger)", marginBottom: 12 }}>{error}</div>}
+
+      {tab === "costs" ? (
+        <div className="kpi-grid">
+          <KpiCard label="Registros Evaluados" value={`${data?.items.length || 0} / ${data?.total || 0}`} tone="primary" />
+          <KpiCard label="Costo Planificado (Muestra)" value={formatUsd(costStats.planned)} tone="primary" />
+          <KpiCard label="Costo Real (Muestra)" value={formatUsd(costStats.actual)} tone={costStats.variance > 0 ? "warning" : "success"} />
+          <KpiCard label="Variación Neta" value={formatUsd(costStats.variance)} tone={costStats.variance > 0 ? "danger" : "success"} />
+        </div>
+      ) : (
+        <div className="kpi-grid">
+          <KpiCard label="Eventos de Riesgo" value={String(riskStats.total)} tone="primary" />
+          <KpiCard label="Críticos / Altos" value={String(riskStats.criticalHigh)} tone={riskStats.criticalHigh > 0 ? "danger" : "success"} />
+          <KpiCard label="Impacto Potencial Acumulado" value={formatUsd(riskStats.totalImpact)} tone="warning" />
+          <KpiCard label="Mayor Impacto en Plazo" value={`${riskStats.maxDays} días`} tone="danger" />
+        </div>
+      )}
 
       <div className="card" style={{ marginBottom: 20 }}>
         <h3 className="card-title">
@@ -108,14 +151,14 @@ export const OperationsPage: React.FC = () => {
             ? "Comparativa Planificado vs Real por Proveedor / Contratista"
             : "Mapa de Impacto: Días de Retraso vs Impacto Financiero ($USD)"}
         </h3>
-        <div style={{ width: "100%", height: 270 }}>
+        <div style={{ width: "100%", height: 280 }}>
           <ResponsiveContainer>
             {tab === "costs" ? (
               <BarChart data={vendorChartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                 <XAxis dataKey="vendor" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip />
+                <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
+                <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
                 <Legend />
                 <Bar dataKey="planned" name="Planificado" fill="#93c5fd" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="actual" name="Real" fill="#1d4ed8" radius={[4, 4, 0, 0]} />
@@ -124,9 +167,13 @@ export const OperationsPage: React.FC = () => {
               <ScatterChart>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis type="number" dataKey="impact_days" name="Días" unit="d" tick={{ fontSize: 11 }} />
-                <YAxis type="number" dataKey="impact_cost" name="Costo" unit="$" tick={{ fontSize: 11 }} />
-                <ZAxis type="number" dataKey="risk_score" range={[60, 400]} name="Risk Score" />
-                <Tooltip cursor={{ strokeDasharray: "3 3" }} />
+                <YAxis type="number" dataKey="impact_cost" name="Impacto" tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
+                <ZAxis type="number" dataKey="risk_score" range={[70, 420]} name="Score" />
+                <Tooltip
+                  cursor={{ strokeDasharray: "3 3" }}
+                  formatter={(val, name) => (name === "Impacto" ? formatUsd(Number(val ?? 0)) : val)}
+                  labelFormatter={(_, payload) => String(payload?.[0]?.payload?.name || "")}
+                />
                 <Scatter name="Riesgos" data={riskScatterData} fill="#dc2626" />
               </ScatterChart>
             )}

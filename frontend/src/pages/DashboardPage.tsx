@@ -19,10 +19,11 @@ import { apiRequest, downloadReportFile } from "../api/client";
 import { ProjectDetailView } from "../components/projects/ProjectDetailView";
 import { ColumnDef, DataTable } from "../components/ui/DataTable";
 import { KpiCard } from "../components/ui/KpiCard";
+import { ProgressBar } from "../components/ui/ProgressBar";
 import { RoleGuard } from "../components/ui/RoleGuard";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { ExecutiveSummaryOut, PortfolioTrendsOut, ProjectDashboardOut } from "../types/api";
-import { formatUsd } from "../utils/format";
+import { formatCompactUsd, formatUsd } from "../utils/format";
 
 const RISK_COLORS: Record<string, string> = {
   Critical: "#dc2626",
@@ -30,9 +31,6 @@ const RISK_COLORS: Record<string, string> = {
   Medium: "#eab308",
   Low: "#16a34a",
 };
-
-const formatCompactUsd = (v: number) =>
-  v >= 1_000_000 ? `$${(v / 1_000_000).toFixed(1)}M` : v >= 1_000 ? `$${(v / 1_000).toFixed(0)}k` : `$${v}`;
 
 export const DashboardPage: React.FC = () => {
   const [summary, setSummary] = useState<ExecutiveSummaryOut | null>(null);
@@ -115,14 +113,7 @@ export const DashboardPage: React.FC = () => {
     {
       key: "progress",
       header: "Avance Físico",
-      render: (r) => (
-        <div>
-          <span className="progress-track">
-            <span className="progress-fill" style={{ width: `${Math.min(100, Math.max(0, r.latest_actual_progress))}%`, display: "block" }} />
-          </span>
-          <span>{r.latest_actual_progress.toFixed(1)}%</span>
-        </div>
-      ),
+      render: (r) => <ProgressBar value={r.latest_actual_progress} />,
     },
     { key: "perf", header: "Estado", render: (r) => <StatusBadge value={r.performance_status} /> },
     {

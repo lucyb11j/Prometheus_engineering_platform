@@ -15,6 +15,7 @@ import {
 import { apiRequest } from "../api/client";
 import { ColumnDef, DataTable } from "../components/ui/DataTable";
 import { KpiCard } from "../components/ui/KpiCard";
+import { ProgressBar } from "../components/ui/ProgressBar";
 import { RoleGuard } from "../components/ui/RoleGuard";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import {
@@ -100,7 +101,7 @@ export const DigitalTwinPage: React.FC = () => {
     { key: "temp", header: "Temp Simulada", render: (r) => (r.simulated_temp != null ? `${r.simulated_temp} °C` : "-") },
     { key: "vib", header: "Vibración Prom.", render: (r) => (r.avg_vibration != null ? r.avg_vibration : "-") },
     { key: "al", header: "Alertas", render: (r) => `${r.alert_count} (${r.critical_alerts} crít.)` },
-    { key: "hl", header: "Salud Gemelo", render: (r) => <strong>{r.twin_health_score}%</strong> },
+    { key: "hl", header: "Salud Gemelo", render: (r) => <ProgressBar value={r.twin_health_score} /> },
     { key: "st", header: "Estado", render: (r) => <StatusBadge value={r.twin_state} /> },
     {
       key: "inspect",
@@ -253,6 +254,24 @@ export const DigitalTwinPage: React.FC = () => {
 
       {overview && (
         <div style={{ display: "grid", gap: 20 }}>
+          {assetDetail && assetDetail.alerts.length > 0 && (
+            <div className="card">
+              <h3 className="card-title">
+                Alertas SCADA Activas en {assetDetail.equipment.equipment_name} ({assetDetail.alerts.length})
+              </h3>
+              <DataTable
+                rows={assetDetail.alerts}
+                columns={[
+                  { key: "id", header: "Alerta", render: (a) => <strong>{a.alert_id}</strong> },
+                  { key: "s", header: "Sensor", render: (a) => a.sensor_type },
+                  { key: "v", header: "Valor / Umbral", render: (a) => `${a.current_value} / ${a.threshold} ${a.unit}` },
+                  { key: "ts", header: "Timestamp", render: (a) => a.alert_timestamp },
+                  { key: "sev", header: "Severidad", render: (a) => <StatusBadge value={a.severity} /> },
+                ]}
+                keyExtractor={(a) => a.alert_id}
+              />
+            </div>
+          )}
           <div className="card">
             <h3 className="card-title">Activos Físicos Conectados al Gemelo ({overview.assets.length})</h3>
             <DataTable rows={overview.assets} columns={assetCols} keyExtractor={(r) => r.equipment_id} />
@@ -267,3 +286,4 @@ export const DigitalTwinPage: React.FC = () => {
   );
 };
 export default DigitalTwinPage;
+

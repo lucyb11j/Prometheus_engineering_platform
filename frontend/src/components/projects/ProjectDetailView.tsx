@@ -17,7 +17,7 @@ import { ColumnDef, DataTable } from "../ui/DataTable";
 import { KpiCard } from "../ui/KpiCard";
 import { StatusBadge } from "../ui/StatusBadge";
 import { ProjectDetailOut } from "../../types/api";
-import { formatUsd } from "../../utils/format";
+import { formatCompactUsd, formatUsd } from "../../utils/format";
 
 interface ProjectDetailViewProps {
   projectId: string;
@@ -95,24 +95,40 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId,
       </div>
 
       <div className="kpi-grid">
-        <KpiCard label="Presupuesto Base" value={formatUsd(p.budget)} />
+        <KpiCard label="Presupuesto Base" value={formatUsd(p.budget)} tone="primary" />
         <KpiCard
           label="Costo Real"
           value={formatUsd(p.total_actual_cost)}
           hint={`Variación: ${formatUsd(p.total_cost_variance)}`}
+          tone={p.total_cost_variance > 0 ? "warning" : "success"}
         />
-        <KpiCard label="CPI (Eficiencia Costo)" value={p.cpi.toFixed(2)} hint=">= 1.00 bajo presupuesto" />
-        <KpiCard label="SPI (Eficiencia Plazo)" value={p.avg_spi.toFixed(2)} hint={`Avance real: ${p.latest_actual_progress.toFixed(1)}%`} />
-        <KpiCard label="Riesgos / Equipo" value={`${p.risk_count} / ${p.employee_count}`} hint={`${Math.round(p.total_hours_worked)} hrs hombre`} />
+        <KpiCard
+          label="CPI (Eficiencia Costo)"
+          value={p.cpi.toFixed(2)}
+          hint={p.cpi >= 1 ? "Bajo presupuesto" : "Sobre costo planificado"}
+          tone={p.cpi >= 1 ? "success" : p.cpi >= 0.9 ? "warning" : "danger"}
+        />
+        <KpiCard
+          label="SPI (Eficiencia Plazo)"
+          value={p.avg_spi.toFixed(2)}
+          hint={`Avance real: ${p.latest_actual_progress.toFixed(1)}%`}
+          tone={p.avg_spi >= 0.95 ? "success" : p.avg_spi >= 0.85 ? "warning" : "danger"}
+        />
+        <KpiCard
+          label="Riesgos / Equipo"
+          value={`${p.risk_count} / ${p.employee_count}`}
+          hint={`${Math.round(p.total_hours_worked)} hrs hombre`}
+          tone="primary"
+        />
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(440px, 1fr))", gap: 20, marginBottom: 20 }}>
+      <div className="charts-grid-2">
         <div className="card">
           <h3 className="card-title">Curva S de Avance Físico (Planificado vs Real %)</h3>
-          <div style={{ width: "100%", height: 280 }}>
+          <div style={{ width: "100%", height: 265 }}>
             <ResponsiveContainer>
               <LineChart data={detail.schedule_curve}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                 <XAxis dataKey="period" tick={{ fontSize: 11 }} />
                 <YAxis unit="%" tick={{ fontSize: 11 }} />
                 <Tooltip />
@@ -126,15 +142,15 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId,
 
         <div className="card">
           <h3 className="card-title">Ejecución Mensual de Costos (Plan vs Real)</h3>
-          <div style={{ width: "100%", height: 280 }}>
+          <div style={{ width: "100%", height: 265 }}>
             <ResponsiveContainer>
               <BarChart data={detail.monthly_costs}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                 <XAxis dataKey="period" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
+                <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                 <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
                 <Legend />
-                <Bar dataKey="planned_cost" name="Planificado" fill="#60a5fa" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="planned_cost" name="Planificado" fill="#93c5fd" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="actual_cost" name="Real" fill="#1d4ed8" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -142,7 +158,24 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId,
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 20 }}>
+      {detail.vendor_breakdown.length > 0 && (
+        <div className="card" style={{ marginBottom: 20 }}>
+          <h3 className="card-title">Top Proveedores y Contratistas del Proyecto</h3>
+          <div style={{ width: "100%", height: 230 }}>
+            <ResponsiveContainer>
+              <BarChart data={detail.vendor_breakdown.slice(0, 8)} layout="vertical">
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                <XAxis type="number" tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
+                <YAxis type="category" dataKey="vendor_name" width={150} tick={{ fontSize: 11 }} />
+                <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
+                <Bar dataKey="actual_cost" name="Facturación Real" fill="#0f766e" radius={[0, 4, 4, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
+
+      <div className="charts-grid-2">
         <div className="card">
           <h3 className="card-title">Riesgos Asociados al Proyecto</h3>
           <DataTable rows={detail.risks} columns={riskCols} keyExtractor={(r) => r.risk_id} emptyText="Sin riesgos registrados" />
