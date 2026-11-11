@@ -29,6 +29,7 @@ export type PageId =
   | "assets"
   | "forecasting"
   | "advanced"
+  | "digital-twin"
   | "sources-etl"
   | "users";
 
@@ -44,6 +45,7 @@ export const NAV_ITEMS: readonly NavItemConfig[] = [
   { id: "assets", label: "Equipos y Talento", permission: "analytics:read" },
   { id: "forecasting", label: "Forecasting ML", permission: "analytics:read" },
   { id: "advanced", label: "Simulación & Copilot", permission: "analytics:read" },
+  { id: "digital-twin", label: "Gemelo Digital", permission: "analytics:read" },
   { id: "sources-etl", label: "Fuentes Reales y ETL", permission: "sources:read" },
   { id: "users", label: "Usuarios y RBAC", permission: "users:manage" },
 ];

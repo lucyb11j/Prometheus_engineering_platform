@@ -328,3 +328,79 @@ export interface CopilotResponseOut {
   suggested_questions: string[];
 }
 
+export interface DigitalTwinAsset {
+  equipment_key: number;
+  equipment_id: string;
+  equipment_name: string;
+  equipment_type: string;
+  manufacturer: string | null;
+  physical_status: string;
+  reading_count: number;
+  last_seen_at: string | null;
+  avg_temp: number | null;
+  simulated_temp: number | null;
+  avg_vibration: number | null;
+  avg_pressure: number | null;
+  alert_count: number;
+  critical_alerts: number;
+  downtime_hours: number;
+  maintenance_cost: number;
+  twin_health_score: number;
+  twin_state: string;
+}
+
+export interface DigitalTwinSite {
+  location_id: string;
+  country: string;
+  city: string;
+  site_name: string;
+  project_count: number;
+  avg_site_spi: number;
+  site_budget: number;
+  site_health_score: number;
+  site_status: string;
+}
+
+export interface DigitalTwinOverviewOut {
+  summary: {
+    total_assets: number;
+    healthy_assets: number;
+    critical_assets: number;
+    avg_twin_health: number;
+    active_scada_alerts: number;
+    connected_sites: number;
+    load_factor_pct: number;
+    ambient_temp_delta: number;
+  };
+  assets: DigitalTwinAsset[];
+  sites: DigitalTwinSite[];
+}
+
+export interface AssetTwinDetailOut {
+  equipment: {
+    equipment_key: number;
+    equipment_id: string;
+    equipment_name: string;
+    equipment_type: string;
+    manufacturer: string | null;
+    status: string;
+  };
+  telemetry: {
+    timestamp: string;
+    sensor_type: string;
+    value: number;
+    unit: string;
+    quality_flag: boolean;
+  }[];
+  alerts: {
+    alert_id: string;
+    sensor_type: string;
+    alert_type: string;
+    threshold: number;
+    current_value: number;
+    unit: string;
+    severity: string;
+    alert_timestamp: string;
+  }[];
+}
+
