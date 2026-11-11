@@ -200,3 +200,4 @@ def optimize_resource_allocation(
         "total_allocated": round(sum(a["allocated_budget"] for a in allocations), 2),
         "allocations": allocations,
     }
+

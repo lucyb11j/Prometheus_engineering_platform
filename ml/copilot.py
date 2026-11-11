@@ -150,3 +150,4 @@ def answer_copilot_question(db: Session, question: str) -> dict[str, Any]:
         "citations": projects_df.head(5).to_dict(orient="records"),
         "suggested_questions": SUGGESTED_QUESTIONS,
     }
+

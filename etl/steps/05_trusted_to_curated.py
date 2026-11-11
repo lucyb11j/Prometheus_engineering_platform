@@ -207,17 +207,27 @@ SQL_STATEMENTS = {
         )
     """,
     "fact_schedule": """
-        WITH sched_agg AS (
+        WITH bounds AS (
+            SELECT
+                MIN(planned_start) + ((MAX(planned_start) - MIN(planned_start)) / 2) AS mid_date
+            FROM trusted.primavera_activity
+            WHERE planned_start IS NOT NULL
+        ),
+        sched_agg AS (
             SELECT
                 a.project_id,
                 a.planned_start AS report_date,
-                LEAST(100.00, GREATEST(10.00, ROUND(AVG(
-                    CASE WHEN a.actual_finish IS NOT NULL OR a.pct_complete > 0
-                         THEN GREATEST(10.00, a.pct_complete)
-                         ELSE 50.00 END
+                LEAST(100.00, GREATEST(5.00, ROUND(AVG(
+                    CASE
+                        WHEN a.actual_start IS NOT NULL THEN
+                            GREATEST(5.00, a.pct_complete + (a.actual_start - a.planned_start) * 1.5)
+                        WHEN a.planned_start <= b.mid_date THEN 25.00
+                        ELSE 5.00
+                    END
                 ), 2))) AS planned_progress,
                 LEAST(100.00, GREATEST(0.00, ROUND(AVG(a.pct_complete), 2))) AS actual_progress
             FROM trusted.primavera_activity a
+            CROSS JOIN bounds b
             WHERE a.planned_start IS NOT NULL
             GROUP BY a.project_id, a.planned_start
         )
@@ -230,7 +240,7 @@ SQL_STATEMENTS = {
             s.planned_progress,
             s.actual_progress,
             ROUND(s.actual_progress - s.planned_progress, 2),
-            ROUND(s.actual_progress / s.planned_progress, 4)
+            ROUND(s.actual_progress / NULLIF(s.planned_progress, 0), 4)
         FROM sched_agg s
         JOIN curated.dim_project dp ON dp.project_id = s.project_id AND dp.is_current = TRUE
         WHERE NOT EXISTS (

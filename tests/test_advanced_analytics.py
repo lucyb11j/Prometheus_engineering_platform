@@ -68,3 +68,4 @@ def test_live_advanced_and_copilot_endpoints():
             assert cop.status_code == 200
             assert cop.json()["data"]["intent"] == expected_intent
             assert len(cop.json()["data"]["answer"]) > 10
+

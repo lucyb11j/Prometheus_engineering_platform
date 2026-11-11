@@ -85,3 +85,4 @@ def ai_copilot_query(
     """Asistente analítico en lenguaje natural respaldado por el Data Warehouse."""
     result = answer_copilot_question(db, payload.question)
     return ApiResponse(data=result, message="Copilot response generated")
+

@@ -16,9 +16,9 @@ WITH cost_agg AS (
 sched_agg AS (
     SELECT
         project_key,
-        AVG(spi) AS avg_spi,
-        MAX(actual_progress) AS latest_actual_progress,
-        MAX(planned_progress) AS latest_planned_progress
+        ROUND(SUM(actual_progress) / NULLIF(SUM(planned_progress), 0), 4) AS avg_spi,
+        ROUND(AVG(actual_progress), 2) AS latest_actual_progress,
+        ROUND(AVG(planned_progress), 2) AS latest_planned_progress
     FROM curated.fact_schedule
     GROUP BY project_key
 )
@@ -141,7 +141,7 @@ SELECT
     (SELECT COALESCE(SUM(budget), 0) FROM curated.dim_project WHERE is_current = TRUE) AS total_budget,
     (SELECT COALESCE(SUM(actual_cost), 0) FROM curated.fact_cost) AS total_actual_cost,
     (SELECT COALESCE(SUM(planned_cost), 0) FROM curated.fact_cost) AS total_planned_cost,
-    (SELECT COALESCE(AVG(spi), 1.0) FROM curated.fact_schedule) AS avg_spi,
+    (SELECT COALESCE(ROUND(SUM(actual_progress) / NULLIF(SUM(planned_progress), 0), 4), 1.0) FROM curated.fact_schedule) AS avg_spi,
     (SELECT COALESCE(AVG(risk_score), 0) FROM curated.fact_risk) AS avg_risk_score,
     (SELECT COALESCE(SUM(hours_worked), 0) FROM curated.fact_workforce) AS total_hours_worked,
     (SELECT COALESCE(SUM(maintenance_cost), 0) FROM curated.fact_maintenance) AS total_maintenance_cost;

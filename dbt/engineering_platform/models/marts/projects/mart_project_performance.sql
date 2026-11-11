@@ -28,11 +28,11 @@ cost_agg AS (
 schedule_agg AS (
     SELECT
         project_key,
-        AVG(spi) AS avg_spi,
+        ROUND(SUM(actual_progress) / NULLIF(SUM(planned_progress), 0), 4) AS avg_spi,
         MIN(spi) AS min_spi,
         SUM(schedule_variance) AS total_schedule_variance,
-        MAX(actual_progress) AS latest_actual_progress,
-        MAX(planned_progress) AS latest_planned_progress
+        ROUND(AVG(actual_progress), 2) AS latest_actual_progress,
+        ROUND(AVG(planned_progress), 2) AS latest_planned_progress
     FROM {{ ref('stg_schedule') }}
     GROUP BY project_key
 ),
