@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from backend.api.v1.advanced import router as advanced_router
 from backend.api.v1.analytics import router as analytics_router
 from backend.api.v1.auth import router as auth_router
 from backend.api.v1.etl import router as etl_router
@@ -15,5 +16,6 @@ api_v1_router.include_router(sources_router)
 api_v1_router.include_router(etl_router)
 api_v1_router.include_router(analytics_router)
 api_v1_router.include_router(forecasts_router)
+api_v1_router.include_router(advanced_router)
 api_v1_router.include_router(reports_router)
 

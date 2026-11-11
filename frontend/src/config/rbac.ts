@@ -23,7 +23,14 @@ export const ROLE_PERMISSIONS: Record<Permission, readonly Role[]> = {
   "users:manage": ["Admin"],
 };
 
-export type PageId = "dashboard" | "operations" | "assets" | "forecasting" | "sources-etl" | "users";
+export type PageId =
+  | "dashboard"
+  | "operations"
+  | "assets"
+  | "forecasting"
+  | "advanced"
+  | "sources-etl"
+  | "users";
 
 export interface NavItemConfig {
   id: PageId;
@@ -36,6 +43,7 @@ export const NAV_ITEMS: readonly NavItemConfig[] = [
   { id: "operations", label: "Costos y Riesgos", permission: "analytics:read" },
   { id: "assets", label: "Equipos y Talento", permission: "analytics:read" },
   { id: "forecasting", label: "Forecasting ML", permission: "analytics:read" },
+  { id: "advanced", label: "Simulación & Copilot", permission: "analytics:read" },
   { id: "sources-etl", label: "Fuentes Reales y ETL", permission: "sources:read" },
   { id: "users", label: "Usuarios y RBAC", permission: "users:manage" },
 ];

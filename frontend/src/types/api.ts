@@ -278,3 +278,53 @@ export interface MlStatusOut {
   }[];
 }
 
+export interface MonteCarloOut {
+  scope: string;
+  iterations: number;
+  baseline_budget: number;
+  p10: number;
+  p50: number;
+  p80: number;
+  p90: number;
+  mean_cost: number;
+  prob_over_budget_pct: number;
+  histogram: { bin_label: string; frequency: number; midpoint: number }[];
+}
+
+export interface ScenarioOut {
+  scenarios: {
+    scenario: string;
+    projected_total_cost: number;
+    variance_vs_budget: number;
+    projected_spi: number;
+    residual_risk_emv: number;
+  }[];
+  sensitivity: {
+    factor: string;
+    low_impact: number;
+    high_impact: number;
+    swing: number;
+  }[];
+}
+
+export interface ResourceOptimizationOut {
+  status: string;
+  available_pool: number;
+  total_allocated: number;
+  allocations: {
+    project_id: string;
+    project_name: string;
+    current_spi: number;
+    allocated_budget: number;
+    expected_spi_after: number;
+    priority_score: number;
+  }[];
+}
+
+export interface CopilotResponseOut {
+  intent: string;
+  answer: string;
+  citations: Record<string, unknown>[];
+  suggested_questions: string[];
+}
+

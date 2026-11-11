@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useMemo, useState } from "react";
-import { BarChart3, Database, LayoutDashboard, LogOut, ShieldCheck, TrendingUp, Users, Wrench } from "lucide-react";
+import { BarChart3, Cpu, Database, LayoutDashboard, LogOut, ShieldCheck, TrendingUp, Users, Wrench } from "lucide-react";
 import { hasPermission, NAV_ITEMS, PageId } from "./config/rbac";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { LoginPage } from "./pages/LoginPage";
@@ -8,6 +8,7 @@ const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const OperationsPage = lazy(() => import("./pages/OperationsPage"));
 const AssetsWorkforcePage = lazy(() => import("./pages/AssetsWorkforcePage"));
 const ForecastingPage = lazy(() => import("./pages/ForecastingPage"));
+const AdvancedAnalyticsPage = lazy(() => import("./pages/AdvancedAnalyticsPage"));
 const SourcesEtlPage = lazy(() => import("./pages/SourcesEtlPage"));
 const UsersPage = lazy(() => import("./pages/UsersPage"));
 
@@ -16,6 +17,7 @@ const PAGE_ICONS: Record<PageId, React.ReactNode> = {
   operations: <BarChart3 size={17} />,
   assets: <Wrench size={17} />,
   forecasting: <TrendingUp size={17} />,
+  advanced: <Cpu size={17} />,
   "sources-etl": <Database size={17} />,
   users: <Users size={17} />,
 };
@@ -25,6 +27,7 @@ const PAGE_COMPONENTS: Record<PageId, React.LazyExoticComponent<React.FC>> = {
   operations: OperationsPage,
   assets: AssetsWorkforcePage,
   forecasting: ForecastingPage,
+  advanced: AdvancedAnalyticsPage,
   "sources-etl": SourcesEtlPage,
   users: UsersPage,
 };
