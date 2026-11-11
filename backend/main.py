@@ -11,6 +11,7 @@ from backend.core.config import settings
 from backend.core.database import SessionLocal, init_platform_schema
 from backend.core.metrics import HTTP_REQUEST_LATENCY, HTTP_REQUESTS_TOTAL
 from backend.services.auth_service import ensure_default_admin
+from backend.services.source_service import ensure_default_sources
 
 
 @asynccontextmanager
@@ -19,6 +20,7 @@ async def lifespan(_: FastAPI):
     db = SessionLocal()
     try:
         ensure_default_admin(db)
+        ensure_default_sources(db)
     finally:
         db.close()
     yield

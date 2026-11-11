@@ -35,7 +35,10 @@ def test_digital_twin_overview_stress_and_telemetry():
         first_eq = base_data["assets"][0]["equipment_id"]
         detail = client.get(f"/api/v1/digital-twin/assets/{first_eq}", headers=hdr)
         assert detail.status_code == 200
-        assert detail.json()["data"]["equipment"]["equipment_id"] == first_eq
+        detail_data = detail.json()["data"]
+        assert detail_data["equipment"]["equipment_id"] == first_eq
+        assert "telemetry_series" in detail_data
+        assert "sensor_types" in detail_data
 
         missing = client.get("/api/v1/digital-twin/assets/NON-EXISTENT-EQ", headers=hdr)
         assert missing.status_code == 404
@@ -52,4 +55,11 @@ def test_digital_twin_overview_stress_and_telemetry():
         )
         assert iot_post.status_code == 201
         assert iot_post.json()["data"]["equipment_id"] == first_eq
+
+    # Limpiar lectura sintética de prueba para no contaminar el gemelo en vivo
+    from sqlalchemy import text
+    from backend.core.database import engine
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM raw.scada_readings WHERE source_system = 'iot_twin_stream'"))
+        conn.execute(text("DELETE FROM curated.fact_scada_readings WHERE reading_value = 68.5 AND equipment_key IN (SELECT equipment_key FROM curated.dim_equipment WHERE equipment_id = :eid)"), {"eid": first_eq})
 

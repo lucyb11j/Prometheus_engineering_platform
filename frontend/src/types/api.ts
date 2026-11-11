@@ -91,6 +91,13 @@ export interface DataQualityLogOut {
   checked_at: string;
 }
 
+export interface SyncStateOut {
+  source_system: string;
+  last_sync_status: string;
+  records_synced: number;
+  last_sync_timestamp: string;
+}
+
 export interface ExecutiveSummaryOut {
   snapshot_date: string | null;
   total_projects: number;
@@ -400,6 +407,8 @@ export interface AssetTwinDetailOut {
     unit: string;
     quality_flag: boolean;
   }[];
+  telemetry_series: Record<string, string | number>[];
+  sensor_types: string[];
   alerts: {
     alert_id: string;
     sensor_type: string;

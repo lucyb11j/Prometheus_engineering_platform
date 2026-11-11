@@ -16,6 +16,34 @@ from backend.schemas.sources import (
 from connectors.factory import create_connector
 
 
+def ensure_default_sources(db: Session) -> None:
+    """Si app.data_sources está vacío, registra los 6 conectores industriales base."""
+    if db.query(DataSourceRegistry).first() is not None:
+        return
+
+    defaults = [
+        ("SCADA / IoT Telemetry", "scada", "Telemetría de sensores y alertas de equipos"),
+        ("Oracle Primavera P6", "primavera", "Cronogramas WBS, actividades, hitos y riesgos"),
+        ("ERP Financiero", "erp", "Transacciones de costos, órdenes de compra y facturas"),
+        ("CMMS Mantenimiento", "maintenance", "Órdenes de trabajo preventivo y correctivo"),
+        ("HR / Fuerza Laboral", "hr", "Asistencia, horas hombre, nómina y productividad"),
+        ("Procurement & Contratos", "procurement", "Proveedores, contratos, licitaciones y entregas"),
+    ]
+    for name, src_type, desc in defaults:
+        db.add(
+            DataSourceRegistry(
+                name=name,
+                source_type=src_type,
+                description=desc,
+                connection_config={"base_url": "http://localhost:8000"},
+                is_enabled=True,
+                last_status="ONLINE",
+                created_by="system",
+            )
+        )
+    db.commit()
+
+
 def to_source_out(row: DataSourceRegistry) -> DataSourceOut:
     return DataSourceOut(
         source_id=row.source_id,

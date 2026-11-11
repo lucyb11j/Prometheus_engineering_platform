@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backend.core.database import get_db
@@ -65,4 +66,24 @@ def etl_quality(
     """US-020: Métricas recientes de reglas de calidad de datos."""
     rows = list_data_quality_logs(db, limit=limit)
     return ApiResponse(data=rows, message=f"{len(rows)} quality checks")
+
+
+@router.get("/sync-state", response_model=ApiResponse[list[dict]])
+def etl_sync_state(
+    db: Session = Depends(get_db),
+    _: PlatformUser = Depends(require_roles("Admin", "Engineer", "Director", "Analyst")),
+):
+    """Retorna el volumen sincronizado por sistema origen desde audit.sync_state."""
+    rows = db.execute(
+        text("""
+            SELECT
+                source_system,
+                last_sync_status,
+                COALESCE(records_synced, 0)::int AS records_synced,
+                last_sync_timestamp::text AS last_sync_timestamp
+            FROM audit.sync_state
+            ORDER BY records_synced DESC
+        """)
+    ).mappings().all()
+    return ApiResponse(data=[dict(r) for r in rows], message="Sync state loaded")
 

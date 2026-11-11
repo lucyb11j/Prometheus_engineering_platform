@@ -177,6 +177,18 @@ def get_asset_twin_telemetry(db: Session, equipment_id: str, limit: int = 40) ->
         {"equipment_key": equip["equipment_key"], "limit": limit},
     ).mappings().all()
 
+    ordered_readings = list(reversed([dict(r) for r in readings]))
+    # Pivotar por índice temporal por tipo de sensor para graficar líneas separadas
+    buckets: dict[str, dict[str, Any]] = {}
+    sensor_types: list[str] = []
+    for r in ordered_readings:
+        ts_label = str(r["timestamp"])[:16]
+        stype = str(r["sensor_type"])
+        if stype not in sensor_types:
+            sensor_types.append(stype)
+        bucket = buckets.setdefault(ts_label, {"timestamp": ts_label})
+        bucket[stype] = r["value"]
+
     alerts = db.execute(
         text("""
             SELECT alert_id, sensor_type, alert_type, threshold::float, current_value::float, unit, severity, alert_timestamp::text
@@ -190,7 +202,9 @@ def get_asset_twin_telemetry(db: Session, equipment_id: str, limit: int = 40) ->
 
     return {
         "equipment": dict(equip),
-        "telemetry": list(reversed([dict(r) for r in readings])),
+        "telemetry": ordered_readings,
+        "telemetry_series": list(buckets.values()),
+        "sensor_types": sensor_types,
         "alerts": [dict(a) for a in alerts],
     }
 
