@@ -189,6 +189,8 @@ export const OperationsPage: React.FC = () => {
           rows={data?.items || []}
           columns={tab === "costs" ? costCols : riskCols}
           keyExtractor={(r, idx) => String(r.cost_key || r.risk_event_key || idx)}
+          maxRows={10}
+          modalTitle={tab === "costs" ? "Detalle Completo de Costos" : "Matriz Completa de Riesgos"}
         />
       </div>
     </div>

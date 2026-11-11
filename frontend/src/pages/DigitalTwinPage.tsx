@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, Radio, Thermometer } from "lucide-react";
 import {
   Bar,
@@ -36,8 +36,27 @@ export const DigitalTwinPage: React.FC = () => {
   const [sensorType, setSensorType] = useState("temperature");
   const [readingValue, setReadingValue] = useState("78.5");
   const [unit, setUnit] = useState("°C");
+  const [assetSearch, setAssetSearch] = useState("");
+  const [assetTypeFilter, setAssetTypeFilter] = useState("");
+  const [assetMinDowntime, setAssetMinDowntime] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const equipmentTypes = useMemo(() => {
+    if (!overview?.assets) return [];
+    return Array.from(new Set(overview.assets.map((a) => a.equipment_type).filter(Boolean))).sort();
+  }, [overview]);
+
+  const filteredAssets = useMemo(() => {
+    if (!overview?.assets) return [];
+    const q = assetSearch.trim().toLowerCase();
+    return overview.assets.filter((a) => {
+      if (q && !a.equipment_name.toLowerCase().includes(q) && !a.equipment_id.toLowerCase().includes(q)) return false;
+      if (assetTypeFilter && a.equipment_type !== assetTypeFilter) return false;
+      if (assetMinDowntime > 0 && a.downtime_hours < assetMinDowntime) return false;
+      return true;
+    });
+  }, [overview, assetSearch, assetTypeFilter, assetMinDowntime]);
 
   const loadOverview = useCallback(() => {
     apiRequest<DigitalTwinOverviewOut>(
@@ -273,12 +292,41 @@ export const DigitalTwinPage: React.FC = () => {
             </div>
           )}
           <div className="card">
-            <h3 className="card-title">Activos Físicos Conectados al Gemelo ({overview.assets.length})</h3>
-            <DataTable rows={overview.assets} columns={assetCols} keyExtractor={(r) => r.equipment_id} />
+            <h3 className="card-title">Activos Físicos Conectados al Gemelo ({filteredAssets.length})</h3>
+            <DataTable
+              rows={filteredAssets}
+              columns={assetCols}
+              keyExtractor={(r) => r.equipment_id}
+              maxRows={10}
+              modalTitle="Todos los Activos Físicos del Gemelo Digital"
+              toolbar={
+                <div className="filter-bar">
+                  <input
+                    className="input"
+                    style={{ maxWidth: 230 }}
+                    placeholder="Buscar equipo por nombre o ID..."
+                    value={assetSearch}
+                    onChange={(e) => setAssetSearch(e.target.value)}
+                  />
+                  <select className="select" style={{ maxWidth: 200 }} value={assetTypeFilter} onChange={(e) => setAssetTypeFilter(e.target.value)}>
+                    <option value="">Todos los tipos de equipo</option>
+                    {equipmentTypes.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                  <select className="select" style={{ maxWidth: 180 }} value={assetMinDowntime} onChange={(e) => setAssetMinDowntime(Number(e.target.value))}>
+                    <option value={0}>Todas las horas downtime</option>
+                    <option value={5}>&gt;= 5 hrs</option>
+                    <option value={20}>&gt;= 20 hrs</option>
+                    <option value={40}>&gt;= 40 hrs</option>
+                  </select>
+                </div>
+              }
+            />
           </div>
           <div className="card">
             <h3 className="card-title">Estado por Sitio de Infraestructura</h3>
-            <DataTable rows={overview.sites} columns={siteCols} keyExtractor={(r) => r.location_id} />
+            <DataTable rows={overview.sites} columns={siteCols} keyExtractor={(r) => r.location_id} maxRows={10} modalTitle="Sitios de Infraestructura" />
           </div>
         </div>
       )}

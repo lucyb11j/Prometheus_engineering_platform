@@ -265,10 +265,10 @@ export const ForecastingPage: React.FC = () => {
 
       {portfolio && (
         <div className="card">
-          {tab === "cost" && <DataTable rows={portfolio.cost_forecasts} columns={costCols} keyExtractor={(r) => r.project_id} />}
-          {tab === "schedule" && <DataTable rows={portfolio.schedule_forecasts} columns={schedCols} keyExtractor={(r) => r.project_id} />}
-          {tab === "equipment" && <DataTable rows={portfolio.equipment_failures} columns={eqCols} keyExtractor={(r) => r.equipment_id} />}
-          {tab === "risk" && <DataTable rows={portfolio.risk_scores} columns={riskCols} keyExtractor={(r) => r.risk_id} />}
+          {tab === "cost" && <DataTable rows={portfolio.cost_forecasts} columns={costCols} keyExtractor={(r) => r.project_id} maxRows={10} modalTitle="Cost Forecasting Completo" />}
+          {tab === "schedule" && <DataTable rows={portfolio.schedule_forecasts} columns={schedCols} keyExtractor={(r) => r.project_id} maxRows={10} modalTitle="Schedule Delay Completo" />}
+          {tab === "equipment" && <DataTable rows={portfolio.equipment_failures} columns={eqCols} keyExtractor={(r) => r.equipment_id} maxRows={10} modalTitle="Predicción de Fallas en Equipos" />}
+          {tab === "risk" && <DataTable rows={portfolio.risk_scores} columns={riskCols} keyExtractor={(r) => r.risk_id} maxRows={10} modalTitle="Risk Scoring EMV Completo" />}
           {tab === "ml" && mlStatus && (
             <div style={{ display: "grid", gap: 20 }}>
               <div className="charts-grid-2">

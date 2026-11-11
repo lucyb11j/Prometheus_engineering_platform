@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, MapPin } from "lucide-react";
 import {
   Bar,
@@ -27,6 +27,9 @@ interface ProjectDetailViewProps {
 export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack }) => {
   const [detail, setDetail] = useState<ProjectDetailOut | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [wfSearch, setWfSearch] = useState("");
+  const [wfDept, setWfDept] = useState("");
+  const [wfMinHours, setWfMinHours] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -37,6 +40,22 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId,
       active = false;
     };
   }, [projectId]);
+
+  const departments = useMemo(() => {
+    if (!detail?.workforce) return [];
+    return Array.from(new Set(detail.workforce.map((w) => w.department).filter(Boolean))).sort();
+  }, [detail]);
+
+  const filteredWorkforce = useMemo(() => {
+    if (!detail?.workforce) return [];
+    const q = wfSearch.trim().toLowerCase();
+    return detail.workforce.filter((w) => {
+      if (q && !w.full_name.toLowerCase().includes(q) && !w.role.toLowerCase().includes(q)) return false;
+      if (wfDept && w.department !== wfDept) return false;
+      if (wfMinHours > 0 && w.hours_worked < wfMinHours) return false;
+      return true;
+    });
+  }, [detail, wfSearch, wfDept, wfMinHours]);
 
   if (error) {
     return (
@@ -71,6 +90,30 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId,
     { key: "hrs", header: "Horas", render: (r) => `${r.hours_worked} h` },
     { key: "prod", header: "Productividad", render: (r) => r.avg_productivity.toFixed(2) },
   ];
+
+  const wfToolbar = (
+    <div className="filter-bar">
+      <input
+        className="input"
+        style={{ maxWidth: 200 }}
+        placeholder="Buscar por nombre o cargo..."
+        value={wfSearch}
+        onChange={(e) => setWfSearch(e.target.value)}
+      />
+      <select className="select" style={{ maxWidth: 160 }} value={wfDept} onChange={(e) => setWfDept(e.target.value)}>
+        <option value="">Todos los depts.</option>
+        {departments.map((d) => (
+          <option key={d} value={d}>{d}</option>
+        ))}
+      </select>
+      <select className="select" style={{ maxWidth: 150 }} value={wfMinHours} onChange={(e) => setWfMinHours(Number(e.target.value))}>
+        <option value={0}>Todas las horas</option>
+        <option value={20}>&gt;= 20 hrs</option>
+        <option value={40}>&gt;= 40 hrs</option>
+        <option value={80}>&gt;= 80 hrs</option>
+      </select>
+    </div>
+  );
 
   return (
     <div>
@@ -178,11 +221,26 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId,
       <div className="charts-grid-2">
         <div className="card">
           <h3 className="card-title">Riesgos Asociados al Proyecto</h3>
-          <DataTable rows={detail.risks} columns={riskCols} keyExtractor={(r) => r.risk_id} emptyText="Sin riesgos registrados" />
+          <DataTable
+            rows={detail.risks}
+            columns={riskCols}
+            keyExtractor={(r) => r.risk_id}
+            maxRows={10}
+            modalTitle={`Riesgos de ${p.project_name}`}
+            emptyText="Sin riesgos registrados"
+          />
         </div>
         <div className="card">
           <h3 className="card-title">Equipo y Horas Asignadas</h3>
-          <DataTable rows={detail.workforce} columns={wfCols} keyExtractor={(r) => r.employee_id} emptyText="Sin personal asignado" />
+          <DataTable
+            rows={filteredWorkforce}
+            columns={wfCols}
+            keyExtractor={(r) => r.employee_id}
+            maxRows={10}
+            modalTitle={`Equipo y Horas Asignadas — ${p.project_name}`}
+            toolbar={wfToolbar}
+            emptyText="Sin personal que coincida con los filtros"
+          />
         </div>
       </div>
     </div>
