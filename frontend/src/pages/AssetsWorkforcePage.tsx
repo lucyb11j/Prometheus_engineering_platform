@@ -1,11 +1,34 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Wrench, Users, Clock, AlertTriangle, ShieldCheck, X } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { ColumnDef, DataTable } from "../components/ui/DataTable";
 import { KpiCard } from "../components/ui/KpiCard";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { DomainAnalyticsOut } from "../types/api";
 import { formatCompactUsd, formatUsd } from "../utils/format";
+
+interface EquipmentDetailModalData {
+  equipment_id: string;
+  equipment_name: string;
+  equipment_type: string;
+  equipment_status: string;
+  maintenance_type: string;
+  downtime_hours: number;
+  maintenance_cost: number;
+  full_date: string;
+}
+
+interface WorkforceDetailModalData {
+  employee_id: string;
+  full_name: string;
+  department: string;
+  role: string;
+  project_id: string;
+  project_name: string;
+  hours_worked: number;
+  productivity_score: number;
+}
 
 export const AssetsWorkforcePage: React.FC = () => {
   const [tab, setTab] = useState<"maintenance" | "workforce">("maintenance");
@@ -15,6 +38,10 @@ export const AssetsWorkforcePage: React.FC = () => {
   const [nameSearch, setNameSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [minHours, setMinHours] = useState(0);
+
+  // Estados de modal interactivo al hacer clic en barras o registros
+  const [selectedEquipDetail, setSelectedEquipDetail] = useState<EquipmentDetailModalData | null>(null);
+  const [selectedWfDetail, setSelectedWfDetail] = useState<WorkforceDetailModalData | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -59,20 +86,68 @@ export const AssetsWorkforcePage: React.FC = () => {
   const maintCols: ColumnDef<Record<string, unknown>>[] = [
     { key: "date", header: "Fecha", render: (r) => String(r.full_date) },
     { key: "eq", header: "Equipo", render: (r) => <strong>{String(r.equipment_name)}</strong> },
-    { key: "type", header: "Tipo Equipo", render: (r) => String(r.equipment_type) },
-    { key: "mtype", header: "Mantenimiento", render: (r) => String(r.maintenance_type) },
-    { key: "down", header: "Downtime", render: (r) => `${r.downtime_hours} h` },
-    { key: "cost", header: "Costo", render: (r) => formatUsd(r.maintenance_cost as number) },
+    { key: "type", header: "Tipo / Marca", render: (r) => String(r.equipment_type) },
+    { key: "mtype", header: "Tipo Mantenimiento", render: (r) => String(r.maintenance_type) },
+    {
+      key: "down",
+      header: "Downtime (Horas)",
+      render: (r) => {
+        const hrs = Number(r.downtime_hours || 0);
+        return (
+          <span style={{ fontWeight: 600, color: hrs >= 24 ? "#dc2626" : hrs >= 8 ? "#ea580c" : "#0f172a" }}>
+            {hrs} h
+          </span>
+        );
+      },
+    },
+    { key: "cost", header: "Costo Directo", render: (r) => formatUsd(r.maintenance_cost as number) },
     { key: "st", header: "Estado", render: (r) => <StatusBadge value={String(r.equipment_status)} /> },
+    {
+      key: "act",
+      header: "Ficha",
+      render: (r) => (
+        <button
+          className="btn"
+          style={{ padding: "3px 8px", fontSize: 11 }}
+          onClick={() => setSelectedEquipDetail(r as unknown as EquipmentDetailModalData)}
+        >
+          Ver Ficha
+        </button>
+      ),
+    },
   ];
 
   const wfCols: ColumnDef<Record<string, unknown>>[] = [
     { key: "emp", header: "Colaborador", render: (r) => <strong>{String(r.full_name)}</strong> },
     { key: "dept", header: "Departamento", render: (r) => String(r.department) },
     { key: "role", header: "Cargo", render: (r) => String(r.role) },
-    { key: "proj", header: "Proyecto", render: (r) => String(r.project_name) },
-    { key: "hrs", header: "Horas", render: (r) => `${r.hours_worked} h` },
-    { key: "prod", header: "Productividad", render: (r) => String(r.productivity_score) },
+    { key: "proj", header: "Proyecto Asignado", render: (r) => String(r.project_name) },
+    { key: "hrs", header: "Horas Trabajadas", render: (r) => `${r.hours_worked} h` },
+    {
+      key: "prod",
+      header: "Productividad",
+      render: (r) => {
+        const p = Number(r.productivity_score || 0);
+        return (
+          <span style={{ fontWeight: 600, color: p >= 85 ? "#16a34a" : p >= 70 ? "#2563eb" : "#ea580c" }}>
+            {p.toFixed(1)} pts
+          </span>
+        );
+      },
+    },
+    {
+      key: "act",
+      header: "Ficha",
+      render: (r) => (
+        <button
+          className="btn"
+          style={{ padding: "3px 8px", fontSize: 11 }}
+          onClick={() => setSelectedWfDetail(r as unknown as WorkforceDetailModalData)}
+        >
+          Ver Ficha
+        </button>
+      ),
+    },
   ];
 
   const tableToolbar = (
@@ -91,7 +166,7 @@ export const AssetsWorkforcePage: React.FC = () => {
         ))}
       </select>
       <select className="select" style={{ maxWidth: 180 }} value={minHours} onChange={(e) => setMinHours(Number(e.target.value))}>
-        <option value={0}>{tab === "maintenance" ? "Todas las horas downtime" : "Todas las horas"}</option>
+        <option value={0}>{tab === "maintenance" ? "Todas las horas downtime" : "Todas las horas trabajadas"}</option>
         {tab === "maintenance" ? (
           <>
             <option value={5}>&gt;= 5 hrs</option>
@@ -117,15 +192,15 @@ export const AssetsWorkforcePage: React.FC = () => {
         <div>
           <h1 style={{ margin: 0, fontSize: 22 }}>Equipos (SCADA / Mantenimiento) y Fuerza Laboral</h1>
           <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--text-muted)" }}>
-            Confiabilidad operativa de activos y productividad por departamento
+            Confiabilidad operativa de flota crítica, horas hombre invertidas y productividad de talento humano
           </p>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <button className={`btn ${tab === "maintenance" ? "btn-primary" : ""}`} onClick={() => setTab("maintenance")}>
-            Equipos y Mantenimiento
+            <Wrench size={14} style={{ marginRight: 6 }} /> Equipos y Mantenimiento
           </button>
           <button className={`btn ${tab === "workforce" ? "btn-primary" : ""}`} onClick={() => setTab("workforce")}>
-            Fuerza Laboral
+            <Users size={14} style={{ marginRight: 6 }} /> Fuerza Laboral
           </button>
         </div>
       </div>
@@ -134,18 +209,70 @@ export const AssetsWorkforcePage: React.FC = () => {
 
       {tab === "maintenance" ? (
         <div className="kpi-grid">
-          <KpiCard label="Equipos Monitoreados" value={String(s.equipment_count ?? 0)} tone="primary" />
-          <KpiCard label="Órdenes de Mantenimiento" value={String(s.total_events ?? 0)} tone="primary" />
-          <KpiCard label="Downtime Acumulado" value={`${s.total_downtime_hours ?? 0} hrs`} tone="warning" />
-          <KpiCard label="Costo Total Mantenimiento" value={formatUsd(s.total_maintenance_cost)} tone="danger" />
+          <KpiCard label="Equipos en Flota" value={String(s.equipment_count ?? 0)} tone="primary" />
+          <KpiCard label="Órdenes de Trabajo" value={String(s.total_events ?? 0)} tone="primary" />
+          <KpiCard
+            label="Downtime Acumulado"
+            value={`${s.total_downtime_hours ?? 0} hrs`}
+            hint="Tiempo no disponible por intervenciones"
+            tone="warning"
+          />
+          <KpiCard label="Costo Directo Mantenimiento" value={formatUsd(s.total_maintenance_cost)} tone="danger" />
         </div>
       ) : (
         <div className="kpi-grid">
           <KpiCard label="Colaboradores Activos" value={String(s.employee_count ?? 0)} tone="primary" />
-          <KpiCard label="Horas Hombre Totales" value={`${Number(s.total_hours_worked ?? 0).toLocaleString()} h`} tone="success" />
-          <KpiCard label="Productividad Promedio" value={`${s.avg_productivity_score ?? 0}`} tone="primary" />
+          <KpiCard
+            label="Horas Hombre Totales"
+            value={`${Number(s.total_hours_worked ?? 0).toLocaleString()} h`}
+            hint="Jornadas registradas en proyectos"
+            tone="success"
+          />
+          <KpiCard
+            label="Productividad Ponderada"
+            value={`${s.avg_productivity_score ?? 0} pts`}
+            hint="Escala base 100 puntos de eficiencia"
+            tone="primary"
+          />
         </div>
       )}
+
+      {/* Banner de lectura de datos e instrucciones interactivas */}
+      <div
+        className="card"
+        style={{
+          marginBottom: 16,
+          padding: "10px 16px",
+          background: "#f8fafc",
+          borderLeft: "4px solid #0284c7",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 10,
+          fontSize: 12,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Clock size={16} color="#0284c7" />
+          <span>
+            {tab === "maintenance"
+              ? "Vista configurada a 10 filas máximas para evitar scrolling vertical. Utiliza el botón 'Ver Todo' para la ventana modal expandida o pulsa 'Ver Ficha' para detalle técnico."
+              : "Control de asignación horaria laboral. Filtra por departamento y pulsa 'Ver Todo' para consultar la nómina completa en ventana externa."}
+          </span>
+        </div>
+        <div style={{ display: "flex", gap: 8 }}>
+          {tab === "maintenance" ? (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#ea580c" }}>
+              <AlertTriangle size={13} /> Downtime crítico ≥ 24 hrs
+            </span>
+          ) : (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#16a34a" }}>
+              <ShieldCheck size={13} /> Productividad óptima ≥ 80 pts
+            </span>
+          )}
+        </div>
+      </div>
 
       {data && (
         <div className="charts-grid-2">
@@ -160,7 +287,7 @@ export const AssetsWorkforcePage: React.FC = () => {
                       <XAxis dataKey="maintenance_type" tick={{ fontSize: 12 }} />
                       <YAxis yAxisId="left" tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                       <YAxis yAxisId="right" orientation="right" unit="h" tick={{ fontSize: 11 }} />
-                      <Tooltip />
+                      <Tooltip formatter={(val, name) => [typeof val === "number" && (name?.toString() || "").includes("$") ? formatUsd(val) : `${val} h`, name || ""]} />
                       <Legend />
                       <Bar yAxisId="left" dataKey="maintenance_cost" name="Costo ($USD)" fill="#1d4ed8" radius={[4, 4, 0, 0]} />
                       <Bar yAxisId="right" dataKey="downtime_hours" name="Downtime (hrs)" fill="#ea580c" radius={[4, 4, 0, 0]} />
@@ -169,16 +296,20 @@ export const AssetsWorkforcePage: React.FC = () => {
                 </div>
               </div>
               <div className="card">
-                <h3 className="card-title">Cantidad de Intervenciones por Tipo</h3>
+                <h3 className="card-title">Cantidad de Intervenciones por Tipo de Mantenimiento</h3>
                 <div style={{ width: "100%", height: 260 }}>
                   <ResponsiveContainer>
                     <BarChart data={data.breakdown}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                       <XAxis dataKey="maintenance_type" tick={{ fontSize: 12 }} />
                       <YAxis tick={{ fontSize: 11 }} />
-                      <Tooltip />
+                      <Tooltip formatter={(val) => [`${val} eventos`, "Intervenciones"]} />
                       <Legend />
-                      <Bar dataKey="event_count" name="Eventos" fill="#0f766e" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="event_count" name="Eventos Registrados" fill="#0f766e" radius={[4, 4, 0, 0]}>
+                        {data.breakdown.map((_, idx) => (
+                          <Cell key={idx} fill={idx === 0 ? "#dc2626" : idx === 1 ? "#ea580c" : "#0f766e"} />
+                        ))}
+                      </Bar>
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -194,7 +325,7 @@ export const AssetsWorkforcePage: React.FC = () => {
                       <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                       <XAxis dataKey="department" tick={{ fontSize: 11 }} />
                       <YAxis tick={{ fontSize: 11 }} />
-                      <Tooltip />
+                      <Tooltip formatter={(val) => [`${Number(val).toLocaleString()} hrs`, "Horas Trabajadas"]} />
                       <Legend />
                       <Bar dataKey="hours_worked" name="Horas Trabajadas" fill="#16a34a" radius={[4, 4, 0, 0]} />
                     </BarChart>
@@ -202,16 +333,16 @@ export const AssetsWorkforcePage: React.FC = () => {
                 </div>
               </div>
               <div className="card">
-                <h3 className="card-title">Productividad Promedio por Departamento</h3>
+                <h3 className="card-title">Índice de Productividad Promedio por Departamento</h3>
                 <div style={{ width: "100%", height: 260 }}>
                   <ResponsiveContainer>
                     <BarChart data={data.breakdown}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                       <XAxis dataKey="department" tick={{ fontSize: 11 }} />
-                      <YAxis tick={{ fontSize: 11 }} />
-                      <Tooltip />
+                      <YAxis domain={[75, 90]} tick={{ fontSize: 11 }} />
+                      <Tooltip formatter={(val) => [`${val} pts`, "Productividad Promedio"]} />
                       <Legend />
-                      <Bar dataKey="avg_productivity" name="Índice Productividad" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="avg_productivity" name="Productividad (Base 100)" fill="#2563eb" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -221,6 +352,137 @@ export const AssetsWorkforcePage: React.FC = () => {
         </div>
       )}
 
+      {/* Modal flotante al hacer clic en Ficha de Equipo */}
+      {selectedEquipDetail && (
+        <div
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: "rgba(15, 23, 42, 0.55)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 9999,
+            padding: 16,
+          }}
+          onClick={() => setSelectedEquipDetail(null)}
+        >
+          <div
+            className="card"
+            style={{ width: "100%", maxWidth: 520, boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.2)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 17 }}>
+                  {selectedEquipDetail.equipment_id} — {selectedEquipDetail.equipment_name}
+                </h3>
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                  Tipo: {selectedEquipDetail.equipment_type} · Fecha: {selectedEquipDetail.full_date}
+                </span>
+              </div>
+              <button className="btn" style={{ padding: "4px 8px" }} onClick={() => setSelectedEquipDetail(null)}>
+                <X size={15} />
+              </button>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10, marginBottom: 14 }}>
+              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Tipo de Mantenimiento</div>
+                <div style={{ fontSize: 15, fontWeight: 700 }}>{selectedEquipDetail.maintenance_type}</div>
+              </div>
+              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Estado Operativo</div>
+                <div style={{ marginTop: 4 }}>
+                  <StatusBadge value={selectedEquipDetail.equipment_status} />
+                </div>
+              </div>
+              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Downtime (Parada)</div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: "#ea580c" }}>{selectedEquipDetail.downtime_hours} hrs</div>
+              </div>
+              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Costo de Intervención</div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: "#1d4ed8" }}>{formatUsd(selectedEquipDetail.maintenance_cost)}</div>
+              </div>
+            </div>
+
+            <div style={{ textAlign: "right" }}>
+              <button className="btn btn-primary" onClick={() => setSelectedEquipDetail(null)}>
+                Cerrar Ficha
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal flotante al hacer clic en Ficha de Colaborador */}
+      {selectedWfDetail && (
+        <div
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: "rgba(15, 23, 42, 0.55)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 9999,
+            padding: 16,
+          }}
+          onClick={() => setSelectedWfDetail(null)}
+        >
+          <div
+            className="card"
+            style={{ width: "100%", maxWidth: 500, boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.2)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 17 }}>{selectedWfDetail.full_name}</h3>
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                  ID: {selectedWfDetail.employee_id} · Cargo: {selectedWfDetail.role}
+                </span>
+              </div>
+              <button className="btn" style={{ padding: "4px 8px" }} onClick={() => setSelectedWfDetail(null)}>
+                <X size={15} />
+              </button>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10, marginBottom: 14 }}>
+              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Departamento</div>
+                <div style={{ fontSize: 15, fontWeight: 700 }}>{selectedWfDetail.department}</div>
+              </div>
+              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Proyecto Asignado</div>
+                <div style={{ fontSize: 14, fontWeight: 600 }}>{selectedWfDetail.project_name}</div>
+              </div>
+              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Horas Trabajadas</div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: "#16a34a" }}>{selectedWfDetail.hours_worked} hrs</div>
+              </div>
+              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Score Productividad</div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: "#2563eb" }}>{selectedWfDetail.productivity_score} pts</div>
+              </div>
+            </div>
+
+            <div style={{ textAlign: "right" }}>
+              <button className="btn btn-primary" onClick={() => setSelectedWfDetail(null)}>
+                Cerrar Ficha
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tabla con máximo de 10 filas visibles y modal para ver el total */}
       <div className="card">
         <h3 className="card-title">
           {tab === "maintenance" ? "Registro de Equipos y Mantenimiento" : "Personal y Horas Asignadas"}

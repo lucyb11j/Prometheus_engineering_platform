@@ -267,7 +267,7 @@ export const SourcesEtlPage: React.FC = () => {
         <div className="modal-backdrop" onClick={() => setShowRegisterModal(false)}>
           <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-              <h3 style={{ margin: 0 }}>Registrar Nueva Fuente de Datos (E03)</h3>
+              <h3 style={{ margin: 0 }}>Registrar Nueva Fuente de Datos</h3>
               <button type="button" className="btn" onClick={() => setShowRegisterModal(false)}>
                 <X size={14} /> Cerrar
               </button>

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -20,11 +21,36 @@ import { StatusBadge } from "../components/ui/StatusBadge";
 import { PaginatedRowsOut } from "../types/api";
 import { formatCompactUsd, formatUsd } from "../utils/format";
 
+interface RiskDetailModalData {
+  risk_id: string;
+  risk_name: string;
+  project_name: string;
+  risk_category: string;
+  probability: number;
+  severity_score: number;
+  risk_score: number;
+  computed_risk_level: string;
+  impact_cost: number;
+  impact_days: number;
+}
+
+interface VendorDetailModalData {
+  vendor: string;
+  planned: number;
+  actual: number;
+  variance: number;
+  recordCount: number;
+}
+
 export const OperationsPage: React.FC = () => {
   const [tab, setTab] = useState<"costs" | "risks">("costs");
   const [projectId, setProjectId] = useState("");
   const [data, setData] = useState<PaginatedRowsOut | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Estados para modales de detalle al hacer clic en gráficos
+  const [selectedRiskPoint, setSelectedRiskPoint] = useState<RiskDetailModalData | null>(null);
+  const [selectedVendorBar, setSelectedVendorBar] = useState<VendorDetailModalData | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -52,38 +78,56 @@ export const OperationsPage: React.FC = () => {
   }, [tab, data]);
 
   const riskStats = useMemo(() => {
-    if (tab !== "risks" || !data?.items) return { total: 0, criticalHigh: 0, totalImpact: 0, maxDays: 0 };
-    let criticalHigh = 0;
+    if (tab !== "risks" || !data?.items) {
+      return { total: 0, low: 0, medium: 0, high: 0, critical: 0, totalImpact: 0, maxDays: 0 };
+    }
+    let low = 0;
+    let medium = 0;
+    let high = 0;
+    let critical = 0;
     let totalImpact = 0;
     let maxDays = 0;
     for (const r of data.items) {
       const lvl = String(r.computed_risk_level || "");
-      if (lvl === "Critical" || lvl === "High") criticalHigh += 1;
+      if (lvl === "Critical") critical += 1;
+      else if (lvl === "High") high += 1;
+      else if (lvl === "Medium") medium += 1;
+      else low += 1;
       totalImpact += Number(r.impact_cost || 0);
       maxDays = Math.max(maxDays, Number(r.impact_days || 0));
     }
-    return { total: data.items.length, criticalHigh, totalImpact, maxDays };
+    return { total: data.items.length, low, medium, high, critical, totalImpact, maxDays };
   }, [tab, data]);
 
   const vendorChartData = useMemo(() => {
     if (tab !== "costs" || !data?.items) return [];
-    const grouped: Record<string, { vendor: string; planned: number; actual: number }> = {};
+    const grouped: Record<string, { vendor: string; planned: number; actual: number; count: number }> = {};
     for (const row of data.items) {
       const name = String(row.vendor_name || "Interno");
-      if (!grouped[name]) grouped[name] = { vendor: name, planned: 0, actual: 0 };
+      if (!grouped[name]) grouped[name] = { vendor: name, planned: 0, actual: 0, count: 0 };
       grouped[name].planned += Number(row.planned_cost || 0);
       grouped[name].actual += Number(row.actual_cost || 0);
+      grouped[name].count += 1;
     }
-    return Object.values(grouped).sort((a, b) => b.actual - a.actual).slice(0, 8);
+    return Object.values(grouped)
+      .map((v) => ({ ...v, variance: v.actual - v.planned }))
+      .sort((a, b) => b.actual - a.actual)
+      .slice(0, 8);
   }, [tab, data]);
 
   const riskScatterData = useMemo(() => {
     if (tab !== "risks" || !data?.items) return [];
     return data.items.map((r) => ({
-      name: `${r.risk_name} (${r.project_name})`,
+      risk_id: String(r.risk_id),
+      risk_name: String(r.risk_name),
+      project_name: String(r.project_name),
+      risk_category: String(r.risk_category || "Operativo"),
+      probability: Number(r.probability || 0),
+      severity_score: Number(r.severity_score || 0),
+      risk_score: Number(r.risk_score || 0),
+      computed_risk_level: String(r.computed_risk_level || "Low"),
       impact_days: Number(r.impact_days || 0),
       impact_cost: Number(r.impact_cost || 0),
-      risk_score: Number(r.risk_score || 1),
     }));
   }, [tab, data]);
 
@@ -93,7 +137,14 @@ export const OperationsPage: React.FC = () => {
     { key: "vendor", header: "Proveedor", render: (r) => String(r.vendor_name || "Interno") },
     { key: "planned", header: "Planificado", render: (r) => formatUsd(r.planned_cost as number) },
     { key: "actual", header: "Real", render: (r) => formatUsd(r.actual_cost as number) },
-    { key: "var", header: "Variación", render: (r) => formatUsd(r.cost_variance as number) },
+    {
+      key: "var",
+      header: "Variación",
+      render: (r) => {
+        const v = Number(r.cost_variance || 0);
+        return <span style={{ color: v > 0 ? "#dc2626" : "#16a34a", fontWeight: 600 }}>{formatUsd(v)}</span>;
+      },
+    },
   ];
 
   const riskCols: ColumnDef<Record<string, unknown>>[] = [
@@ -101,8 +152,18 @@ export const OperationsPage: React.FC = () => {
     { key: "proj", header: "Proyecto", render: (r) => String(r.project_name) },
     { key: "name", header: "Riesgo", render: (r) => String(r.risk_name) },
     { key: "cat", header: "Categoría", render: (r) => String(r.risk_category) },
+    {
+      key: "score",
+      header: "Score (P×S)",
+      render: (r) => (
+        <span>
+          {(Number(r.probability || 0) * 100).toFixed(0)}% × {Number(r.severity_score || 0).toFixed(0)} ={" "}
+          <strong>{Number(r.risk_score || 0).toFixed(2)}</strong>
+        </span>
+      ),
+    },
     { key: "imp", header: "Impacto ($)", render: (r) => formatUsd(r.impact_cost as number) },
-    { key: "days", header: "Días", render: (r) => String(r.impact_days ?? 0) },
+    { key: "days", header: "Retraso", render: (r) => `${r.impact_days ?? 0} d` },
     { key: "lvl", header: "Nivel", render: (r) => <StatusBadge value={String(r.computed_risk_level)} /> },
   ];
 
@@ -112,7 +173,7 @@ export const OperationsPage: React.FC = () => {
         <div>
           <h1 style={{ margin: 0, fontSize: 22 }}>Control de Costos (EVM) y Matriz de Riesgos</h1>
           <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--text-muted)" }}>
-            Seguimiento financiero por proveedor y exposición de riesgos por proyecto
+            Seguimiento de gasto contratista y clasificación analítica de riesgos por Severidad (Score = Probabilidad × Severidad)
           </p>
         </div>
 
@@ -132,54 +193,274 @@ export const OperationsPage: React.FC = () => {
       {tab === "costs" ? (
         <div className="kpi-grid">
           <KpiCard label="Registros Evaluados" value={`${data?.items.length || 0} / ${data?.total || 0}`} tone="primary" />
-          <KpiCard label="Costo Planificado (Muestra)" value={formatUsd(costStats.planned)} tone="primary" />
-          <KpiCard label="Costo Real (Muestra)" value={formatUsd(costStats.actual)} tone={costStats.variance > 0 ? "warning" : "success"} />
-          <KpiCard label="Variación Neta" value={formatUsd(costStats.variance)} tone={costStats.variance > 0 ? "danger" : "success"} />
+          <KpiCard label="Costo Planificado (Línea Base)" value={formatUsd(costStats.planned)} tone="primary" />
+          <KpiCard label="Costo Real Devengado" value={formatUsd(costStats.actual)} tone={costStats.variance > 0 ? "warning" : "success"} />
+          <KpiCard
+            label="Variación Neta"
+            value={formatUsd(costStats.variance)}
+            hint={costStats.variance > 0 ? "Sobrecosto sobre plan" : "Ahorro o bajo costo"}
+            tone={costStats.variance > 0 ? "danger" : "success"}
+          />
         </div>
       ) : (
         <div className="kpi-grid">
-          <KpiCard label="Eventos de Riesgo" value={String(riskStats.total)} tone="primary" />
-          <KpiCard label="Críticos / Altos" value={String(riskStats.criticalHigh)} tone={riskStats.criticalHigh > 0 ? "danger" : "success"} />
-          <KpiCard label="Impacto Potencial Acumulado" value={formatUsd(riskStats.totalImpact)} tone="warning" />
-          <KpiCard label="Mayor Impacto en Plazo" value={`${riskStats.maxDays} días`} tone="danger" />
+          <KpiCard label="Total Eventos" value={String(riskStats.total)} tone="primary" />
+          <KpiCard
+            label="Críticos & Altos"
+            value={`${riskStats.critical} Críticos · ${riskStats.high} Altos`}
+            hint="Requieren plan de mitigación inmediato"
+            tone={riskStats.critical > 0 ? "danger" : riskStats.high > 0 ? "warning" : "success"}
+          />
+          <KpiCard
+            label="Normales / Observados"
+            value={`${riskStats.low} Low · ${riskStats.medium} Medium`}
+            hint="Monitoreo operativo estándar"
+            tone="success"
+          />
+          <KpiCard label="Impacto Financiero Total" value={formatUsd(riskStats.totalImpact)} tone="warning" />
+          <KpiCard label="Mayor Retraso Potencial" value={`${riskStats.maxDays} días`} tone="danger" />
         </div>
       )}
 
+      {/* Caja explicativa de cómo interpretar la Matriz de Riesgos vs Normal */}
+      {tab === "risks" && (
+        <div
+          className="card"
+          style={{
+            marginBottom: 16,
+            padding: "12px 18px",
+            background: "#f8fafc",
+            borderLeft: "4px solid #f59e0b",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 12,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <Info size={20} color="#d97706" />
+            <div style={{ fontSize: 13 }}>
+              <strong>Guía Analítica de Severidad de Riesgos:</strong>
+              <div style={{ color: "var(--text-muted)", marginTop: 2 }}>
+                Fórmula de cálculo: <code>Risk Score = Probabilidad (0.0 a 1.0) × Severidad (1 a 10)</code>
+              </div>
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 12, fontSize: 12, flexWrap: "wrap" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <CheckCircle2 size={13} color="#16a34a" /> <strong>Low (&lt; 2.0):</strong> Normal / Tolerable
+            </span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <AlertTriangle size={13} color="#eab308" /> <strong>Medium (2.0 - 3.9):</strong> Control periódico
+            </span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <AlertTriangle size={13} color="#ea580c" /> <strong>High (4.0 - 6.9):</strong> Riesgo operativo alto
+            </span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <AlertCircle size={13} color="#dc2626" /> <strong>Critical (≥ 7.0):</strong> Riesgo crítico / Escalado
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Gráfico principal con interactividad al hacer clic */}
       <div className="card" style={{ marginBottom: 20 }}>
-        <h3 className="card-title">
-          {tab === "costs"
-            ? "Comparativa Planificado vs Real por Proveedor / Contratista"
-            : "Mapa de Impacto: Días de Retraso vs Impacto Financiero ($USD)"}
-        </h3>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+          <h3 className="card-title" style={{ margin: 0 }}>
+            {tab === "costs"
+              ? "Comparativa Planificado vs Real por Proveedor / Contratista (Top 8)"
+              : "Mapa de Exposición: Días de Retraso vs Impacto Financiero ($USD)"}
+          </h3>
+          <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
+            {tab === "costs" ? "Haz clic en una barra para ver balance del proveedor" : "Haz clic en un punto para ver la ficha del riesgo"}
+          </span>
+        </div>
         <div style={{ width: "100%", height: 280 }}>
           <ResponsiveContainer>
             {tab === "costs" ? (
-              <BarChart data={vendorChartData}>
+              <BarChart
+                data={vendorChartData}
+                style={{ cursor: "pointer" }}
+                onClick={(e: any) => {
+                  if (e && e.activePayload && e.activePayload.length > 0) {
+                    setSelectedVendorBar(e.activePayload[0].payload as VendorDetailModalData);
+                  }
+                }}
+              >
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                 <XAxis dataKey="vendor" tick={{ fontSize: 11 }} />
                 <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
-                <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
+                <Tooltip formatter={(val, name) => [formatUsd(Number(val ?? 0)), name]} />
                 <Legend />
                 <Bar dataKey="planned" name="Planificado" fill="#93c5fd" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="actual" name="Real" fill="#1d4ed8" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="actual" name="Real Devengado" fill="#1d4ed8" radius={[4, 4, 0, 0]} />
               </BarChart>
             ) : (
               <ScatterChart>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis type="number" dataKey="impact_days" name="Días" unit="d" tick={{ fontSize: 11 }} />
-                <YAxis type="number" dataKey="impact_cost" name="Impacto" tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
-                <ZAxis type="number" dataKey="risk_score" range={[70, 420]} name="Score" />
+                <XAxis type="number" dataKey="impact_days" name="Días de Retraso" unit="d" tick={{ fontSize: 11 }} />
+                <YAxis type="number" dataKey="impact_cost" name="Impacto Financiero" tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
+                <ZAxis type="number" dataKey="risk_score" range={[60, 380]} name="Score" />
                 <Tooltip
                   cursor={{ strokeDasharray: "3 3" }}
-                  formatter={(val, name) => (name === "Impacto" ? formatUsd(Number(val ?? 0)) : val)}
-                  labelFormatter={(_, payload) => String(payload?.[0]?.payload?.name || "")}
+                  content={({ payload }) => {
+                    if (!payload || payload.length === 0) return null;
+                    const d = payload[0].payload as RiskDetailModalData;
+                    return (
+                      <div style={{ background: "#ffffff", padding: "8px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 12, boxShadow: "0 4px 6px -1px rgba(0,0,0,0.1)" }}>
+                        <div style={{ fontWeight: 700, color: "#0f172a" }}>{d.risk_name}</div>
+                        <div style={{ color: "#64748b", fontSize: 11 }}>{d.project_name}</div>
+                        <div style={{ marginTop: 4 }}>Impacto: <strong>{formatUsd(d.impact_cost)}</strong></div>
+                        <div>Retraso: <strong>{d.impact_days} días</strong></div>
+                        <div>
+                          Nivel: <strong style={{ color: d.computed_risk_level === "Critical" ? "#dc2626" : d.computed_risk_level === "High" ? "#ea580c" : "#16a34a" }}>{d.computed_risk_level} (Score {d.risk_score.toFixed(2)})</strong>
+                        </div>
+                      </div>
+                    );
+                  }}
                 />
-                <Scatter name="Riesgos" data={riskScatterData} fill="#dc2626" />
+                <Scatter
+                  name="Riesgos"
+                  data={riskScatterData}
+                  fill="#dc2626"
+                  style={{ cursor: "pointer" }}
+                  onClick={(pt: any) => {
+                    if (pt && (pt.payload || pt.risk_id)) {
+                      setSelectedRiskPoint((pt.payload || pt) as RiskDetailModalData);
+                    }
+                  }}
+                />
               </ScatterChart>
             )}
           </ResponsiveContainer>
         </div>
       </div>
+
+      {/* Modal flotante al hacer clic en un punto de Riesgo */}
+      {selectedRiskPoint && (
+        <div
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: "rgba(15, 23, 42, 0.55)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 9999,
+            padding: 16,
+          }}
+          onClick={() => setSelectedRiskPoint(null)}
+        >
+          <div
+            className="card"
+            style={{ width: "100%", maxWidth: 520, boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.2)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 17 }}>
+                  {selectedRiskPoint.risk_id} — {selectedRiskPoint.risk_name}
+                </h3>
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                  Proyecto: {selectedRiskPoint.project_name} · Categoría: {selectedRiskPoint.risk_category}
+                </span>
+              </div>
+              <button className="btn" style={{ padding: "4px 8px" }} onClick={() => setSelectedRiskPoint(null)}>
+                <X size={15} />
+              </button>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10, marginBottom: 14 }}>
+              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Probabilidad de Ocurrencia</div>
+                <div style={{ fontSize: 16, fontWeight: 700 }}>{(selectedRiskPoint.probability * 100).toFixed(0)}%</div>
+              </div>
+              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Severidad del Evento</div>
+                <div style={{ fontSize: 16, fontWeight: 700 }}>{selectedRiskPoint.severity_score.toFixed(0)} / 10</div>
+              </div>
+              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Impacto Financiero</div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: "#dc2626" }}>{formatUsd(selectedRiskPoint.impact_cost)}</div>
+              </div>
+              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Retraso en Cronograma</div>
+                <div style={{ fontSize: 16, fontWeight: 700 }}>{selectedRiskPoint.impact_days} días</div>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 8, borderTop: "1px solid #e2e8f0" }}>
+              <span style={{ fontSize: 13 }}>
+                Score Calculado: <strong>{selectedRiskPoint.risk_score.toFixed(2)}</strong>
+              </span>
+              <StatusBadge value={selectedRiskPoint.computed_risk_level} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal flotante al hacer clic en una barra de Proveedor */}
+      {selectedVendorBar && (
+        <div
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: "rgba(15, 23, 42, 0.55)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 9999,
+            padding: 16,
+          }}
+          onClick={() => setSelectedVendorBar(null)}
+        >
+          <div
+            className="card"
+            style={{ width: "100%", maxWidth: 500, boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.2)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 17 }}>Proveedor / Contratista: {selectedVendorBar.vendor}</h3>
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Total de registros evaluados: {selectedVendorBar.recordCount}</span>
+              </div>
+              <button className="btn" style={{ padding: "4px 8px" }} onClick={() => setSelectedVendorBar(null)}>
+                <X size={15} />
+              </button>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: 14 }}>
+              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Planificado</div>
+                <div style={{ fontSize: 15, fontWeight: 700 }}>{formatUsd(selectedVendorBar.planned)}</div>
+              </div>
+              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Real Devengado</div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: "#1d4ed8" }}>{formatUsd(selectedVendorBar.actual)}</div>
+              </div>
+              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Variación</div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: selectedVendorBar.variance > 0 ? "#dc2626" : "#16a34a" }}>
+                  {formatUsd(selectedVendorBar.variance)}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ textAlign: "right" }}>
+              <button className="btn btn-primary" onClick={() => setSelectedVendorBar(null)}>
+                Entendido
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="card">
         <div style={{ marginBottom: 10, fontSize: 12, color: "var(--text-muted)" }}>

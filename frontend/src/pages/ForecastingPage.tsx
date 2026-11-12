@@ -256,10 +256,10 @@ export const ForecastingPage: React.FC = () => {
       )}
 
       <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
-        <button className={`btn ${tab === "cost" ? "btn-primary" : ""}`} onClick={() => setTab("cost")}>Cost Forecasting (D19)</button>
-        <button className={`btn ${tab === "schedule" ? "btn-primary" : ""}`} onClick={() => setTab("schedule")}>Schedule Delay (D20)</button>
-        <button className={`btn ${tab === "equipment" ? "btn-primary" : ""}`} onClick={() => setTab("equipment")}>Fallas Equipos (D21)</button>
-        <button className={`btn ${tab === "risk" ? "btn-primary" : ""}`} onClick={() => setTab("risk")}>Risk Scoring EMV (D22)</button>
+        <button className={`btn ${tab === "cost" ? "btn-primary" : ""}`} onClick={() => setTab("cost")}>Cost Forecasting</button>
+        <button className={`btn ${tab === "schedule" ? "btn-primary" : ""}`} onClick={() => setTab("schedule")}>Schedule Delay</button>
+        <button className={`btn ${tab === "equipment" ? "btn-primary" : ""}`} onClick={() => setTab("equipment")}>Fallas Equipos</button>
+        <button className={`btn ${tab === "risk" ? "btn-primary" : ""}`} onClick={() => setTab("risk")}>Risk Scoring EMV</button>
         <button className={`btn ${tab === "ml" ? "btn-primary" : ""}`} onClick={() => setTab("ml")}>Modelos RF & Anomalías SCADA (R5)</button>
       </div>
 
@@ -273,7 +273,7 @@ export const ForecastingPage: React.FC = () => {
             <div style={{ display: "grid", gap: 20 }}>
               <div className="charts-grid-2">
                 <div>
-                  <h3 className="card-title">Model Registry & Monitoreo (D23 / D28)</h3>
+                  <h3 className="card-title">Model Registry & Monitoreo</h3>
                   <DataTable rows={mlStatus.models} columns={modelCols} keyExtractor={(r) => r.model_name} />
                 </div>
                 {featureImportanceData.length > 0 && (
