@@ -192,33 +192,111 @@ export const OperationsPage: React.FC = () => {
 
       {tab === "costs" ? (
         <div className="kpi-grid">
-          <KpiCard label="Registros Evaluados" value={`${data?.items.length || 0} / ${data?.total || 0}`} tone="primary" />
-          <KpiCard label="Costo Planificado (Línea Base)" value={formatUsd(costStats.planned)} tone="primary" />
-          <KpiCard label="Costo Real Devengado" value={formatUsd(costStats.actual)} tone={costStats.variance > 0 ? "warning" : "success"} />
+          <KpiCard
+            label="Registros Evaluados"
+            value={`${data?.items.length || 0} / ${data?.total || 0}`}
+            tone="primary"
+            backTitle="Muestra Analizada"
+            backDetails={[
+              { label: "Tamaño Muestra", value: `${data?.items.length || 0} filas` },
+              { label: "Población Total", value: `${data?.total || 0} filas` },
+              { label: "Cobertura", value: `${(((data?.items.length || 0) / (data?.total || 1)) * 100).toFixed(0)}%` },
+            ]}
+          />
+          <KpiCard
+            label="Costo Planificado (Línea Base)"
+            value={formatUsd(costStats.planned)}
+            tone="primary"
+            backTitle="Línea Base Presupuestaria"
+            backDetails={[
+              { label: "Presupuesto Planificado (PV)", value: formatUsd(costStats.planned) },
+              { label: "Promedio por Registro", value: formatUsd(costStats.planned / (data?.items.length || 1)) },
+            ]}
+            backFormula="[Planned Value] = SUM(curated_fact_cost[planned_cost])"
+          />
+          <KpiCard
+            label="Costo Real Devengado"
+            value={formatUsd(costStats.actual)}
+            tone={costStats.variance > 0 ? "warning" : "success"}
+            backTitle="Ejecución de Gasto"
+            backDetails={[
+              { label: "Total Facturado (AC)", value: formatUsd(costStats.actual), color: "#1d4ed8" },
+              { label: "Desvío frente a Plan", value: formatUsd(costStats.variance), color: costStats.variance > 0 ? "#dc2626" : "#16a34a" },
+            ]}
+            backFormula="[Actual Cost] = SUM(curated_fact_cost[actual_cost])"
+          />
           <KpiCard
             label="Variación Neta"
             value={formatUsd(costStats.variance)}
             hint={costStats.variance > 0 ? "Sobrecosto sobre plan" : "Ahorro o bajo costo"}
             tone={costStats.variance > 0 ? "danger" : "success"}
+            backTitle="Balance Financiero"
+            backDetails={[
+              { label: "Variación Absoluta", value: formatUsd(costStats.variance) },
+              { label: "Variación Porcentual", value: `${costStats.planned > 0 ? ((costStats.variance / costStats.planned) * 100).toFixed(1) : 0}%`, color: costStats.variance > 0 ? "#dc2626" : "#16a34a" },
+              { label: "Diagnóstico", value: costStats.variance > 0 ? "Sobrecosto Contratista" : "Bajo Presupuesto" },
+            ]}
+            backFormula="[Cost Variance] = [Planned Value] - [Actual Cost]"
           />
         </div>
       ) : (
         <div className="kpi-grid">
-          <KpiCard label="Total Eventos" value={String(riskStats.total)} tone="primary" />
+          <KpiCard
+            label="Total Eventos"
+            value={String(riskStats.total)}
+            tone="primary"
+            backTitle="Censo de Riesgos"
+            backDetails={[
+              { label: "Total Evaluados", value: `${riskStats.total} eventos` },
+              { label: "Frecuencia Severa", value: `${(((riskStats.critical + riskStats.high) / (riskStats.total || 1)) * 100).toFixed(0)}%` },
+            ]}
+          />
           <KpiCard
             label="Críticos & Altos"
             value={`${riskStats.critical} Críticos · ${riskStats.high} Altos`}
             hint="Requieren plan de mitigación inmediato"
             tone={riskStats.critical > 0 ? "danger" : riskStats.high > 0 ? "warning" : "success"}
+            backTitle="Nivel Severo"
+            backDetails={[
+              { label: "Critical (Score ≥ 7.0)", value: `${riskStats.critical} eventos`, color: "#dc2626" },
+              { label: "High (Score 4.0 - 6.9)", value: `${riskStats.high} eventos`, color: "#ea580c" },
+            ]}
+            backFormula="[Riesgos Severos] = CALCULATE(COUNTROWS(fact_risk), [Risk Score] >= 4.0)"
           />
           <KpiCard
             label="Normales / Observados"
             value={`${riskStats.low} Low · ${riskStats.medium} Medium`}
             hint="Monitoreo operativo estándar"
             tone="success"
+            backTitle="Nivel Controlado"
+            backDetails={[
+              { label: "Low (< 2.0)", value: `${riskStats.low} eventos (Normal)`, color: "#16a34a" },
+              { label: "Medium (2.0 - 3.9)", value: `${riskStats.medium} eventos (Control)`, color: "#eab308" },
+            ]}
+            backFormula="[Riesgos Normales] = CALCULATE(COUNTROWS(fact_risk), [Risk Score] < 4.0)"
           />
-          <KpiCard label="Impacto Financiero Total" value={formatUsd(riskStats.totalImpact)} tone="warning" />
-          <KpiCard label="Mayor Retraso Potencial" value={`${riskStats.maxDays} días`} tone="danger" />
+          <KpiCard
+            label="Impacto Financiero Total"
+            value={formatUsd(riskStats.totalImpact)}
+            tone="warning"
+            backTitle="Exposición Monetaria"
+            backDetails={[
+              { label: "Impacto Máximo", value: formatUsd(riskStats.totalImpact) },
+              { label: "Impacto Promedio", value: formatUsd(riskStats.totalImpact / (riskStats.total || 1)) },
+            ]}
+            backFormula="[EMV] = SUMX(fact_risk, [probability] * [impact_cost])"
+          />
+          <KpiCard
+            label="Mayor Retraso Potencial"
+            value={`${riskStats.maxDays} días`}
+            tone="danger"
+            backTitle="Exposición en Tiempo"
+            backDetails={[
+              { label: "Ruta Crítica Máxima", value: `${riskStats.maxDays} días calendario`, color: "#dc2626" },
+              { label: "Impacto en Plazo", value: "Afecta Hitos Contractuales" },
+            ]}
+            backFormula="[Max Delay] = MAX(curated_v_risk_dashboard[impact_days])"
+          />
         </div>
       )}
 

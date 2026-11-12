@@ -209,30 +209,87 @@ export const AssetsWorkforcePage: React.FC = () => {
 
       {tab === "maintenance" ? (
         <div className="kpi-grid">
-          <KpiCard label="Equipos en Flota" value={String(s.equipment_count ?? 0)} tone="primary" />
-          <KpiCard label="Órdenes de Trabajo" value={String(s.total_events ?? 0)} tone="primary" />
+          <KpiCard
+            label="Equipos en Flota"
+            value={String(s.equipment_count ?? 0)}
+            tone="primary"
+            backTitle="Inventario de Activos"
+            backDetails={[
+              { label: "Total Activos", value: `${s.equipment_count ?? 0} unidades` },
+              { label: "Monitoreo SCADA", value: "Activo 24/7" },
+            ]}
+            backFormula="[Total Equipos] = DISTINCTCOUNT(v_maintenance_dashboard[equipment_id])"
+          />
+          <KpiCard
+            label="Órdenes de Trabajo"
+            value={String(s.total_events ?? 0)}
+            tone="primary"
+            backTitle="Historial Órdenes (CMMS)"
+            backDetails={[
+              { label: "Intervenciones", value: `${s.total_events ?? 0} órdenes` },
+              { label: "Promedio / Equipo", value: `${((s.total_events || 0) / (s.equipment_count || 1)).toFixed(1)} órdenes` },
+            ]}
+          />
           <KpiCard
             label="Downtime Acumulado"
             value={`${s.total_downtime_hours ?? 0} hrs`}
             hint="Tiempo no disponible por intervenciones"
             tone="warning"
+            backTitle="Disponibilidad Flota"
+            backDetails={[
+              { label: "Horas Parada Total", value: `${s.total_downtime_hours ?? 0} hrs`, color: "#ea580c" },
+              { label: "Disponibilidad Est.", value: `${(100 - ((s.total_downtime_hours || 0) / (30 * 24 * (s.equipment_count || 1))) * 100).toFixed(1)}%`, color: "#16a34a" },
+            ]}
+            backFormula="[Disponibilidad %] = 1 - DIVIDE([Downtime Hours], [Total Operating Hours])"
           />
-          <KpiCard label="Costo Directo Mantenimiento" value={formatUsd(s.total_maintenance_cost)} tone="danger" />
+          <KpiCard
+            label="Costo Directo Mantenimiento"
+            value={formatUsd(s.total_maintenance_cost)}
+            tone="danger"
+            backTitle="Inversión O&M"
+            backDetails={[
+              { label: "Costo O&M Total", value: formatUsd(s.total_maintenance_cost), color: "#dc2626" },
+              { label: "Costo Medio / Evento", value: formatUsd((s.total_maintenance_cost || 0) / (s.total_events || 1)) },
+            ]}
+            backFormula="[Total Maint Cost] = SUM(v_maintenance_dashboard[maintenance_cost])"
+          />
         </div>
       ) : (
         <div className="kpi-grid">
-          <KpiCard label="Colaboradores Activos" value={String(s.employee_count ?? 0)} tone="primary" />
+          <KpiCard
+            label="Colaboradores Activos"
+            value={String(s.employee_count ?? 0)}
+            tone="primary"
+            backTitle="Fuerza Laboral"
+            backDetails={[
+              { label: "Colaboradores", value: `${s.employee_count ?? 0} activos` },
+              { label: "Departamentos", value: `${categories.length} áreas` },
+            ]}
+            backFormula="[Headcount] = DISTINCTCOUNT(v_workforce_dashboard[employee_id])"
+          />
           <KpiCard
             label="Horas Hombre Totales"
             value={`${Number(s.total_hours_worked ?? 0).toLocaleString()} h`}
             hint="Jornadas registradas en proyectos"
             tone="success"
+            backTitle="Carga Horaria"
+            backDetails={[
+              { label: "Horas Acumuladas", value: `${Number(s.total_hours_worked ?? 0).toLocaleString()} h` },
+              { label: "Promedio / Persona", value: `${((s.total_hours_worked || 0) / (s.employee_count || 1)).toFixed(1)} h` },
+            ]}
+            backFormula="[Total Hours Worked] = SUM(v_workforce_dashboard[hours_worked])"
           />
           <KpiCard
             label="Productividad Ponderada"
             value={`${s.avg_productivity_score ?? 0} pts`}
             hint="Escala base 100 puntos de eficiencia"
             tone="primary"
+            backTitle="Evaluación Desempeño"
+            backDetails={[
+              { label: "Score Medio", value: `${s.avg_productivity_score ?? 0} / 100` },
+              { label: "Nivel General", value: (s.avg_productivity_score ?? 0) >= 80 ? "Óptimo (≥ 80 pts)" : "Regular", color: "#16a34a" },
+            ]}
+            backFormula="[Productividad Ponderada] = DIVIDE(SUMX(HH * Score), SUM(HH))"
           />
         </div>
       )}

@@ -197,20 +197,41 @@ export const DashboardPage: React.FC = () => {
           <KpiCard
             label="Salud del Portafolio"
             value={`${summary.active_projects} / ${summary.total_projects} Activos`}
-            hint={`${healthCounts.onTrack} On Track (Verde) · ${healthCounts.atRisk} At Risk (Amarillo) · ${healthCounts.critical} Critical (Rojo)`}
+            hint={`${healthCounts.onTrack} On Track · ${healthCounts.atRisk} At Risk · ${healthCounts.critical} Critical`}
             tone={healthCounts.critical > healthCounts.onTrack ? "danger" : "success"}
+            backTitle="Desglose por Estado"
+            backDetails={[
+              { label: "En Meta (On Track)", value: `${healthCounts.onTrack} proyectos`, color: "#16a34a" },
+              { label: "Observados (At Risk)", value: `${healthCounts.atRisk} proyectos`, color: "#ea580c" },
+              { label: "Críticos (Critical)", value: `${healthCounts.critical} proyectos`, color: "#dc2626" },
+            ]}
+            backFormula="SWITCH(TRUE(), [SPI]>=0.95, 'On Track', [SPI]>=0.85, 'At Risk', 'Critical')"
           />
           <KpiCard
             label="Presupuesto Consolidado"
             value={formatUsd(summary.total_budget)}
             hint={`Mantenimiento Flota: ${formatUsd(summary.total_maintenance_cost)}`}
             tone="primary"
+            backTitle="Distribución de Fondos"
+            backDetails={[
+              { label: "Presupuesto Obras", value: formatUsd(summary.total_budget) },
+              { label: "Costo Mtto. Flota", value: formatUsd(summary.total_maintenance_cost) },
+              { label: "Ratio Mtto / Capex", value: `${((summary.total_maintenance_cost / summary.total_budget) * 100).toFixed(1)}%` },
+            ]}
+            backFormula="[Total Budget] = SUM(dim_project[budget])"
           />
           <KpiCard
             label="Costo Real Devengado"
             value={formatUsd(summary.total_actual_cost)}
             hint={`Línea Base: ${formatUsd(summary.total_planned_cost)} (${costDeltaPct >= 0 ? "+" : ""}${costDeltaPct.toFixed(1)}%)`}
             tone={costDeltaPct > 5 ? "danger" : costDeltaPct > 0 ? "warning" : "success"}
+            backTitle="Variación Financiera"
+            backDetails={[
+              { label: "Costo Planificado (PV)", value: formatUsd(summary.total_planned_cost) },
+              { label: "Costo Real (AC)", value: formatUsd(summary.total_actual_cost), color: "#1d4ed8" },
+              { label: "Desvío Neto (AC - PV)", value: formatUsd(summary.total_actual_cost - summary.total_planned_cost), color: costDeltaPct > 0 ? "#dc2626" : "#16a34a" },
+            ]}
+            backFormula="[Cost Variance (CV)] = [Earned Value] - [Actual Cost]"
           />
           <KpiCard
             label="Índices EVM (SPI / CPI)"
@@ -223,12 +244,26 @@ export const DashboardPage: React.FC = () => {
                 : "Retraso crítico (SPI < 0.85)"
             }
             tone={summary.avg_spi >= 0.95 ? "success" : summary.avg_spi >= 0.85 ? "warning" : "danger"}
+            backTitle="Eficiencia EVM"
+            backDetails={[
+              { label: "SPI (Schedule Perf.)", value: summary.avg_spi.toFixed(2), color: summary.avg_spi >= 0.95 ? "#16a34a" : "#dc2626" },
+              { label: "CPI (Cost Perf.)", value: globalCpi.toFixed(2), color: globalCpi >= 1 ? "#16a34a" : "#ea580c" },
+              { label: "Avance Promedio", value: `${(projects.reduce((a, b) => a + b.latest_actual_progress, 0) / (projects.length || 1)).toFixed(1)}%` },
+            ]}
+            backFormula="[SPI] = DIVIDE([EV], [PV]) | [CPI] = DIVIDE([EV], [AC])"
           />
           <KpiCard
             label="Severidad de Riesgo & HH"
             value={`Score ${summary.avg_risk_score.toFixed(1)}`}
             hint={`${Math.round(summary.total_hours_worked).toLocaleString()} hrs hombre invertidas`}
             tone={summary.avg_risk_score >= 4 ? "warning" : "primary"}
+            backTitle="Exposición y Talento"
+            backDetails={[
+              { label: "Severidad Promedio", value: `${summary.avg_risk_score.toFixed(1)} / 10 pts` },
+              { label: "Horas Hombre Totales", value: `${Math.round(summary.total_hours_worked).toLocaleString()} h` },
+              { label: "Proyectos Monitoreados", value: `${summary.active_projects} activos` },
+            ]}
+            backFormula="[Risk Score] = [Probability] * [Severity]"
           />
         </div>
       )}
