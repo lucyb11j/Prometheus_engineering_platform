@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bento UI Prototype — Prometheus Analytics Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b1329;
+      --surface: #111c38;
+      --surface-elevated: #162447;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-focus: #1d4ed8;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --teal: #0f766e;
+      --success: #16a34a;
+      --warning: #ea580c;
+      --danger: #dc2626;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 30px 24px;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 28px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo-area {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-badge {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, #1d4ed8, #0f766e);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 20px;
+    }
+
+    h1 { font-size: 22px; font-weight: 700; }
+    p.subtitle { font-size: 13px; color: var(--text-muted); margin-top: 3px; }
+
+    /* Bento Grid */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 18px;
+    }
+
+    .bento-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .bento-card:hover {
+      border-color: rgba(255, 255, 255, 0.18);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Col Spans */
+    .col-3 { grid-column: span 3; }
+    .col-4 { grid-column: span 4; }
+    .col-6 { grid-column: span 6; }
+    .col-8 { grid-column: span 8; }
+    .col-12 { grid-column: span 12; }
+
+    /* Flip Card 3D */
+    .flip-container {
+      perspective: 1000px;
+      min-height: 125px;
+      cursor: pointer;
+    }
+
+    .flip-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 125px;
+      transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+      transform-style: preserve-3d;
+    }
+
+    .flip-container:hover .flip-inner {
+      transform: rotateY(180deg);
+    }
+
+    .flip-front, .flip-back {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+      border-radius: var(--radius);
+      padding: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .flip-front {
+      border-top: 3px solid var(--primary);
+    }
+    .tone-success .flip-front { border-top-color: var(--success); }
+    .tone-warning .flip-front { border-top-color: var(--warning); }
+    .tone-danger .flip-front { border-top-color: var(--danger); }
+
+    .flip-back {
+      transform: rotateY(180deg);
+      background: var(--surface-elevated);
+      border-top: 3px solid #60a5fa;
+    }
+
+    .badge-hint {
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-muted);
+      align-self: flex-start;
+    }
+
+    .kpi-title { font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 26px; font-weight: 700; margin: 6px 0; }
+    .kpi-sub { font-size: 12px; color: var(--text-muted); }
+
+    /* Chart Simulation Bars */
+    .bar-chart-mock {
+      display: flex;
+      align-items: flex-end;
+      gap: 16px;
+      height: 190px;
+      padding-top: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .bar-group {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      height: 100%;
+      justify-content: flex-end;
+    }
+
+    .bar-pill {
+      width: 100%;
+      max-width: 38px;
+      background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+      border-radius: 6px 6px 0 0;
+      transition: filter 0.2s;
+    }
+    .bar-pill:hover { filter: brightness(1.25); cursor: pointer; }
+
+    .bar-label { font-size: 11px; color: var(--text-muted); }
+
+    /* Scatter Matrix Mock */
+    .scatter-mock {
+      position: relative;
+      height: 190px;
+      border-left: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      margin-top: 15px;
+    }
+
+    .dot {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      transform: translate(-50%, 50%);
+      transition: transform 0.2s, box-shadow 0.2s;
+      cursor: pointer;
+    }
+    .dot:hover {
+      transform: translate(-50%, 50%) scale(1.6);
+      box-shadow: 0 0 14px currentColor;
+    }
+
+    .btn {
+      padding: 9px 15px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn:hover { background: var(--primary-hover); }
+
+    /* Modal Overlay */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(11, 19, 41, 0.75);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-card {
+      background: var(--surface-elevated);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: var(--radius);
+      max-width: 520px;
+      width: 100%;
+      padding: 24px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo-area">
+        <div class="logo-badge">P</div>
+        <div>
+          <h1>Prometheus Bento UI — Control Tower</h1>
+          <p class="subtitle">Prototipo interactivo navegable · Sistema de tarjetas 3D Flip y modales analíticos</p>
+        </div>
+      </div>
+      <div>
+        <button class="btn" onclick="openModal('P6-PRJ001 — Lima Highway Expansion', 'Costo: $5,281,756 · SPI: 0.97 (On Track) · Presupuesto: $7,802,439 · Horas Hombre: 1,420 h')">Ver Ficha Proyecto</button>
+      </div>
+    </header>
+
+    <div class="bento-grid">
+      <!-- KPI 1 FLIP -->
+      <div class="col-3 flip-container tone-success">
+        <div class="flip-inner">
+          <div class="flip-front">
+            <div style="display:flex; justify-content:space-between;">
+              <span class="kpi-title">Salud del Portafolio</span>
+              <span class="badge-hint">⟲ Voltear</span>
+            </div>
+            <div class="kpi-val" style="color:#22c55e;">8 / 10 Activos</div>
+            <div class="kpi-sub">4 On Track · 4 At Risk · 2 Critical</div>
+          </div>
+          <div class="flip-back">
+            <div class="kpi-title" style="color:#60a5fa;">Desglose Analítico</div>
+            <div style="font-size:11px; margin: 6px 0; line-height: 1.6;">
+              • On Track (SPI ≥ 0.95): 4 obras<br>
+              • At Risk (0.85 ≤ SPI < 0.95): 4 obras<br>
+              • Critical (SPI < 0.85): 2 obras
+            </div>
+            <div style="font-size:10px; color:var(--text-muted); border-top:1px dashed var(--border); padding-top:4px;">
+              Fórmula: <code>SWITCH(TRUE(), [SPI]>=0.95, ...)</code>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI 2 FLIP -->
+      <div class="col-3 flip-container">
+        <div class="flip-inner">
+          <div class="flip-front">
+            <div style="display:flex; justify-content:space-between;">
+              <span class="kpi-title">Presupuesto Consolidado</span>
+              <span class="badge-hint">⟲ Voltear</span>
+            </div>
+            <div class="kpi-val">$41,220,833</div>
+            <div class="kpi-sub">Mantenimiento Flota: $714,606</div>
+          </div>
+          <div class="flip-back">
+            <div class="kpi-title" style="color:#60a5fa;">Fondos Capex / Opex</div>
+            <div style="font-size:11px; margin: 6px 0; line-height: 1.6;">
+              • Obras Base: $41.2M USD<br>
+              • O&M Flota Maquinaria: $714K USD<br>
+              • Ratio Opex/Capex: 1.7%
+            </div>
+            <div style="font-size:10px; color:var(--text-muted); border-top:1px dashed var(--border); padding-top:4px;">
+              DAX: <code>[Total Budget] = SUM(dim_project[budget])</code>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI 3 FLIP -->
+      <div class="col-3 flip-container tone-warning">
+        <div class="flip-inner">
+          <div class="flip-front">
+            <div style="display:flex; justify-content:space-between;">
+              <span class="kpi-title">Costo Real Devengado</span>
+              <span class="badge-hint">⟲ Voltear</span>
+            </div>
+            <div class="kpi-val" style="color:#f59e0b;">$54,693,829</div>
+            <div class="kpi-sub">Línea Base: $54,334,949 (+0.7%)</div>
+          </div>
+          <div class="flip-back">
+            <div class="kpi-title" style="color:#60a5fa;">Variación EVM (AC - PV)</div>
+            <div style="font-size:11px; margin: 6px 0; line-height: 1.6;">
+              • Planned Value (PV): $54.33M<br>
+              • Actual Cost (AC): $54.69M<br>
+              • Desvío Neto: +$358K (Sobrecosto)
+            </div>
+            <div style="font-size:10px; color:var(--text-muted); border-top:1px dashed var(--border); padding-top:4px;">
+              DAX: <code>[CV] = [EV] - [AC]</code>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI 4 FLIP -->
+      <div class="col-3 flip-container">
+        <div class="flip-inner">
+          <div class="flip-front">
+            <div style="display:flex; justify-content:space-between;">
+              <span class="kpi-title">Índices EVM (SPI / CPI)</span>
+              <span class="badge-hint">⟲ Voltear</span>
+            </div>
+            <div class="kpi-val">0.91 / 0.99</div>
+            <div class="kpi-sub">Alerta de plazo (0.85 ≤ SPI < 0.95)</div>
+          </div>
+          <div class="flip-back">
+            <div class="kpi-title" style="color:#60a5fa;">Rendimiento Triple Restricción</div>
+            <div style="font-size:11px; margin: 6px 0; line-height: 1.6;">
+              • SPI (Cronograma): 0.91 (Desvío)<br>
+              • CPI (Costo): 0.99 (Bajo control)<br>
+              • Avance Físico Promedio: 42.8%
+            </div>
+            <div style="font-size:10px; color:var(--text-muted); border-top:1px dashed var(--border); padding-top:4px;">
+              DAX: <code>[SPI] = DIVIDE([EV], [PV])</code>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bento Hero: Gráfico Interactivo de Proyectos (Col 8) -->
+      <div class="bento-card col-8">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <h2 style="font-size:16px;">Presupuesto vs Costo Real por Proyecto</h2>
+            <p style="font-size:12px; color:var(--text-muted);">Haz clic en cualquier barra para ver la ficha modal extendida</p>
+          </div>
+          <span style="font-size:11px; padding:3px 8px; background:rgba(37,99,235,0.2); color:#60a5fa; border-radius:6px;">EVM Active</span>
+        </div>
+
+        <div class="bar-chart-mock">
+          <div class="bar-group" onclick="openModal('P6-PRJ009 — Santiago Metro Line 7', 'Costo: $5.28M · Presupuesto: $7.80M · SPI: 0.97')">
+            <div class="bar-pill" style="height:70%;"></div>
+            <span class="bar-label">PRJ009</span>
+          </div>
+          <div class="bar-group" onclick="openModal('P6-PRJ003 — Antofagasta Desalination', 'Costo: $4.79M · Presupuesto: $5.39M · SPI: 0.89')">
+            <div class="bar-pill" style="height:62%;"></div>
+            <span class="bar-label">PRJ003</span>
+          </div>
+          <div class="bar-group" onclick="openModal('P6-PRJ005 — Bogota Airport Terminal', 'Costo: $4.33M · Presupuesto: $5.50M · SPI: 0.81 (Crítico)')">
+            <div class="bar-pill" style="height:55%; background:linear-gradient(180deg, #ef4444, #dc2626);"></div>
+            <span class="bar-label">PRJ005</span>
+          </div>
+          <div class="bar-group" onclick="openModal('P6-PRJ004 — Medellin Hydro Dam', 'Costo: $4.07M · Presupuesto: $1.26M · SPI: 0.95')">
+            <div class="bar-pill" style="height:52%;"></div>
+            <span class="bar-label">PRJ004</span>
+          </div>
+          <div class="bar-group" onclick="openModal('P6-PRJ010 — Lima Port Expansion', 'Costo: $5.84M · Presupuesto: $3.63M · SPI: 1.00')">
+            <div class="bar-pill" style="height:76%;"></div>
+            <span class="bar-label">PRJ010</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bento Widget: Matriz de Riesgos Interactiva (Col 4) -->
+      <div class="bento-card col-4">
+        <h2 style="font-size:16px;">Matriz de Severidad de Riesgos</h2>
+        <p style="font-size:12px; color:var(--text-muted);">Días de Retraso vs Impacto ($USD)</p>
+
+        <div class="scatter-mock">
+          <div class="dot" style="bottom:75%; left:65%; background:#ef4444;" title="Labor Shortage" onclick="openModal('RSK005 — Labor Shortage', 'Impacto: $438,074 · Días: 26 d · Score: 4.00 (High)')"></div>
+          <div class="dot" style="bottom:40%; left:80%; background:#f59e0b;" title="Equipment Breakdown" onclick="openModal('RSK004 — Equipment Breakdown', 'Impacto: $281,122 · Días: 76 d · Score: 0.69 (Low/Normal)')"></div>
+          <div class="dot" style="bottom:85%; left:20%; background:#dc2626;" title="Geotechnical Failure" onclick="openModal('RSK001 — Geotechnical Failure', 'Impacto: $356,513 · Días: 3 d · Score: 1.72 (Low/Normal)')"></div>
+          <div class="dot" style="bottom:90%; left:85%; background:#dc2626;" title="Environmental Incident" onclick="openModal('RSK007 — Environmental Incident', 'Impacto: $459,843 · Días: 69 d · Score: 7.47 (Critical)')"></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted); margin-top:8px;">
+          <span>0 días (Cronograma)</span>
+          <span>100 días</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Interactivo -->
+  <div id="modalOverlay" class="modal-overlay" onclick="closeModal()">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 id="modalTitle" style="font-size:17px;">Ficha Técnica</h3>
+        <button style="background:none; border:none; color:#fff; cursor:pointer; font-size:18px;" onclick="closeModal()">✕</button>
+      </div>
+      <p id="modalBody" style="font-size:13px; color:var(--text-muted); line-height:1.6; margin-bottom:18px;"></p>
+      <div style="text-align:right;">
+        <button class="btn" onclick="closeModal()">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function openModal(title, content) {
+      document.getElementById('modalTitle').innerText = title;
+      document.getElementById('modalBody').innerText = content;
+      document.getElementById('modalOverlay').style.display = 'flex';
+    }
+    function closeModal() {
+      document.getElementById('modalOverlay').style.display = 'none';
+    }
+  </script>
+</body>
+</html>
