@@ -1,146 +1,134 @@
-# Plan de Arquitectura de Migración y Modernización: Nuxt 3 Full-Stack + MongoDB Atlas + Cloud Storage + PWA Offline
+# Plan de Arquitectura de Migración y Despliegue en Nube: Cloud-Ready Architecture & PWA Offline
 
-> **Fecha:** Noviembre 2026  
-> **Plataforma:** Prometheus Engineering Platform  
-> **Ámbito:** Evolución arquitectónica hacia cliente PWA offline-first, persistencia distribuida y microservicios en nube
-
----
-
-## 1. Visión General y Motivación Estratégica
-
-La arquitectura actual de **Prometheus Analytics Platform** está optimizada para procesamiento analítico local de alto rendimiento (Data Warehouse en PostgreSQL con particionado por rango, modelos dimensionales dbt, transformaciones Curated y API FastAPI).
-
-El presente documento define la **arquitectura técnica de evolución y migración** para escenarios donde se requiera:
-1. **Operación en Campo Desconectada (Offline-First):** Inspecciones de obra en túneles, minas a tajo abierto o subestaciones eléctricas sin cobertura celular mediante **PWA (Progressive Web App)** con base de datos local en el navegador (**IndexedDB / Dexie.js**).
-2. **Esquema Documental Flexible:** Almacenamiento de metadatos no estructurados de equipos, bitácoras de mantenimiento, fotos de inspección y checklists variables mediante **MongoDB Atlas**.
-3. **Almacenamiento de Archivos Pesados en Nube:** Respaldo de ortofotos, planos CAD/BIM, reportes PDF y telemetría histórica comprimida en **Google Cloud Storage (GCS)** con fallback a almacenamiento local S3-compatible (MinIO).
-4. **Capa Web Unificada:** Migración o integración frontend/backend con **Nuxt 3 Full-Stack (Vue 3, Nitro Engine, SSR/SSG y Server Routes)**.
+> **Plataforma:** Prometheus Engineering Analytics Platform  
+> **Versión:** 2.0 (Alineada al Stack Real de la Aplicación)  
+> **Ámbito:** Evolución de la infraestructura real (**React + TypeScript + Vite + FastAPI + PostgreSQL 16 + dbt**) hacia despliegue gestionado en Nube (GCP / AWS) y capacidades PWA Offline-First para operaciones en campo.
 
 ---
 
-## 2. Arquitectura de Coexistencia Híbrida (SQL Relacional + NoSQL Documental)
+## 1. Verificación del Stack Real vs Tecnologías
 
-Para analítica de ingeniería y Earned Value Management (EVM), el motor relacional OLAP (PostgreSQL) es insustituible para cálculos agregados y cumplimiento ACID. La modernización plantea una **arquitectura políglota**:
+Para garantizar que este documento responda con fidelidad a la plataforma y no contenga tecnologías ajenas, se auditaron las dependencias reales del repositorio (`frontend/package.json` y `requirements.txt`):
+
+| Componente | Stack Real Implementado | Estado de Migración a Nube |
+| :--- | :--- | :--- |
+| **Frontend UI** | **React 18 + TypeScript + Vite + Recharts + Lucide** | Se mantiene React; se habilita soporte **PWA (Service Workers)**. |
+| **Backend API** | **FastAPI + Uvicorn + Pydantic + SQLAlchemy 2.0** | Se mantiene FastAPI; contenedorización para Cloud Run / ECS. |
+| **Data Warehouse** | **PostgreSQL 16** (`raw`, `curated`, `app`, `audit`) | Migración directa a **Google Cloud SQL / AWS RDS PostgreSQL**. |
+| **Transformaciones** | **dbt-core 1.8 + dbt-postgres** | Orquestación mediante Cloud Composer (Airflow) o Cloud Run Jobs. |
+| **Machine Learning**| **Scikit-Learn + Pandas + Isolation Forest** | Modelos empaquetados en FastAPI o gestionados vía Vertex AI / SageMaker. |
+| **Almacén de Archivos**| Sistema de Archivos Local (`reports/`) | Integración con **Google Cloud Storage (GCS) / AWS S3** para PDFs/Excel. |
+
+---
+
+## 2. Diagrama de la Arquitectura de Nube (Target GCP / AWS)
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                        CLIENTE PWA (Nuxt 3 / Vue 3 + Dexie.js)                         │
-│  - Cache de activos offline (Service Worker)                                           │
-│  - Base de datos local IndexedDB (Dexie.js): Outbox de lecturas IoT, actas y fotos    │
+│             CLIENTE INDUSTRIAL PWA (React 18 + Vite + IndexedDB Local)                │
+│  - Service Worker (Cache de assets estáticos y páginas)                                │
+│  - Persistencia Offline en Navegador: Outbox de lecturas SCADA y reportes en campo     │
 └───────────────────────────────────────────┬────────────────────────────────────────────┘
-                                            │ Sincronización Bidireccional (HTTPS/JSON)
+                                            │ HTTPS / WSS / REST API (JWT Bearer)
                                             ▼
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│               CAPA DE SERVICIOS Y GATEWAY: Nuxt 3 Nitro Server / FastAPI               │
-│  - Rutas de API Serverless /api/*                                                      │
-│  - Control de Acceso Basado en Roles (RBAC) con JWT                                    │
-│  - Gestor de Sincronización y Resolución de Conflictos                                 │
+│                        EDGE & INGRESS: Cloud Load Balancing + CDN                      │
+│  - Terminación SSL/TLS, Google Cloud Armor (WAF & Rate Limiting)                       │
+│  - Enrutamiento: /* -> Frontend Bucket / API -> Cloud Run Backend Gateway             │
 └───────────────────┬────────────────────────────────────────┬───────────────────────────┘
                     │                                        │
                     ▼                                        ▼
 ┌────────────────────────────────────────┐  ┌────────────────────────────────────────────┐
-│      MOTOR ANALÍTICO OLAP (PostgreSQL) │  │     ALMACÉN DOCUMENTAL & AUDITORÍA         │
-│  - Data Warehouse (curated.fact_*)     │  │                (MongoDB Atlas)             │
-│  - Vistas y Marts de Curva S / EVM     │  │  - Checklists de campo no estructurados    │
-│  - Modelos dbt y agregaciones rápidas  │  │  - Metadatos de inspección y bitácoras     │
-└────────────────────────────────────────┘  └─────────────────────┬──────────────────────┘
-                                                                  │ Referencia de URIs
-                                                                  ▼
-                                            ┌────────────────────────────────────────────┐
-                                            │     ALMACENAMIENTO DE OBJETOS BLOB         │
-                                            │      (Google Cloud Storage / MinIO)        │
-                                            │  - Planos de infraestructura y fotos       │
-                                            │  - Archivos PDF exportados y modelos ML    │
-                                            └────────────────────────────────────────────┘
+│   BACKEND GATEWAY (Google Cloud Run)   │  │       SERVICIOS DE SIMULACIÓN Y ETL        │
+│   FastAPI Microservices (Docker)       │  │               (Cloud Run Jobs)             │
+│   - /api/v1/analytics                  │  │  - pipelines/ (Ingesta SCADA, P6, ERP)     │
+│   - /api/v1/digital-twin               │  │  - dbt runner (Modelos Curated y Marts)    │
+│   - /api/v1/predictive (ML Inference)  │  │  - Orquestación Cloud Scheduler (Cron)     │
+└───────────────────┬────────────────────┘  └─────────────────────┬──────────────────────┘
+                    │                                             │
+                    └──────────────────────┬──────────────────────┘
+                                           │ VPC Private Service Connect (5432)
+                                           ▼
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│              DATA WAREHOUSE GESTIONADO: Cloud SQL for PostgreSQL 16                    │
+│                                                                                        │
+│  ┌──────────────────────┐  ┌─────────────────────────┐  ┌───────────────────────────┐  │
+│  │   ESQUEMA RAW        │  │    ESQUEMA CURATED       │  │    ESQUEMA APP & AUDIT    │  │
+│  │  (Bronze Layer)      │  │   (Silver/Gold Layer)    │  │                           │  │
+│  │ - scada_readings     │  │ - fact_cost (Particionado)│  │ - app.users (RBAC)        │  │
+│  │ - primavera_tasks    │──┼─> fact_schedule (Curva S)│  │ - app.data_sources        │  │
+│  │ - erp_transactions   │  │ - fact_scada_readings    │  │ - audit.sync_state        │  │
+│  │ - maintenance_orders │  │ - v_risk_dashboard       │  │ - audit.data_quality_log  │  │
+│  └──────────────────────┘  └─────────────────────────┘  └───────────────────────────┘  │
+└───────────────────┬────────────────────────────────────────────────────────────────────┘
+                    │ Respaldo y Archivos Pesados
+                    ▼
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│             OBJECT STORAGE: Google Cloud Storage (GCS) / AWS S3                        │
+│  - gs://prometheus-reports/ (Informes ejecutivos en PDF y Excel auditables)            │
+│  - gs://prometheus-ml-models/ (Modelos serializados .pkl / Random Forest)              │
+│  - gs://prometheus-raw-backups/ (Archivos Parquet y dumps de contingencia)              │
+└────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 3. Especificación Técnica de Componentes
+## 3. Estrategia PWA Offline-First para Supervisión en Campo
 
-### 3.1 Cliente PWA Offline con Dexie.js (IndexedDB)
-El inspector o ingeniero de campo debe registrar lecturas de sensores y observaciones de avance sin conexión.
+En megaproyectos de minería o infraestructura vial remota, los ingenieros supervisores pierden conectividad celular periódicamente.
 
-#### Esquema de Base de Datos Local en el Navegador (`db.ts`):
-```typescript
-import Dexie, { Table } from 'dexie';
-
-export interface LocalInspectionReading {
-  id?: number;
-  equipmentId: string;
-  sensorType: string;
-  readingValue: number;
-  unit: string;
-  timestamp: string;
-  syncStatus: 'pending' | 'synced' | 'conflict';
-  photoBlob?: Blob;
-}
-
-export class PrometheusLocalDB extends Dexie {
-  readings!: Table<LocalInspectionReading>;
-
-  constructor() {
-    super('PrometheusOfflineDB');
-    this.version(1).stores({
-      readings: '++id, equipmentId, sensorType, syncStatus, timestamp'
-    });
-  }
-}
-
-export const localDb = new PrometheusLocalDB();
-```
-
-#### Estrategia de Sincronización (Background Sync / Outbox Pattern):
-1. **Guardado Local:** Si `navigator.onLine === false`, la transacción se escribe en IndexedDB con `syncStatus = 'pending'`.
-2. **Reconexión:** Al dispararse el evento `window.addEventListener('online', ...)`, el Service Worker procesa la cola Outbox contra el endpoint `POST /api/v1/sync/batch`.
-3. **Resolución de Conflictos:** Estrategia *Last-Write-Wins (LWW)* respaldada por marcas de tiempo en milisegundos con firma HMAC del usuario.
+### 3.1 Arquitectura del Cliente React PWA
+1. **Service Worker (`vite-plugin-pwa`):**
+   - Estrategia `NetworkFirst` para endpoints analíticos (`/api/v1/analytics/*`).
+   - Estrategia `CacheFirst` para fuentes, iconos Lucide y bundles JS/CSS de la interfaz.
+2. **Base de Datos Local IndexedDB (`idb` o `Dexie.js` en React):**
+   - Tabla local `outbox_telemetry`: Almacena lecturas ingresadas en campo (ej. vibración, presión de compresores SCADA) cuando `navigator.onLine === false`.
+   - Tabla local `cached_projects`: Almacena un snapshot de la Curva S y Ficha 360° de los proyectos para consulta desconectada.
+3. **Módulo de Sincronización Automática:**
+   - Detecta la reconexión mediante el evento `window.addEventListener('online', ...)`.
+   - Envía las lecturas acumuladas al endpoint existente `POST /api/v1/digital-twin/telemetry`.
 
 ---
 
-### 3.2 Persistencia Documental con MongoDB Atlas
-MongoDB Atlas almacena documentos flexibles de órdenes de inspección y bitácoras de incidentes.
+## 4. Almacenamiento de Archivos en Nube (Cloud Storage)
 
-#### Colecciones Propuestas:
-- **`inspections`:** Inspecciones técnicas con coordenadas GPS, árbol de componentes y listas dinámicas de verificación.
-- **`audit_logs`:** Registro inmutable de actividad de usuarios, exportaciones y sincronizaciones.
-- **`equipment_specifications`:** Fichas técnicas de fabricantes (CAT, Komatsu, Volvo) con manuales y tolerancias operativas variables.
+Actualmente la plataforma exporta reportes en PDF y Excel mediante el endpoint `/api/v1/reports/executive/{fmt}` escribiendo en buffers de memoria.
 
-```json
-{
-  "_id": "INS-2026-0042",
-  "project_id": "P6-PRJ001",
-  "equipment_id": "MNT-EQ004",
-  "inspector_id": "HR-EMP004",
-  "inspection_date": "2026-11-17T14:30:00Z",
-  "checklist_results": [
-    { "item": "Presión de aceite de motor", "value": 62.4, "unit": "psi", "status": "PASS" },
-    { "item": "Desgaste de rodillos de oruga", "value": 18.2, "unit": "mm", "status": "WARN" }
-  ],
-  "attachments": [
-    { "storage_uri": "gs://prometheus-artifacts-prod/inspections/INS-0042-front.jpg", "type": "image/jpeg" }
-  ],
-  "sync_metadata": { "received_at": "2026-11-17T14:32:10Z", "client_version": "PWA-1.2.0" }
-}
-```
+### Integración con Google Cloud Storage (GCS):
+- Para preservar el historial auditable de reportes directivos, se añade la persistencia en bucket:
+  ```python
+  from google.cloud import storage
+
+  def upload_report_to_gcs(bucket_name: str, file_bytes: bytes, destination_blob: str) -> str:
+      """Sube reporte generado a GCS y devuelve URI firmado o privado."""
+      client = storage.Client()
+      bucket = client.bucket(bucket_name)
+      blob = bucket.blob(destination_blob)
+      blob.upload_from_string(file_bytes, content_type="application/pdf")
+      return f"gs://{bucket_name}/{destination_blob}"
+  ```
+- **Fallback Local:** En entornos de desarrollo local o WSL, la plataforma sigue guardando en disco local sin requerir credenciales de nube obligatorias.
 
 ---
 
-### 3.3 Almacenamiento en Google Cloud Storage (GCS)
-Para archivar documentación técnica pesada y respaldos:
-- **Bucket `prometheus-reports-archive`:** Almacenamiento de informes ejecutivos en PDF y hojas Excel generadas.
-- **Bucket `prometheus-telemetry-lake`:** Archivos Parquet diarios con la telemetría SCADA para entrenamiento de modelos de Machine Learning.
-- **Bucket `prometheus-cad-drawings`:** Planos de arquitectura y esquemáticos de ingeniería.
+## 5. Plan de Ejecución de la Migración a Nube en 4 Fases
 
----
+### Fase 1: Empaquetado y Pruebas en Contenedores (Completado)
+- Dockerfile para Core API (`Dockerfile.backend`).
+- Dockerfile para Frontend React (`Dockerfile.frontend`).
+- Orquestación mediante `docker-compose.yml` validada con PostgreSQL 16 y Prometheus Observability.
 
-## 4. Hoja de Ruta de Implementación de la Migración
+### Fase 2: PWA y Capacidades Offline en React
+- Instalación de `vite-plugin-pwa` en `frontend/`.
+- Configuración de `manifest.json` e iconos adaptativos para instalación en tablets y smartphones de supervisores.
+- Implementación de cola local Outbox en IndexedDB para el módulo de Gemelo Digital e IoT.
 
-```
-Fase 1: Capa Local PWA ───> Fase 2: Conector Mongo Atlas ───> Fase 3: Gateway Nuxt 3 ───> Fase 4: Despliegue GCP
-(Service Worker + Dexie)     (Persistencia Documental)        (Server Routes Full-Stack)   (Cloud Run + GCS)
-```
+### Fase 3: Despliegue de Datos en Cloud SQL PostgreSQL
+- Creación de instancia Cloud SQL PostgreSQL 16 con disco SSD auto-escalable.
+- Ejecución de migraciones DDL (`raw`, `curated`, `app`, `audit`) y primer ciclo `dbt run`.
+- Configuración de réplica de lectura para consultas analíticas de reportabilidad pesada.
 
-1. **Fase 1 (PWA & Offline DB):** Habilitar `vite-plugin-pwa` en el cliente actual, configurar Service Workers con política `Stale-While-Revalidate` y persistencia IndexedDB vía Dexie.js.
-2. **Fase 2 (Almacén Documental):** Crear cluster M0/M10 en MongoDB Atlas e integrar motor `motor` / `pymongo` en FastAPI para bitácoras y checklists de campo.
-3. **Fase 3 (GCS Blob Storage):** Configurar cliente `@google-cloud/storage` para subida de fotos y reportes con URLs firmadas (Signed URLs con expiración de 15 minutos).
-4. **Fase 4 (Despliegue Nuxt 3):** Empaquetar el frontend/backend en contenedor Docker para despliegue serverless en **Google Cloud Run**.
+### Fase 4: Despliegue Serverless de Servicios en Cloud Run
+- Despliegue del contenedor FastAPI en Google Cloud Run con escalado automático de 1 a 10 instancias.
+- Despliegue del frontend estático en Cloud Storage + Cloud CDN (o Cloud Run con Nginx).
+- Enlace seguro mediante VPC Connector hacia Cloud SQL.
