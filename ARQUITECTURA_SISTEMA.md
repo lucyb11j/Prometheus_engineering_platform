@@ -1,54 +1,76 @@
 # Arquitectura General del Sistema — Prometheus Engineering Platform
 
 > **Versión:** 2.0 (Release 1 a Release 7)  
+> **Estado:** 100% Verificado con el Código Real del Repositorio  
 > **Fecha:** Noviembre 2026  
-> **Ámbito:** Visión técnica integral de capas, componentes, seguridad y flujos de datos
+> **Ámbito:** Topología de Capas, Puertos, Esquemas de Base de Datos y Flujos de Datos Reales
 
 ---
 
-## 1. Visión General de la Solución
+## 1. Verificación del Stack Real en Ejecución
 
-**Prometheus Engineering Platform** es una plataforma analítica empresarial diseñada para la gestión, control predictivo y gemelo digital de megaproyectos de ingeniería, construcción, minería y energía.
+Se auditó el código fuente y los procesos activos en el entorno. La plataforma opera actualmente en los siguientes 6 puertos y servicios:
 
-La arquitectura combina un **Data Warehouse moderno con arquitectura Medallion** (Raw $\to$ Curated $\to$ Analytical Marts), transformaciones orquestadas mediante **dbt**, un backend de alto rendimiento en **FastAPI**, modelos de Machine Learning (Random Forest, Isolation Forest, Holt-Winters) y una interfaz web corporativa con diseño **Bento Grid** y tarjetas analíticas interactivas.
+| Servicio | Puerto | Tecnología / Runtime | Ruta / Proceso Real | Rol en la Plataforma |
+| :--- | :---: | :--- | :--- | :--- |
+| **Data Warehouse** | `5432` | **PostgreSQL 16** (`analytics_db`) | `localhost:5432` | Esquemas `raw`, `curated`, `app`, `audit` |
+| **Simuladores de Origen** | `8000` | **FastAPI + Uvicorn** | `source_apis/main.py` | 6 APIs: SCADA, P6, ERP, CMMS, HR, Procura |
+| **Core API Backend** | `8001` | **FastAPI + SQLAlchemy + Scikit-Learn** | `backend/main.py` | 8 Routers: Analytics, Twin, ML, ETL, etc. |
+| **Frontend Web** | `5173` | **React 18 + TypeScript + Vite** | `frontend/src/` | 9 Vistas + Bento Grid + 3D Flip Cards |
+| **Linaje & Docs dbt** | `8080` | **dbt-core 1.8 + dbt-postgres** | `dbt/engineering_platform/`| Catálogo de datos y grafo acíclico (DAG) |
+| **Explorador Analítico**| `8501` | **Streamlit + Plotly** | `analytics/dashboard.py` | Control de ingeniería interactivo |
 
 ---
 
-## 2. Diagrama de Capas del Sistema
+## 2. Diagrama de Capas y Componentes Reales
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │                        CAPA DE PRESENTACIÓN & EXPERIENCIA (UI/UX)                     │
 │  - React 18 + TypeScript + Vite (Puerto 5173)                                         │
-│  - Bento Grid Layout + 3D Flip KPI Cards + Modales Drill-Down                         │
-│  - Control Tower Ejecutivo, Curva S, Matriz de Riesgos y Gemelo Digital               │
-│  - Dashboard Exploratorio Streamlit (Puerto 8501) | Documentación dbt (Puerto 8080)   │
+│  - Bento Grid Layout + 3D Flip KPI Cards (Rotación Hover con fórmulas DAX)             │
+│  - Modales Drill-Down en gráficos de Recharts (Barras de Costo, Dispersión de Riesgo)  │
+│  - 9 Vistas Reales:                                                                    │
+│    ├── DashboardPage.tsx       (V1: Resumen Ejecutivo, Control Tower, EVM y Salud)     │
+│    ├── OperationsPage.tsx      (V2: Costos Contratista y Matriz de Riesgo P×S)         │
+│    ├── AssetsWorkforcePage.tsx (V3: Equipos CMMS/SCADA y Productividad de Personal)    │
+│    ├── DigitalTwinPage.tsx     (Gemelo Digital multi-sensor y Simulador de Estrés)     │
+│    ├── ForecastingPage.tsx     (ML: Cost Forecasting, Delays, Fallas de Equipo)       │
+│    ├── AdvancedAnalyticsPage.tsx (Backtesting, Optimización de Cartera y Copilot)     │
+│    ├── SourcesEtlPage.tsx      (Registro modal de fuentes y auditoría DQ de dbt)       │
+│    ├── UsersPage.tsx           (Gestión de usuarios y asignación de roles RBAC)        │
+│    └── LoginPage.tsx           (Autenticación JWT)                                     │
 └───────────────────────────────────────────┬────────────────────────────────────────────┘
                                             │ Peticiones HTTPS / REST API / JWT Bearer
                                             ▼
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │                         CAPA DE SERVICIOS CORE & APIS (FastAPI)                        │
-│  - Puerto 8001 | Uvicorn ASGI Server                                                  │
-│  - Módulos de API v1:                                                                  │
-│    ├── /auth         (Login, emisión de JWT, RBAC por roles)                           │
+│  - Puerto 8001 | Uvicorn ASGI Server (`backend/main.py`)                               │
+│  - Módulos de API v1 (`backend/api/v1/`):                                              │
+│    ├── /auth         (Login, tokens JWT HS256, roles RBAC)                             │
 │    ├── /analytics    (EVM, Curva S, Top Proyectos, Tendencias, Desglose)               │
-│    ├── /predictive   (Cost Forecasting, Schedule Delay, Fallas Equipos, EMV Scoring)   │
-│    ├── /digital-twin (Telemetría multi-sensor, simulador de estrés, alertas SCADA)     │
-│    ├── /etl          (Sync state, orquestación de cargas, data quality audit)          │
-│    └── /reports      (Generación y exportación de reportes PDF y Excel)                │
+│    ├── /forecasts    (Predicción de costos, retrasos en cronograma, fallas de equipo)  │
+│    ├── /advanced     (Copilot AI de ingeniería, optimización de carteras)              │
+│    ├── /digital-twin (Telemetría de 5 sensores, simulación de estrés, alertas)         │
+│    ├── /etl          (Sync state de 6 fuentes, disparo de pipeline dbt, auditoría DQ)  │
+│    ├── /sources      (Catálogo de fuentes en app.data_sources)                         │
+│    ├── /users        (CRUD de usuarios en app.users)                                   │
+│    └── /reports      (Generación de informes ejecutivos en PDF y Excel)                │
 └───────────────────┬────────────────────────────────────────┬───────────────────────────┘
                     │                                        │
                     ▼                                        ▼
 ┌────────────────────────────────────────┐  ┌────────────────────────────────────────────┐
 │      CAPA DE MACHINE LEARNING (MLOps)  │  │      SIMULADORES Y FUENTES EXTERNAS        │
-│  - Modelos entrenados (RandomForest)   │  │               (Puerto 8000)                │
-│  - Inferencia en vivo y backtesting    │  │  - Primavera P6 (Cronograma y Curva S)     │
-│  - Detección de anomalías SCADA        │  │  - ERP Financiero (Costos y Facturación)   │
-│  - Simulador de estrés del Gemelo      │  │  - CMMS Mantenimiento & SCADA IoT Readings │
+│          (`ml/*.py`)                   │  │               (Puerto 8000)                │
+│  - models.py (RandomForestRegressor,   │  │  - primavera_api.py (Oracle P6 WBS/Curva S)│
+│    GradientBoosting, LogisticReg)      │  │  - erp_api.py (SAP/ERP Costos e Invoices)  │
+│  - anomaly.py (Isolation Forest SCADA) │  │  - scada_api.py (Telemetría multi-sensor)  │
+│  - digital_twin.py (Pivoteo 5 sensores)│  │  - maintenance_api.py (Órdenes CMMS)       │
+│  - copilot.py & optimization.py        │  │  - hr_api.py & procurement_api.py          │
 └───────────────────┬────────────────────┘  └─────────────────────┬──────────────────────┘
                     │                                             │
                     └──────────────────────┬──────────────────────┘
-                                           │
+                                           │ Conexión PostgreSQL (psycopg2 / SQLAlchemy)
                                            ▼
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │                     CAPA DE DATOS: DATA WAREHOUSE POSTGRESQL 16                        │
@@ -58,56 +80,63 @@ La arquitectura combina un **Data Warehouse moderno con arquitectura Medallion**
 │  │   ESQUEMA RAW        │  │    ESQUEMA CURATED       │  │    ESQUEMA APP & AUDIT    │  │
 │  │  (Bronze Layer)      │  │   (Silver/Gold Layer)    │  │                           │  │
 │  │ - scada_readings     │  │ - dim_project, dim_date  │  │ - app.users (RBAC)        │  │
-│  │ - primavera_tasks    │──┼─> fact_cost (Particionado)│  │ - app.data_sources        │  │
-│  │ - erp_transactions   │  │ - fact_schedule (Curva S)│  │ - audit.sync_state        │  │
-│  │ - maintenance_orders │  │ - fact_scada_readings    │  │ - audit.data_quality_log  │  │
-│  │ - hr_timesheets      │  │ - fact_risk & v_risk_dash│  │                           │  │
+│  │ - primavera_activity │  │ - dim_equipment, sensor  │  │ - app.data_sources        │  │
+│  │ - erp_transaction    │──┼─> fact_cost (Particionado)│  │ - audit.sync_state        │  │
+│  │ - maintenance_order  │  │ - fact_schedule (Partic.)│  │ - audit.data_quality_log  │  │
+│  │ - hr_timesheets      │  │ - fact_scada_readings    │  │                           │  │
+│  │ - scada_alerts       │  │ - fact_risk, v_risk_dash │  │                           │  │
 │  └──────────────────────┘  └─────────────────────────┘  └───────────────────────────┘  │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 3. Flujos de Datos Principales
+## 3. Esquemas de Base de Datos y Particionamiento Físico
 
-### Flujo 1: Ingesta ETL y Calidad de Datos (Data Quality)
-1. **Extracción:** La capa de conectores (`connectors/`) consulta las fuentes industriales (SCADA, P6, ERP, CMMS, HR) vía HTTP/JSON o CSV.
-2. **Carga en Staging:** Los registros crudos se almacenan en el esquema `raw.*` con marcas de lote `batch_id` y timestamps de ingesta.
-3. **Transformación dbt:** Los modelos dbt limpian datos, aplican tipos canónicos, resuelven claves sustitutas y generan las dimensiones y hechos en `curated.*`.
-4. **Validación:** Reglas automáticas de integridad referencial, unicidad y rangos válidos actualizan `audit.data_quality_log`.
+El Data Warehouse en `analytics_db` implementa arquitectura Medallion física sobre PostgreSQL 16:
 
-### Flujo 2: Cálculo EVM y Análisis de Rendimiento
-1. Las consultas del backend calculan:
-   - **Valor Ganado ($EV$):** $\text{Presupuesto Base} \times (\text{Avance Real} / 100)$.
-   - **Costo Real ($AC$):** Gasto devengado acumulado en `curated.fact_cost`.
-   - **Variación de Costo ($CV$):** $EV - AC$.
-   - **Índices de Rendimiento:** $SPI = EV / PV$, $CPI = EV / AC$.
-2. Los datos son expuestos a la vista de Control Tower (`/analytics/executive-summary`) para alimentar las tarjetas KPI volteables y la Curva S mensual.
-
-### Flujo 3: Telemetría SCADA y Gemelo Digital en Tiempo Real
-1. Sensores industriales emiten lecturas continuas (temperatura, vibración, presión de aceite, contrapresión de descarga).
-2. El endpoint `/api/v1/digital-twin/telemetry` recibe la lectura, la pivota en series temporales multi-sensor y evalúa si supera el umbral de anomalía estadística:
-   $$\text{Anomalía si: } |X_i - \mu| > 2.5 \times \sigma$$
-3. Si se detecta anomalía, se genera un evento en `raw.scada_alerts` y se notifica al panel del Gemelo Digital.
-
----
-
-## 4. Matriz de Control de Acceso Basado en Roles (RBAC)
-
-El acceso a la plataforma está protegido mediante tokens criptográficos JWT y validación estricta de permisos por rol:
-
-| Rol de Usuario | Dashboard Ejecutivo | Costos y Riesgos | Equipos & Workforce | Gemelo Digital | Orquestación ETL | Exportación Informes |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Admin** | Lectura / Detalle | Lectura / Detalle | Lectura / Detalle | Control Total | Ejecución & CRUD | Excel y PDF |
-| **Executive** | Lectura / Detalle | Lectura Consolidada| Lectura Consolidada| Lectura / KPIs | Sin Acceso | Excel y PDF |
-| **Director** | Lectura / Detalle | Lectura / Detalle | Lectura / Detalle | Lectura / KPIs | Sin Acceso | Excel y PDF |
-| **Analyst** | Lectura / Detalle | Lectura / Detalle | Lectura / Detalle | Lectura / KPIs | Sin Acceso | Excel |
-| **Engineer** | Lectura Básica | Solo Consulta | Control Técnico | Ingesta IoT | Solo Lectura | Excel |
+1. **Esquema `raw` (Capa Bronze):** Ingesta cruda con columnas de trazabilidad (`batch_id`, `source_system`, `source_endpoint`, `ingested_at`).
+2. **Esquema `curated` (Capa Silver / Gold):** Modelo dimensional estrella procesado por dbt.
+   - **Particionamiento por Rango Anual:**
+     - `curated.fact_cost`: Particionada en `fact_cost_2024`, `fact_cost_2025`, `fact_cost_2026`, `fact_cost_default`.
+     - `curated.fact_schedule`: Particionada en `fact_schedule_2024`, `fact_schedule_2025`, `fact_schedule_2026`, `fact_schedule_default`.
+     - `curated.fact_maintenance`: Particionada en `fact_maintenance_2024`, `fact_maintenance_2025`, `fact_maintenance_2026`.
+     - `curated.fact_workforce`: Particionada en `fact_workforce_2024`, `fact_workforce_2025`, `fact_workforce_2026`.
+     - `curated.fact_risk`: Particionada en `fact_risk_2024`, `fact_risk_2025`, `fact_risk_2026`.
+   - **Vistas Analíticas Materializadas y Marts:**
+     - `curated.v_executive_summary`
+     - `curated.v_project_dashboard`
+     - `curated.v_cost_dashboard`
+     - `curated.v_risk_dashboard`
+     - `curated.v_maintenance_dashboard`
+     - `curated.v_workforce_dashboard`
+3. **Esquema `app`:** Gestión de la plataforma (`app.users`, `app.data_sources`, `app.user_activity_audit`).
+4. **Esquema `audit`:** Auditoría de sincronización (`audit.sync_state`) y validación de reglas de calidad (`audit.data_quality_log`).
 
 ---
 
-## 5. Estrategia de Escalabilidad y Resiliencia
+## 4. Control de Acceso Basado en Roles (RBAC) Real
 
-1. **Particionado de Tablas de Hechos:** Las tablas masivas (`curated.fact_cost`, `curated.fact_schedule`, `curated.fact_scada_readings`) están particionadas físicamente por rangos anuales (`_2024`, `_2025`, `_2026`, `_default`), garantizando consultas sub-segundo incluso con millones de lecturas.
-2. **Pool de Conexiones Optimizado:** SQLAlchemy maneja un pool dinámico con reciclado de conexiones para evitar bloqueos por inactividad.
-3. **Caché en Cliente:** El frontend Vite utiliza memorización (`useMemo`, lazy loading de rutas) para minimizar renderizados innecesarios y optimizar el rendimiento en laptops y tablets de supervisión.
+Definido en `backend/core/security.py` y reflejado en `frontend/src/config/rbac.ts`:
+
+| Rol de Usuario | Permisos Reales | Vistas Accesibles en Frontend |
+| :--- | :--- | :--- |
+| **Admin** | Acceso total: lectura, escritura, ETL, ML, usuarios | Todas las 9 vistas + gestión de usuarios + disparar ETL |
+| **Executive** | `analytics:read`, `reports:export` | Resumen Ejecutivo, Curva S, Ficha 360°, Exportar PDF/Excel |
+| **Director** | `analytics:read`, `reports:export` | Resumen Ejecutivo, Costos, Riesgos, Flota, Exportar PDF/Excel |
+| **Analyst** | `analytics:read`, `reports:export` | Resumen Ejecutivo, Costos, Riesgos, Flota, ML, Exportar Excel |
+| **Engineer** | `analytics:read`, `twin:telemetry` | Resumen, Equipos/Flota, Gemelo Digital (Envío lectura IoT) |
+
+---
+
+## 5. Resumen de Flujos de Datos Verificados en Vivo
+
+1. **Flujo de Ingesta y Sincronización:**
+   - 6 sistemas de origen activos (`hr`, `scada`, `primavera`, `erp`, `procurement`, `maintenance`).
+   - El endpoint `/api/v1/etl/sync-state` audita registros sincronizados por fuente en tiempo real.
+2. **Flujo EVM de Proyectos:**
+   - Cálculo dinámico de Planned Value ($PV$), Actual Cost ($AC$), Earned Value ($EV$), Variación ($CV$), $SPI$ y $CPI$.
+   - Fichas 360° con Curva S interactiva mensual y desglose por contratista.
+3. **Flujo de Gemelo Digital IoT:**
+   - Equipo `SCADA-EQ001` activo con 5 sensores pivoteados (`temperature`, `pressure`, `vibration`, `oil_pressure`, `discharge_temp`).
+   - Simulador de estrés operativo en cliente y detección de anomalías ($> 2.5\sigma$) al enviar telemetría en vivo vía modal superior.
