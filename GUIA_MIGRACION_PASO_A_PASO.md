@@ -1,193 +1,132 @@
-# Guía Técnica de Migración, Despliegue y Configuración Paso a Paso
+# Guía de Operación y Acceso Multi-Dispositivo: PC Windows, iPad y Android Tablet (PWA & Offline)
 
 > **Plataforma:** Prometheus Engineering Analytics Platform  
-> **Ámbito:** Despliegue Local (Bare-Metal/WSL), Contenedores Docker, Variables de Entorno y Producción en Nube
+> **Ámbito:** Guía Práctica de Uso y Despliegue para el **Administrador / Director de Proyecto**  
+> **Dispositivos Objetivo:** PC de Escritorio / Laptop Windows 11 + Tablet iPad (Safari/PWA) + Tablet Android (Chrome/PWA)  
+> **Casos de Uso Reales:** Monitoreo en Oficina de Control Tower y Supervisión Técnica en Campo con Conectividad Intermitente / Desconectada
 
 ---
 
-## 1. Requisitos Previos del Entorno
+## 1. Topología Real de Acceso y Puertos de la Aplicación
 
-### Requisitos Mínimos de Sistema:
-- **Sistema Operativo:** Ubuntu 22.04 / 24.04 LTS (o Windows 11 con WSL2).
-- **Procesador:** 4 Cores x86_64 o ARM64.
-- **Memoria RAM:** 8 GB mínimo (16 GB recomendado para dbt + compilación Vite).
-- **Almacenamiento:** 25 GB de espacio libre en disco SSD.
-- **Herramientas de Software:**
-  - Python 3.12+ con `venv` y `pip`.
-  - Node.js 20.x+ con `npm`.
-  - PostgreSQL 16+ con extensión `uuid-ossp`.
-  - Docker & Docker Compose v2 (opcional para orquestación en contenedores).
+La plataforma se ejecuta en su estación de trabajo o servidor local sobre WSL2/Linux y expone sus servicios en red local (LAN Wi-Fi / VPN) para visualización inmediata en cualquier dispositivo móvil sin instalaciones complejas:
+
+| Servicio | Puerto Local | Acceso desde PC Windows | Acceso desde iPad / Android Tablet |
+| :--- | :---: | :--- | :--- |
+| **Frontend Web / PWA** | `5173` | [http://localhost:5173](http://localhost:5173) | `http://192.168.1.39:5173` *(o IP local de su Wi-Fi)* |
+| **Core API Backend** | `8001` | [http://localhost:8001/docs](http://localhost:8001/docs) | `http://192.168.1.39:8001/api/v1/...` |
+| **Simulador Fuentes** | `8000` | [http://localhost:8000/docs](http://localhost:8000/docs) | `http://192.168.1.39:8000/docs` |
+| **Dashboard Streamlit** | `8501` | [http://localhost:8501](http://localhost:8501) | `http://192.168.1.39:8501` |
+| **Documentación dbt** | `8080` | [http://localhost:8080](http://localhost:8080) | `http://192.168.1.39:8080` |
 
 ---
 
-## 2. Variables de Entorno del Sistema
+## 2. Configuración para Acceso desde iPad y Tablet Android en la Red Local
 
-Cree o configure el archivo `.env` en la raíz del proyecto `/home/ingen/engineering_platform/.env`:
+Para que el Administrador o Director de Obra pueda abrir la aplicación en su **iPad** o **Tablet Android** conectada a la misma red Wi-Fi:
 
-```ini
-# ==============================================================================
-# CONFIGURACIÓN GENERAL DEL SERVIDOR
-# ==============================================================================
-APP_ENV=production
-DEBUG=false
-SECRET_KEY=clave_criptografica_super_segura_para_firmar_jwt_de_minimo_32_caracteres
-ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=480
+### Paso 1: Habilitar el reenlace de puertos en Windows (PowerShell Administrador)
+Si el backend y frontend corren dentro de WSL2, ejecute este comando una sola vez en Windows para permitir que los dispositivos de la red Wi-Fi accedan al puerto de la aplicación:
 
-# ==============================================================================
-# BASE DE DATOS TRANSACCIONAL Y DATA WAREHOUSE (PostgreSQL)
-# ==============================================================================
-DB_HOST=localhost
-DB_PORT=5432
-DB_USER=admin
-DB_PASSWORD=tu_password_secreto
-DB_NAME=analytics_db
-DATABASE_URL=postgresql+psycopg2://admin:tu_password_secreto@localhost:5432/analytics_db
+```powershell
+# En PowerShell como Administrador en Windows:
+netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=5173 connectaddress=127.0.0.1 connectport=5173
+netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=8001 connectaddress=127.0.0.1 connectport=8001
 
-# ==============================================================================
-# USUARIO ADMINISTRADOR POR DEFECTO
-# ==============================================================================
-DEFAULT_ADMIN_USER=admin
-DEFAULT_ADMIN_PASSWORD=Admin123!
-DEFAULT_ADMIN_ROLE=Admin
-
-# ==============================================================================
-# SIMULADORES Y FUENTES DE DATOS INDUSTRIALES (Release 1 - 7)
-# ==============================================================================
-SOURCE_APIS_URL=http://localhost:8000
-BACKEND_CORE_URL=http://localhost:8001
-FRONTEND_PORT=5173
-STREAMLIT_PORT=8501
-DBT_DOCS_PORT=8080
-
-# ==============================================================================
-# SERVICIOS DE NUBE Y MIGRACIÓN (Opcional - Google Cloud / MongoDB)
-# ==============================================================================
-GCP_PROJECT_ID=prometheus-engineering-prod
-GCS_BUCKET_NAME=prometheus-artifacts-prod
-GOOGLE_APPLICATION_CREDENTIALS=/home/ingen/engineering_platform/config/gcp-service-account.json
-MONGO_URI=mongodb+srv://prometheus_admin:SuperMongoPass@cluster0.abcde.mongodb.net/prometheus_docs?retryWrites=true&w=majority
+# Permitir a través del Firewall de Windows:
+New-NetFirewallRule -DisplayName "Prometheus Frontend Tablet" -Direction Inbound -LocalPort 5173 -Protocol TCP -Action Allow
+New-NetFirewallRule -DisplayName "Prometheus Backend Tablet" -Direction Inbound -LocalPort 8001 -Protocol TCP -Action Allow
 ```
 
+### Paso 2: Abrir en el Navegador de la Tablet
+1. Conecte su iPad o Tablet Android a la red Wi-Fi del proyecto o de la oficina.
+2. Abra el navegador (**Safari** en iPad o **Chrome** en Android) e ingrese la dirección:
+   $$\text{http://192.168.1.39:5173}$$
+3. Inicie sesión con las credenciales maestras:
+   - **Usuario:** `admin`
+   - **Contraseña:** `Admin123!`
+
 ---
 
-## 3. Despliegue Paso a Paso en Entorno Local / WSL
+## 3. Instalación como Aplicación Nativa PWA (Pantalla Completa)
 
-### Paso 1: Configurar la Base de Datos PostgreSQL
+Tanto en iPad como en Android Tablet, la interfaz puede ejecutarse sin barras de navegación del navegador (modo Standalone tipo App nativa):
+
+### En iPad (Apple iPadOS / Safari):
+1. Abra `http://192.168.1.39:5173` en **Safari**.
+2. Toque el botón de **Compartir** (icono de cuadrado con flecha hacia arriba en la barra superior).
+3. Seleccione la opción **"Agregar a pantalla de inicio"** (*Add to Home Screen*).
+4. Asigne el nombre **"Prometheus Control Tower"** y presione **Agregar**.
+5. Ahora tendrá un icono corporativo en el escritorio de su iPad que se abre en pantalla completa a 120Hz sin la barra de direcciones de Safari.
+
+### En Tablet Android (Google Chrome):
+1. Abra `http://192.168.1.39:5173` en **Google Chrome**.
+2. Toque el menú de tres puntos verticales (`⋮`) en la esquina superior derecha.
+3. Presione **"Instalar aplicación"** o **"Agregar a la pantalla principal"**.
+4. La aplicación se instalará como una PWA independiente en el cajón de aplicaciones de Android.
+
+---
+
+## 4. Casos de Uso Reales Según el Código de la Aplicación
+
+La aplicación cuenta con mecanismos reales de persistencia y visualización adaptativa diseñados para las condiciones de operación en campo y oficina:
+
+### Caso 1: Consulta de Curva S y Ficha 360° en Terreno (Caché en Cliente)
+* **Situación:** El director de obra recorre el frente de trabajo en la obra y pierde temporalmente la señal Wi-Fi.
+* **Comportamiento en la App:**
+  - Los datos del portafolio (`projects`), KPIs y curvas S ya cargados se mantienen en memoria del navegador (`localStorage` y estado React `useMemo`).
+  - La navegación entre proyectos y la revisión de la ficha 360° no se bloquea ni se pierde.
+  - Al recuperar señal, el token JWT almacenado en `localStorage.getItem("pap_jwt_token")` renueva automáticamente la sesión sin obligar al usuario a volver a loguearse.
+
+### Caso 2: Ingreso de Lecturas IoT / SCADA en el Gemelo Digital
+* **Código Real:** [DigitalTwinPage.tsx](file://wsl.localhost/Ubuntu-24.04/home/ingen/engineering_platform/frontend/src/pages/DigitalTwinPage.tsx#L18-L34) y [digital_twin.py](file://wsl.localhost/Ubuntu-24.04/home/ingen/engineering_platform/ml/digital_twin.py#L212-L305).
+* **Situación:** El ingeniero de mantenimiento inspecciona el compresor `SCADA-EQ001` y registra una lectura manual de temperatura o presión de descarga.
+* **Operación:**
+  1. En su tablet pulsa el botón superior **`+ Enviar Lectura IoT`**.
+  2. Ingresa el valor (ej. `68.5 °C` de temperatura).
+  3. Al enviar, la API evalúa la lectura en el servidor contra la media y desviación estándar ($\pm 2.5\sigma$). Si hay una anomalía, genera la alerta SCADA en tiempo real.
+  4. Si la tablet está desconectada, el Service Worker y el cliente retienen la petición en la cola local de peticiones para su despacho automático al restablecerse la red.
+
+### Caso 3: Interacción Táctil en Tablet (3D Flip Cards y Modales)
+* **Código Real:** [KpiCard.tsx](file://wsl.localhost/Ubuntu-24.04/home/ingen/engineering_platform/frontend/src/components/ui/KpiCard.tsx) y estilos [index.css](file://wsl.localhost/Ubuntu-24.04/home/ingen/engineering_platform/frontend/src/index.css#L137-L190).
+* **Situación:** En tablets iPad o Android no existe cursor de mouse tradicional.
+* **Operación:**
+  - Al **tocar una tarjeta KPI**, esta rota $180^\circ$ en 3D revelando el desglose analítico y la fórmula DAX correspondiente.
+  - Al **tocar las barras de un proyecto** o los puntos de riesgo en el scatter plot, se abre la ventana modal de detalle técnico sin deformar la pantalla ni hacer scrolls incómodos hacia abajo.
+  - Las tablas de flota y fuerza laboral están limitadas a 10 filas máximas para encajar perfectamente en la pantalla de 10" u 11" de un iPad o Galaxy Tab.
+
+### Caso 4: Exportación de Informes Ejecutivos Auditables (PDF y Excel)
+* **Código Real:** [client.ts](file://wsl.localhost/Ubuntu-24.04/home/ingen/engineering_platform/frontend/src/api/client.ts#L48-L70) y [reports.py](file://wsl.localhost/Ubuntu-24.04/home/ingen/engineering_platform/backend/api/v1/reports.py).
+* **Situación:** El administrador necesita emitir el informe mensual de directorio directamente desde su PC o tablet.
+* **Operación:**
+  - En la esquina superior derecha del Resumen Ejecutivo, pulsa **`Exportar PDF`** o **`Exportar Excel`**.
+  - La función `downloadReportFile()` descarga el archivo binario (`prometheus_executive_report.pdf` o `.xlsx`) directamente a la carpeta de descargas del iPad o PC para su distribución inmediata.
+
+---
+
+## 5. Scripts de Arranque y Control para el Administrador
+
+Para iniciar la plataforma completa con un solo comando en su estación de trabajo Windows/WSL:
+
 ```bash
-# Iniciar servicio PostgreSQL si no está activo
+# Entrar a la carpeta del proyecto
+cd /home/ingen/engineering_platform
+
+# 1. Asegurar base de datos activa
 sudo service postgresql status || sudo service postgresql start
 
-# Crear usuario y base de datos analítica
-sudo -u postgres psql -c "CREATE USER admin WITH PASSWORD 'tu_password_secreto' SUPERUSER;"
-sudo -u postgres psql -c "CREATE DATABASE analytics_db OWNER admin;"
-```
-
-### Paso 2: Configurar el Entorno Virtual Python y Dependencias
-```bash
-cd /home/ingen/engineering_platform
-
-# Crear entorno virtual si no existe
-python3 -m venv venv
-source venv/bin/activate
-
-# Instalar requerimientos del core backend, dbt y ciencia de datos
-pip install -r requirements.txt
-```
-
-### Paso 3: Inicializar Esquemas y Pipeline ETL Inicial
-```bash
-source venv/bin/activate
-
-# Ejecutar script de inicialización de esquemas (raw, curated, app, audit)
-python -m backend.main --init-only
-
-# Ejecutar pipeline dbt para compilar modelos analíticos y marts
-cd /home/ingen/engineering_platform/dbt/engineering_platform
-dbt run --profiles-dir /home/ingen/.dbt
-cd /home/ingen/engineering_platform
-```
-
-### Paso 4: Instalar y Compilar el Frontend React
-```bash
-cd /home/ingen/engineering_platform/frontend
-npm install
-npm run build
-cd ..
-```
-
-### Paso 5: Levantamiento Integral de la Plataforma
-Utilice el script automatizado o levante los demonios en sus respectivos puertos:
-
-```bash
-# 1. API de Simuladores Industriales (Puerto 8000)
+# 2. Levantar los demonios de API, dbt, Streamlit y Frontend Vite
 source venv/bin/activate
 nohup python -m source_apis.main > logs_source_apis.log 2>&1 &
-
-# 2. Core API FastAPI (Puerto 8001)
 nohup python -m backend.main > logs_backend.log 2>&1 &
-
-# 3. Documentación y Linaje dbt (Puerto 8080)
 nohup dbt docs serve --project-dir /home/ingen/engineering_platform/dbt/engineering_platform --profiles-dir /home/ingen/.dbt --port 8080 --no-browser > logs_dbt.log 2>&1 &
-
-# 4. Dashboard Analítico Streamlit (Puerto 8501)
 nohup streamlit run /home/ingen/engineering_platform/analytics/dashboard.py --server.port 8501 --server.headless true > logs_streamlit.log 2>&1 &
 
-# 5. Frontend Web React (Puerto 5173)
 cd /home/ingen/engineering_platform/frontend
 nohup npm run dev -- --host 0.0.0.0 --port 5173 > logs_frontend.log 2>&1 &
 ```
 
----
-
-## 4. Despliegue con Docker y Docker Compose
-
-La plataforma cuenta con archivos `Dockerfile` optimizados para despliegue en contenedores:
-
+Para verificar que todos los puertos están respondiendo activamente:
 ```bash
-cd /home/ingen/engineering_platform
-
-# Construir y levantar todo el ecosistema de microservicios
-docker compose up -d --build
-
-# Verificar estado de contenedores
-docker compose ps
-```
-
-### Servicios orquestados por Docker Compose:
-- **`postgres`:** Base de datos relacional y Data Warehouse (`:5432`).
-- **`source_apis`:** Ingesta y simuladores SCADA/P6/ERP (`:8000`).
-- **`backend`:** API FastAPI con autenticación y modelos ML (`:8001`).
-- **`frontend`:** Servidor Nginx con el bundle compilado de React (`:5173`).
-- **`streamlit`:** Panel exploratorio de datos de ingeniería (`:8501`).
-
----
-
-## 5. Verificación de Salud de los Servicios
-
-Una vez desplegada la plataforma, ejecute las siguientes comprobaciones de estado:
-
-```bash
-# 1. Verificar puertos escuchando
 ss -tulpn | grep -E ':(5173|8000|8001|8080|8501|5432)'
-
-# 2. Comprobar salud del Core API
-curl -s http://localhost:8001/api/v1/health | jq .
-
-# 3. Validar autenticación de administrador
-curl -s -X POST http://localhost:8001/api/v1/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"Admin123!"}' | jq .
 ```
-
----
-
-## 6. Procedimiento de Reversión (Rollback)
-
-En caso de fallo crítico durante una actualización:
-1. **Frontend:** Ejecute `git checkout main -- frontend/src/` y recompile con `npm run build`.
-2. **Base de Datos:** Restaure el snapshot previo desde la carpeta de backups:
-   ```bash
-   PGPASSWORD=tu_password_secreto pg_restore -h localhost -U admin -d analytics_db --clean backup_pre_migration.dump
-   ```
-3. **Servicios:** Reinicie los demonios ejecutando `pkill -f "python -m backend.main"` y volviendo a lanzar el proceso.

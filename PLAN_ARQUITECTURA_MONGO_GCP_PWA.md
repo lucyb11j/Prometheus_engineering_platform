@@ -132,3 +132,4 @@ Actualmente la plataforma exporta reportes en PDF y Excel mediante el endpoint `
 - Despliegue del contenedor FastAPI en Google Cloud Run con escalado automático de 1 a 10 instancias.
 - Despliegue del frontend estático en Cloud Storage + Cloud CDN (o Cloud Run con Nginx).
 - Enlace seguro mediante VPC Connector hacia Cloud SQL.
+
