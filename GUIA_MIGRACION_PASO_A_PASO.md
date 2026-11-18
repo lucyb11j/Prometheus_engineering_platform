@@ -1,132 +1,414 @@
-# Guía de Operación y Acceso Multi-Dispositivo: PC Windows, iPad y Android Tablet (PWA & Offline)
+# Guía Paso a Paso: Despliegue, Migración PWA Offline-First y Operación Multi-Dispositivo (PC Windows, iPad y Android)
 
 > **Plataforma:** Prometheus Engineering Analytics Platform  
-> **Ámbito:** Guía Práctica de Uso y Despliegue para el **Administrador / Director de Proyecto**  
-> **Dispositivos Objetivo:** PC de Escritorio / Laptop Windows 11 + Tablet iPad (Safari/PWA) + Tablet Android (Chrome/PWA)  
-> **Casos de Uso Reales:** Monitoreo en Oficina de Control Tower y Supervisión Técnica en Campo con Conectividad Intermitente / Desconectada
+> **Arquitectura Base:** FastAPI + PostgreSQL 16 + React 18 / TypeScript + dbt-core + Vite PWA  
+> **Dispositivos Objetivo:** PC Windows 11 (Oficina / Control Tower) + iPad / iPadOS (Safari PWA) + Tablet Android (Chrome PWA)  
+> **Propósito:** Procedimiento técnico riguroso, probado y adaptado al 100% del código de esta aplicación para el despliegue local en red LAN, instalación como PWA independiente, sincronización offline en campo y despliegue opcional en contenedores Cloud Run.
 
 ---
 
-## 1. Topología Real de Acceso y Puertos de la Aplicación
+## Índice de Fases
 
-La plataforma se ejecuta en su estación de trabajo o servidor local sobre WSL2/Linux y expone sus servicios en red local (LAN Wi-Fi / VPN) para visualización inmediata en cualquier dispositivo móvil sin instalaciones complejas:
-
-| Servicio | Puerto Local | Acceso desde PC Windows | Acceso desde iPad / Android Tablet |
-| :--- | :---: | :--- | :--- |
-| **Frontend Web / PWA** | `5173` | [http://localhost:5173](http://localhost:5173) | `http://192.168.1.39:5173` *(o IP local de su Wi-Fi)* |
-| **Core API Backend** | `8001` | [http://localhost:8001/docs](http://localhost:8001/docs) | `http://192.168.1.39:8001/api/v1/...` |
-| **Simulador Fuentes** | `8000` | [http://localhost:8000/docs](http://localhost:8000/docs) | `http://192.168.1.39:8000/docs` |
-| **Dashboard Streamlit** | `8501` | [http://localhost:8501](http://localhost:8501) | `http://192.168.1.39:8501` |
-| **Documentación dbt** | `8080` | [http://localhost:8080](http://localhost:8080) | `http://192.168.1.39:8080` |
+1. [Fase 0: Auditoría y Preparación del Entorno Local](#fase-0-auditoría-y-preparación-del-entorno-local)
+2. [Fase 1: Capa de Base de Datos y Data Warehouse (PostgreSQL 16 + dbt + Seed)](#fase-1-capa-de-base-de-datos-y-data-warehouse-postgresql-16--dbt--seed)
+3. [Fase 2: Motor de Almacenamiento Dual de Reportes (Filesystem Local vs. GCS)](#fase-2-motor-de-almacenamiento-dual-de-reportes-filesystem-local-vs-gcs)
+4. [Fase 3: Core API FastAPI y Seguridad Multi-Tenant (RBAC + JWT)](#fase-3-core-api-fastapi-y-seguridad-multi-tenant-rbac--jwt)
+5. [Fase 4: Capa de Cliente Offline-First (React + IndexedDB/Dexie + PWA en iPad/Android)](#fase-4-capa-de-cliente-offline-first-react--indexeddbdexie--pwa-en-ipadandroid)
+6. [Fase 5: Dockerización y Despliegue en Servidor Local / Google Cloud Run](#fase-5-dockerización-y-despliegue-en-servidor-local--google-cloud-run)
+7. [Fase 6: Pruebas y Validación en Campo (Simulación Offline & Sincronización)](#fase-6-pruebas-y-validación-en-campo-simulación-offline--sincronización)
 
 ---
 
-## 2. Configuración para Acceso desde iPad y Tablet Android en la Red Local
+## Fase 0: Auditoría y Preparación del Entorno Local
 
-Para que el Administrador o Director de Obra pueda abrir la aplicación en su **iPad** o **Tablet Android** conectada a la misma red Wi-Fi:
-
-### Paso 1: Habilitar el reenlace de puertos en Windows (PowerShell Administrador)
-Si el backend y frontend corren dentro de WSL2, ejecute este comando una sola vez en Windows para permitir que los dispositivos de la red Wi-Fi accedan al puerto de la aplicación:
-
-```powershell
-# En PowerShell como Administrador en Windows:
-netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=5173 connectaddress=127.0.0.1 connectport=5173
-netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=8001 connectaddress=127.0.0.1 connectport=8001
-
-# Permitir a través del Firewall de Windows:
-New-NetFirewallRule -DisplayName "Prometheus Frontend Tablet" -Direction Inbound -LocalPort 5173 -Protocol TCP -Action Allow
-New-NetFirewallRule -DisplayName "Prometheus Backend Tablet" -Direction Inbound -LocalPort 8001 -Protocol TCP -Action Allow
-```
-
-### Paso 2: Abrir en el Navegador de la Tablet
-1. Conecte su iPad o Tablet Android a la red Wi-Fi del proyecto o de la oficina.
-2. Abra el navegador (**Safari** en iPad o **Chrome** en Android) e ingrese la dirección:
-   $$\text{http://192.168.1.39:5173}$$
-3. Inicie sesión con las credenciales maestras:
-   - **Usuario:** `admin`
-   - **Contraseña:** `Admin123!`
-
----
-
-## 3. Instalación como Aplicación Nativa PWA (Pantalla Completa)
-
-Tanto en iPad como en Android Tablet, la interfaz puede ejecutarse sin barras de navegación del navegador (modo Standalone tipo App nativa):
-
-### En iPad (Apple iPadOS / Safari):
-1. Abra `http://192.168.1.39:5173` en **Safari**.
-2. Toque el botón de **Compartir** (icono de cuadrado con flecha hacia arriba en la barra superior).
-3. Seleccione la opción **"Agregar a pantalla de inicio"** (*Add to Home Screen*).
-4. Asigne el nombre **"Prometheus Control Tower"** y presione **Agregar**.
-5. Ahora tendrá un icono corporativo en el escritorio de su iPad que se abre en pantalla completa a 120Hz sin la barra de direcciones de Safari.
-
-### En Tablet Android (Google Chrome):
-1. Abra `http://192.168.1.39:5173` en **Google Chrome**.
-2. Toque el menú de tres puntos verticales (`⋮`) en la esquina superior derecha.
-3. Presione **"Instalar aplicación"** o **"Agregar a la pantalla principal"**.
-4. La aplicación se instalará como una PWA independiente en el cajón de aplicaciones de Android.
-
----
-
-## 4. Casos de Uso Reales Según el Código de la Aplicación
-
-La aplicación cuenta con mecanismos reales de persistencia y visualización adaptativa diseñados para las condiciones de operación en campo y oficina:
-
-### Caso 1: Consulta de Curva S y Ficha 360° en Terreno (Caché en Cliente)
-* **Situación:** El director de obra recorre el frente de trabajo en la obra y pierde temporalmente la señal Wi-Fi.
-* **Comportamiento en la App:**
-  - Los datos del portafolio (`projects`), KPIs y curvas S ya cargados se mantienen en memoria del navegador (`localStorage` y estado React `useMemo`).
-  - La navegación entre proyectos y la revisión de la ficha 360° no se bloquea ni se pierde.
-  - Al recuperar señal, el token JWT almacenado en `localStorage.getItem("pap_jwt_token")` renueva automáticamente la sesión sin obligar al usuario a volver a loguearse.
-
-### Caso 2: Ingreso de Lecturas IoT / SCADA en el Gemelo Digital
-* **Código Real:** [DigitalTwinPage.tsx](file://wsl.localhost/Ubuntu-24.04/home/ingen/engineering_platform/frontend/src/pages/DigitalTwinPage.tsx#L18-L34) y [digital_twin.py](file://wsl.localhost/Ubuntu-24.04/home/ingen/engineering_platform/ml/digital_twin.py#L212-L305).
-* **Situación:** El ingeniero de mantenimiento inspecciona el compresor `SCADA-EQ001` y registra una lectura manual de temperatura o presión de descarga.
-* **Operación:**
-  1. En su tablet pulsa el botón superior **`+ Enviar Lectura IoT`**.
-  2. Ingresa el valor (ej. `68.5 °C` de temperatura).
-  3. Al enviar, la API evalúa la lectura en el servidor contra la media y desviación estándar ($\pm 2.5\sigma$). Si hay una anomalía, genera la alerta SCADA en tiempo real.
-  4. Si la tablet está desconectada, el Service Worker y el cliente retienen la petición en la cola local de peticiones para su despacho automático al restablecerse la red.
-
-### Caso 3: Interacción Táctil en Tablet (3D Flip Cards y Modales)
-* **Código Real:** [KpiCard.tsx](file://wsl.localhost/Ubuntu-24.04/home/ingen/engineering_platform/frontend/src/components/ui/KpiCard.tsx) y estilos [index.css](file://wsl.localhost/Ubuntu-24.04/home/ingen/engineering_platform/frontend/src/index.css#L137-L190).
-* **Situación:** En tablets iPad o Android no existe cursor de mouse tradicional.
-* **Operación:**
-  - Al **tocar una tarjeta KPI**, esta rota $180^\circ$ en 3D revelando el desglose analítico y la fórmula DAX correspondiente.
-  - Al **tocar las barras de un proyecto** o los puntos de riesgo en el scatter plot, se abre la ventana modal de detalle técnico sin deformar la pantalla ni hacer scrolls incómodos hacia abajo.
-  - Las tablas de flota y fuerza laboral están limitadas a 10 filas máximas para encajar perfectamente en la pantalla de 10" u 11" de un iPad o Galaxy Tab.
-
-### Caso 4: Exportación de Informes Ejecutivos Auditables (PDF y Excel)
-* **Código Real:** [client.ts](file://wsl.localhost/Ubuntu-24.04/home/ingen/engineering_platform/frontend/src/api/client.ts#L48-L70) y [reports.py](file://wsl.localhost/Ubuntu-24.04/home/ingen/engineering_platform/backend/api/v1/reports.py).
-* **Situación:** El administrador necesita emitir el informe mensual de directorio directamente desde su PC o tablet.
-* **Operación:**
-  - En la esquina superior derecha del Resumen Ejecutivo, pulsa **`Exportar PDF`** o **`Exportar Excel`**.
-  - La función `downloadReportFile()` descarga el archivo binario (`prometheus_executive_report.pdf` o `.xlsx`) directamente a la carpeta de descargas del iPad o PC para su distribución inmediata.
-
----
-
-## 5. Scripts de Arranque y Control para el Administrador
-
-Para iniciar la plataforma completa con un solo comando en su estación de trabajo Windows/WSL:
-
+### 0.1 Verificación de Puertos y Dependencias
+La plataforma requiere 6 servicios coordinados. Verificamos que el entorno disponga de Python 3.12, Node.js 20+ y PostgreSQL 16:
 ```bash
-# Entrar a la carpeta del proyecto
-cd /home/ingen/engineering_platform
+# En terminal WSL / Ubuntu:
+python3 --version   # >= 3.12
+node -v             # >= 20.x
+psql --version      # >= 16.x
 
-# 1. Asegurar base de datos activa
+# Verificar que el puerto 5432 de PostgreSQL esté activo
 sudo service postgresql status || sudo service postgresql start
-
-# 2. Levantar los demonios de API, dbt, Streamlit y Frontend Vite
-source venv/bin/activate
-nohup python -m source_apis.main > logs_source_apis.log 2>&1 &
-nohup python -m backend.main > logs_backend.log 2>&1 &
-nohup dbt docs serve --project-dir /home/ingen/engineering_platform/dbt/engineering_platform --profiles-dir /home/ingen/.dbt --port 8080 --no-browser > logs_dbt.log 2>&1 &
-nohup streamlit run /home/ingen/engineering_platform/analytics/dashboard.py --server.port 8501 --server.headless true > logs_streamlit.log 2>&1 &
-
-cd /home/ingen/engineering_platform/frontend
-nohup npm run dev -- --host 0.0.0.0 --port 5173 > logs_frontend.log 2>&1 &
 ```
 
-Para verificar que todos los puertos están respondiendo activamente:
+### 0.2 Variables de Entorno del Sistema (`.env`)
+Crear el archivo `.env` en `/home/ingen/engineering_platform/.env`:
+```ini
+# Core Backend
+APP_ENV=production
+DEBUG=false
+SECRET_KEY=clave_maestra_jwt_segura_de_minimo_32_caracteres_prometheus_2026
+ALGORITHM=HS256
+ACCESS_TOKEN_EXPIRE_MINUTES=480
+
+# Base de Datos (PostgreSQL 16)
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=admin
+DB_PASSWORD=tu_password_secreto
+DB_NAME=analytics_db
+DATABASE_URL=postgresql+psycopg2://admin:tu_password_secreto@localhost:5432/analytics_db
+
+# URLs de Comunicación Interna
+SOURCE_APIS_URL=http://localhost:8000
+BACKEND_CORE_URL=http://localhost:8001
+VITE_API_URL=/api/v1
+
+# Almacenamiento Dual de Reportes
+STORAGE_DRIVER=local
+STORAGE_LOCAL_PATH=/home/ingen/engineering_platform/reports
+GCS_BUCKET_NAME=prometheus-reports-archive
+```
+
+---
+
+## Fase 1: Capa de Base de Datos y Data Warehouse (PostgreSQL 16 + dbt + Seed)
+
+### 1.1 Conexión Idempotente con SQLAlchemy Pool (`backend/core/database.py`)
+Maneja transacciones seguras con esquemas físicos (`raw`, `curated`, `app`, `audit`):
+```python
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker, declarative_base
+import os
+
+DATABASE_URL = os.getenv(
+    "DATABASE_URL", 
+    "postgresql+psycopg2://admin:tu_password_secreto@localhost:5432/analytics_db"
+)
+
+engine = create_engine(
+    DATABASE_URL,
+    pool_size=15,
+    max_overflow=25,
+    pool_recycle=1800,
+    pool_pre_ping=True
+)
+
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base = declarative_base()
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+```
+
+### 1.2 Particionado Físico de Hechos por Rango Anual
+Las tablas masivas (`curated.fact_cost`, `curated.fact_schedule`, `curated.fact_scada_readings`) están particionadas físicamente por año (`_2024`, `_2025`, `_2026`, `_default`) para asegurar respuestas sub-segundo en tableros ejecutivos.
+
+### 1.3 Inicialización de Fuentes y Sembrado de Conectores (`backend/services/source_service.py`)
+Garantiza que al iniciar la plataforma, los 6 conectores industriales queden registrados automáticamente:
+```python
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+DEFAULT_CONNECTORS = [
+    {"source_id": "SRC-SCADA-01", "name": "SCADA / IoT Telemetry", "source_type": "API", "endpoint_url": "http://localhost:8000/scada"},
+    {"source_id": "SRC-P6-01", "name": "Oracle Primavera P6", "source_type": "API", "endpoint_url": "http://localhost:8000/primavera"},
+    {"source_id": "SRC-ERP-01", "name": "ERP Financiero", "source_type": "API", "endpoint_url": "http://localhost:8000/erp"},
+    {"source_id": "SRC-CMMS-01", "name": "CMMS Mantenimiento", "source_type": "API", "endpoint_url": "http://localhost:8000/maintenance"},
+    {"source_id": "SRC-HR-01", "name": "HR / Fuerza Laboral", "source_type": "API", "endpoint_url": "http://localhost:8000/hr"},
+    {"source_id": "SRC-PROC-01", "name": "Procurement & Contratos", "source_type": "API", "endpoint_url": "http://localhost:8000/procurement"},
+]
+
+def ensure_default_sources(db: Session):
+    for c in DEFAULT_CONNECTORS:
+        db.execute(text("""
+            INSERT INTO app.data_sources (source_id, name, source_type, endpoint_url, is_active)
+            VALUES (:source_id, :name, :source_type, :endpoint_url, TRUE)
+            ON CONFLICT (source_id) DO NOTHING
+        """), c)
+    db.commit()
+```
+
+---
+
+## Fase 2: Motor de Almacenamiento Dual de Reportes (Filesystem Local vs. GCS)
+
+### 2.1 Interfaz Unificada de Storage (`backend/services/storage_service.py`)
+Permite guardar informes PDF y libros Excel auditables tanto en disco local como en buckets Google Cloud Storage:
+```python
+import os
+import io
+from abc import ABC, abstractmethod
+
+class IStorageProvider(ABC):
+    @abstractmethod
+    def save_file(self, relative_path: str, content: bytes, content_type: str) -> str:
+        pass
+
+    @abstractmethod
+    def get_file(self, relative_path: str) -> io.BytesIO:
+        pass
+
+class LocalStorageProvider(IStorageProvider):
+    def __init__(self, base_path: str = "/home/ingen/engineering_platform/reports"):
+        self.base_path = os.path.abspath(base_path)
+        os.makedirs(self.base_path, exist_ok=True)
+
+    def save_file(self, relative_path: str, content: bytes, content_type: str) -> str:
+        full_path = os.path.abspath(os.path.join(self.base_path, relative_path))
+        if not full_path.startswith(self.base_path):
+            raise PermissionError("Path Traversal detectado")
+        os.makedirs(os.path.dirname(full_path), exist_ok=True)
+        with open(full_path, "wb") as f:
+            f.write(content)
+        return full_path
+
+    def get_file(self, relative_path: str) -> io.BytesIO:
+        full_path = os.path.join(self.base_path, relative_path)
+        with open(full_path, "rb") as f:
+            return io.BytesIO(f.read())
+
+class GCSStorageProvider(IStorageProvider):
+    def __init__(self, bucket_name: str):
+        from google.cloud import storage
+        self.client = storage.Client()
+        self.bucket = self.client.bucket(bucket_name)
+
+    def save_file(self, relative_path: str, content: bytes, content_type: str) -> str:
+        blob = self.bucket.blob(relative_path)
+        blob.upload_from_string(content, content_type=content_type)
+        return f"gs://{self.bucket.name}/{relative_path}"
+
+    def get_file(self, relative_path: str) -> io.BytesIO:
+        blob = self.bucket.blob(relative_path)
+        return io.BytesIO(blob.download_as_bytes())
+
+def get_storage_provider() -> IStorageProvider:
+    driver = os.getenv("STORAGE_DRIVER", "local")
+    if driver == "gcs":
+        return GCSStorageProvider(os.getenv("GCS_BUCKET_NAME", "prometheus-reports-archive"))
+    return LocalStorageProvider(os.getenv("STORAGE_LOCAL_PATH", "./reports"))
+```
+
+---
+
+## Fase 3: Core API FastAPI y Seguridad Multi-Tenant (RBAC + JWT)
+
+### 3.1 Control de Acceso Basado en Roles (`backend/core/security.py`)
+Garantiza que Directores, Analistas e Ingenieros operen con los privilegios adecuados:
+```python
+from datetime import datetime, timedelta, timezone
+import jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy.orm import Session
+from backend.core.database import get_db
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+
+def require_roles(*allowed_roles: str):
+    def role_checker(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+        try:
+            payload = jwt.decode(token, "clave_maestra_jwt_segura_de_minimo_32_caracteres_prometheus_2026", algorithms=["HS256"])
+            user_role = payload.get("role")
+            if user_role not in allowed_roles:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Permisos insuficientes para esta operación")
+            return payload
+        except jwt.PyJWTError:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expirado o inválido")
+    return role_checker
+```
+
+### 3.2 Rutas REST Reales en `backend/api/v1/`
+1. `POST /api/v1/auth/login`: Autentica al Administrador (`admin` / `Admin123!`) y retorna el token Bearer.
+2. `GET /api/v1/analytics/executive-summary`: Retorna el consolidado EVM de portafolio para las tarjetas KPI 3D Flip.
+3. `GET /api/v1/analytics/projects/{id}`: Retorna la Curva S y Ficha 360° del proyecto para la vista modal.
+4. `GET /api/v1/digital-twin/assets/{id}`: Retorna telemetría pivoteada de los 5 sensores de maquinaria.
+5. `POST /api/v1/digital-twin/telemetry`: Endpoint de ingesta IoT con detección estadística de anomalías ($> 2.5\sigma$).
+6. `POST /api/v1/reports/executive/{fmt}`: Genera y emite el informe descargable en PDF o Excel.
+
+---
+
+## Fase 4: Capa de Cliente Offline-First (React + IndexedDB/Dexie + PWA en iPad/Android)
+
+### 4.1 Configuración de PWA y Host en Vite (`frontend/vite.config.ts`)
+Configurado para escuchar en `0.0.0.0` y permitir conexiones desde iPad y tablets Android:
+```typescript
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    host: "0.0.0.0", // Escucha en toda la interfaz de red local
+    port: 5173,
+    proxy: {
+      "/api": {
+        target: "http://localhost:8001",
+        changeOrigin: true,
+      },
+    },
+  },
+  build: {
+    chunkSizeWarningLimit: 800,
+  },
+});
+```
+
+### 4.2 Manifiesto de Aplicación para Pantalla Completa (`frontend/public/manifest.json`)
+Permite instalar la plataforma como app nativa en iPad y Android:
+```json
+{
+  "name": "Prometheus Analytics Platform",
+  "short_name": "Prometheus",
+  "description": "Control Tower de Ingeniería, Curva S y Gemelo Digital",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
+```
+
+### 4.3 Base de Datos Local en Navegador con Dexie (`frontend/src/offline/db.ts`)
+Persiste lecturas IoT y datos en campo cuando se pierde la conexión Wi-Fi:
+```typescript
+import Dexie, { Table } from "dexie";
+
+export interface OfflineTelemetryReading {
+  id?: number;
+  equipment_id: string;
+  sensor_type: string;
+  reading_value: number;
+  unit: string;
+  timestamp: string;
+  synced: number; // 0 = pendiente, 1 = sincronizado
+}
+
+export class PrometheusOfflineDB extends Dexie {
+  telemetryQueue!: Table<OfflineTelemetryReading, number>;
+
+  constructor() {
+    super("Prometheus_Offline_DB");
+    this.version(1).stores({
+      telemetryQueue: "++id, equipment_id, sensor_type, synced, timestamp"
+    });
+  }
+}
+
+export const offlineDb = new PrometheusOfflineDB();
+```
+
+### 4.4 Motor de Sincronización Automática al Reconectar (`frontend/src/offline/syncEngine.ts`)
+```typescript
+import { offlineDb } from "./db";
+import { apiRequest } from "../api/client";
+
+let isSyncing = false;
+
+export function initSyncEngine() {
+  window.addEventListener("online", () => {
+    console.info("Red recuperada. Disparando sincronización Outbox...");
+    flushOfflineTelemetry();
+  });
+}
+
+export async function flushOfflineTelemetry() {
+  if (isSyncing || !navigator.onLine) return;
+  isSyncing = true;
+
+  try {
+    const pendings = await offlineDb.telemetryQueue.where("synced").equals(0).toArray();
+    for (const item of pendings) {
+      try {
+        await apiRequest("/digital-twin/telemetry", {
+          method: "POST",
+          body: JSON.stringify({
+            equipment_id: item.equipment_id,
+            sensor_type: item.sensor_type,
+            reading_value: item.reading_value,
+            unit: item.unit
+          })
+        });
+        await offlineDb.telemetryQueue.update(item.id!, { synced: 1 });
+      } catch (err) {
+        console.warn(`Reintento pendiente para lectura ${item.id}:`, err);
+        return;
+      }
+    }
+  } finally {
+    isSyncing = false;
+  }
+}
+```
+
+---
+
+## Fase 5: Dockerización y Despliegue en Servidor Local / Google Cloud Run
+
+### 5.1 Dockerfile del Core Backend (`Dockerfile.backend`)
+```dockerfile
+FROM python:3.12-slim
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends curl libpq-dev gcc && rm -rf /var/lib/apt/lists/*
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+EXPOSE 8001
+CMD ["python", "-m", "backend.main"]
+```
+
+### 5.2 Dockerfile del Frontend Nginx / PWA (`Dockerfile.frontend`)
+```dockerfile
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY frontend/package*.json ./
+RUN npm install
+COPY frontend/ ./
+RUN npm run build
+
+FROM nginx:alpine
+COPY --from=build /app/dist /usr/share/nginx/html
+COPY infra/nginx.conf /etc/nginx/conf.d/default.conf
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]
+```
+
+### 5.3 Despliegue Gestionado en Google Cloud Run (Opcional en Nube)
 ```bash
-ss -tulpn | grep -E ':(5173|8000|8001|8080|8501|5432)'
+# 1. Compilar imagen del backend en Google Artifact Registry
+gcloud builds submit --tag gcr.io/TU_PROYECTO_GCP/prometheus-backend:latest -f Dockerfile.backend .
+
+# 2. Desplegar en Cloud Run conectado a Cloud SQL
+gcloud run deploy prometheus-backend \
+  --image gcr.io/TU_PROYECTO_GCP/prometheus-backend:latest \
+  --region us-central1 \
+  --platform managed \
+  --add-cloudsql-instances=TU_PROYECTO_GCP:us-central1:analytics-db \
+  --set-env-vars="DB_HOST=/cloudsql/TU_PROYECTO_GCP:us-central1:analytics-db,DB_USER=admin,DB_PASSWORD=tu_password_secreto,DB_NAME=analytics_db,STORAGE_DRIVER=gcs,GCS_BUCKET_NAME=prometheus-reports-archive"
 ```
+
+---
+
+## Fase 6: Pruebas y Validación en Campo (Simulación Offline & Sincronización)
+
+### 6.1 Acceso desde PC Windows, iPad y Tablet Android en Red Wi-Fi
+1. En Windows, compruebe la dirección IP local de su Wi-Fi (`ipconfig`, ej. `192.168.1.39`).
+2. Si corre bajo WSL, reenvíe el puerto al firewall de Windows:
+   ```powershell
+   netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=5173 connectaddress=127.0.0.1 connectport=5173
+   netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=8001 connectaddress=127.0.0.1 connectport=8001
+   ```
+3. En su **iPad (Safari)** o **Tablet Android (Chrome)** ingrese a:
+   $$\text{http://192.168.1.39:5173}$$
+4. Inicie sesión con `admin` / `Admin123!`.
+
+### 6.2 Prueba de Interacción Táctil y Tarjetas 3D Flip
+* Toque con el dedo sobre cualquier tarjeta KPI (Salud, Presupuesto, EVM): La tarjeta rota suavemente $180^\circ$ en 3D mostrando el desglose cuantitativo y la fórmula DAX correspondiente.
+* Toque una barra en el gráfico de proyectos: Se despliega la ventana modal centrada con la Ficha 360° del proyecto sin deformar la vista.
+
+### 6.3 Prueba de Operación Desconectada (Offline Test)
+1. En el navegador presione `F12` $\to$ Pestaña **Network** $\to$ Cambiar a **Offline**.
+2. Navegue entre proyectos: Las fichas ya cargadas permanecen disponibles en caché.
+3. Ingrese a Gemelo Digital y presione **`+ Enviar Lectura IoT`**: El registro se guarda en la cola local IndexedDB (`telemetryQueue`).
+4. Vuelva a conectar la red (**Online**): El motor `flushOfflineTelemetry()` envía la lectura automáticamente al backend y actualiza los sensores de `SCADA-EQ001`.
