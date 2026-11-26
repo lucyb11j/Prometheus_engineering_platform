@@ -20,6 +20,7 @@ import { ProjectSelect } from "../components/ui/ProjectSelect";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { PaginatedRowsOut } from "../types/api";
 import { formatCompactUsd, formatUsd } from "../utils/format";
+import { ThemeColors } from "../theme";
 
 interface RiskDetailModalData {
   risk_id: string;
@@ -142,7 +143,7 @@ export const OperationsPage: React.FC = () => {
       header: "Variación",
       render: (r) => {
         const v = Number(r.cost_variance || 0);
-        return <span style={{ color: v > 0 ? "#dc2626" : "#16a34a", fontWeight: 600 }}>{formatUsd(v)}</span>;
+        return <span style={{ color: v > 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main, fontWeight: 600 }}>{formatUsd(v)}</span>;
       },
     },
   ];
@@ -220,8 +221,8 @@ export const OperationsPage: React.FC = () => {
             tone={costStats.variance > 0 ? "warning" : "success"}
             backTitle="Ejecución de Gasto"
             backDetails={[
-              { label: "Total Facturado (AC)", value: formatUsd(costStats.actual), color: "#1d4ed8" },
-              { label: "Desvío frente a Plan", value: formatUsd(costStats.variance), color: costStats.variance > 0 ? "#dc2626" : "#16a34a" },
+              { label: "Total Facturado (AC)", value: formatUsd(costStats.actual), color: ThemeColors.brand.primary },
+              { label: "Desvío frente a Plan", value: formatUsd(costStats.variance), color: costStats.variance > 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main },
             ]}
             backFormula="[Actual Cost] = SUM(curated_fact_cost[actual_cost])"
           />
@@ -233,7 +234,7 @@ export const OperationsPage: React.FC = () => {
             backTitle="Balance Financiero"
             backDetails={[
               { label: "Variación Absoluta", value: formatUsd(costStats.variance) },
-              { label: "Variación Porcentual", value: `${costStats.planned > 0 ? ((costStats.variance / costStats.planned) * 100).toFixed(1) : 0}%`, color: costStats.variance > 0 ? "#dc2626" : "#16a34a" },
+              { label: "Variación Porcentual", value: `${costStats.planned > 0 ? ((costStats.variance / costStats.planned) * 100).toFixed(1) : 0}%`, color: costStats.variance > 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main },
               { label: "Diagnóstico", value: costStats.variance > 0 ? "Sobrecosto Contratista" : "Bajo Presupuesto" },
             ]}
             backFormula="[Cost Variance] = [Planned Value] - [Actual Cost]"
@@ -258,8 +259,8 @@ export const OperationsPage: React.FC = () => {
             tone={riskStats.critical > 0 ? "danger" : riskStats.high > 0 ? "warning" : "success"}
             backTitle="Nivel Severo"
             backDetails={[
-              { label: "Critical (Score ≥ 7.0)", value: `${riskStats.critical} eventos`, color: "#dc2626" },
-              { label: "High (Score 4.0 - 6.9)", value: `${riskStats.high} eventos`, color: "#ea580c" },
+              { label: "Critical (Score ≥ 7.0)", value: `${riskStats.critical} eventos`, color: ThemeColors.status.danger.main },
+              { label: "High (Score 4.0 - 6.9)", value: `${riskStats.high} eventos`, color: ThemeColors.status.warning.main },
             ]}
             backFormula="[Riesgos Severos] = CALCULATE(COUNTROWS(fact_risk), [Risk Score] >= 4.0)"
           />
@@ -270,8 +271,8 @@ export const OperationsPage: React.FC = () => {
             tone="success"
             backTitle="Nivel Controlado"
             backDetails={[
-              { label: "Low (< 2.0)", value: `${riskStats.low} eventos (Normal)`, color: "#16a34a" },
-              { label: "Medium (2.0 - 3.9)", value: `${riskStats.medium} eventos (Control)`, color: "#eab308" },
+              { label: "Low (< 2.0)", value: `${riskStats.low} eventos (Normal)`, color: ThemeColors.status.success.main },
+              { label: "Medium (2.0 - 3.9)", value: `${riskStats.medium} eventos (Control)`, color: ThemeColors.status.warning.yellow },
             ]}
             backFormula="[Riesgos Normales] = CALCULATE(COUNTROWS(fact_risk), [Risk Score] < 4.0)"
           />
@@ -292,7 +293,7 @@ export const OperationsPage: React.FC = () => {
             tone="danger"
             backTitle="Exposición en Tiempo"
             backDetails={[
-              { label: "Ruta Crítica Máxima", value: `${riskStats.maxDays} días calendario`, color: "#dc2626" },
+              { label: "Ruta Crítica Máxima", value: `${riskStats.maxDays} días calendario`, color: ThemeColors.status.danger.main },
               { label: "Impacto en Plazo", value: "Afecta Hitos Contractuales" },
             ]}
             backFormula="[Max Delay] = MAX(curated_v_risk_dashboard[impact_days])"
@@ -307,8 +308,8 @@ export const OperationsPage: React.FC = () => {
           style={{
             marginBottom: 16,
             padding: "12px 18px",
-            background: "#f8fafc",
-            borderLeft: "4px solid #f59e0b",
+            background: ThemeColors.surface.muted,
+            borderLeft: `4px solid ${ThemeColors.status.warning.amber}`,
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -317,7 +318,7 @@ export const OperationsPage: React.FC = () => {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <Info size={20} color="#d97706" />
+            <Info size={20} color={ThemeColors.status.warning.amber} />
             <div style={{ fontSize: 13 }}>
               <strong>Guía Analítica de Severidad de Riesgos:</strong>
               <div style={{ color: "var(--text-muted)", marginTop: 2 }}>
@@ -327,16 +328,16 @@ export const OperationsPage: React.FC = () => {
           </div>
           <div style={{ display: "flex", gap: 12, fontSize: 12, flexWrap: "wrap" }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-              <CheckCircle2 size={13} color="#16a34a" /> <strong>Low (&lt; 2.0):</strong> Normal / Tolerable
+              <CheckCircle2 size={13} color={ThemeColors.status.success.main} /> <strong>Low (&lt; 2.0):</strong> Normal / Tolerable
             </span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-              <AlertTriangle size={13} color="#eab308" /> <strong>Medium (2.0 - 3.9):</strong> Control periódico
+              <AlertTriangle size={13} color={ThemeColors.status.warning.yellow} /> <strong>Medium (2.0 - 3.9):</strong> Control periódico
             </span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-              <AlertTriangle size={13} color="#ea580c" /> <strong>High (4.0 - 6.9):</strong> Riesgo operativo alto
+              <AlertTriangle size={13} color={ThemeColors.status.warning.main} /> <strong>High (4.0 - 6.9):</strong> Riesgo operativo alto
             </span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-              <AlertCircle size={13} color="#dc2626" /> <strong>Critical (≥ 7.0):</strong> Riesgo crítico / Escalado
+              <AlertCircle size={13} color={ThemeColors.status.danger.main} /> <strong>Critical (≥ 7.0):</strong> Riesgo crítico / Escalado
             </span>
           </div>
         </div>
@@ -366,17 +367,17 @@ export const OperationsPage: React.FC = () => {
                   }
                 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                 <XAxis dataKey="vendor" tick={{ fontSize: 11 }} />
                 <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                 <Tooltip formatter={(val, name) => [formatUsd(Number(val ?? 0)), name]} />
                 <Legend />
-                <Bar dataKey="planned" name="Planificado" fill="#93c5fd" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="actual" name="Real Devengado" fill="#1d4ed8" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="planned" name="Planificado" fill={ThemeColors.charts.budget} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="actual" name="Real Devengado" fill={ThemeColors.charts.actualAlt} radius={[4, 4, 0, 0]} />
               </BarChart>
             ) : (
               <ScatterChart>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} />
                 <XAxis type="number" dataKey="impact_days" name="Días de Retraso" unit="d" tick={{ fontSize: 11 }} />
                 <YAxis type="number" dataKey="impact_cost" name="Impacto Financiero" tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                 <ZAxis type="number" dataKey="risk_score" range={[60, 380]} name="Score" />
@@ -386,13 +387,13 @@ export const OperationsPage: React.FC = () => {
                     if (!payload || payload.length === 0) return null;
                     const d = payload[0].payload as RiskDetailModalData;
                     return (
-                      <div style={{ background: "#ffffff", padding: "8px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 12, boxShadow: "0 4px 6px -1px rgba(0,0,0,0.1)" }}>
-                        <div style={{ fontWeight: 700, color: "#0f172a" }}>{d.risk_name}</div>
-                        <div style={{ color: "#64748b", fontSize: 11 }}>{d.project_name}</div>
+                      <div style={{ background: ThemeColors.surface.canvas, padding: "8px 12px", border: `1px solid ${ThemeColors.status.neutral.border}`, borderRadius: 6, fontSize: 12, boxShadow: "0 4px 6px -1px rgba(0,0,0,0.1)" }}>
+                        <div style={{ fontWeight: 700, color: ThemeColors.text.primary }}>{d.risk_name}</div>
+                        <div style={{ color: ThemeColors.text.muted, fontSize: 11 }}>{d.project_name}</div>
                         <div style={{ marginTop: 4 }}>Impacto: <strong>{formatUsd(d.impact_cost)}</strong></div>
                         <div>Retraso: <strong>{d.impact_days} días</strong></div>
                         <div>
-                          Nivel: <strong style={{ color: d.computed_risk_level === "Critical" ? "#dc2626" : d.computed_risk_level === "High" ? "#ea580c" : "#16a34a" }}>{d.computed_risk_level} (Score {d.risk_score.toFixed(2)})</strong>
+                          Nivel: <strong style={{ color: d.computed_risk_level === "Critical" ? ThemeColors.status.danger.main : d.computed_risk_level === "High" ? ThemeColors.status.warning.main : ThemeColors.status.success.main }}>{d.computed_risk_level} (Score {d.risk_score.toFixed(2)})</strong>
                         </div>
                       </div>
                     );
@@ -401,7 +402,7 @@ export const OperationsPage: React.FC = () => {
                 <Scatter
                   name="Riesgos"
                   data={riskScatterData}
-                  fill="#dc2626"
+                  fill={ThemeColors.status.danger.main}
                   style={{ cursor: "pointer" }}
                   onClick={(pt: any) => {
                     if (pt && (pt.payload || pt.risk_id)) {
@@ -453,25 +454,25 @@ export const OperationsPage: React.FC = () => {
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10, marginBottom: 14 }}>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Probabilidad de Ocurrencia</div>
                 <div style={{ fontSize: 16, fontWeight: 700 }}>{(selectedRiskPoint.probability * 100).toFixed(0)}%</div>
               </div>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Severidad del Evento</div>
                 <div style={{ fontSize: 16, fontWeight: 700 }}>{selectedRiskPoint.severity_score.toFixed(0)} / 10</div>
               </div>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Impacto Financiero</div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: "#dc2626" }}>{formatUsd(selectedRiskPoint.impact_cost)}</div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: ThemeColors.status.danger.main }}>{formatUsd(selectedRiskPoint.impact_cost)}</div>
               </div>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Retraso en Cronograma</div>
                 <div style={{ fontSize: 16, fontWeight: 700 }}>{selectedRiskPoint.impact_days} días</div>
               </div>
             </div>
 
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 8, borderTop: "1px solid #e2e8f0" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 8, borderTop: `1px solid ${ThemeColors.border.default}` }}>
               <span style={{ fontSize: 13 }}>
                 Score Calculado: <strong>{selectedRiskPoint.risk_score.toFixed(2)}</strong>
               </span>
@@ -515,17 +516,17 @@ export const OperationsPage: React.FC = () => {
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: 14 }}>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Planificado</div>
                 <div style={{ fontSize: 15, fontWeight: 700 }}>{formatUsd(selectedVendorBar.planned)}</div>
               </div>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Real Devengado</div>
-                <div style={{ fontSize: 15, fontWeight: 700, color: "#1d4ed8" }}>{formatUsd(selectedVendorBar.actual)}</div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: ThemeColors.brand.primary }}>{formatUsd(selectedVendorBar.actual)}</div>
               </div>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Variación</div>
-                <div style={{ fontSize: 15, fontWeight: 700, color: selectedVendorBar.variance > 0 ? "#dc2626" : "#16a34a" }}>
+                <div style={{ fontSize: 15, fontWeight: 700, color: selectedVendorBar.variance > 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main }}>
                   {formatUsd(selectedVendorBar.variance)}
                 </div>
               </div>

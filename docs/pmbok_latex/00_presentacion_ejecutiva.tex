@@ -1,0 +1,306 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{geometry}
+\geometry{left=2cm, right=2cm, top=2.5cm, bottom=2.5cm}
+\usepackage{pdflscape}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=blue,
+    urlcolor=blue,
+    citecolor=blue,
+    pdftitle={Dossier Ejecutivo y Presentación del Proyecto - Prometheus Analytics Platform},
+    pdfauthor={Analytics Engineering Team},
+}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{trees, shapes, positioning, arrows.meta, calc}
+\usepackage{caption}
+
+% Colores Corporativos
+\definecolor{primaryblue}{RGB}{0,82,136}
+\definecolor{secondaryblue}{RGB}{30,144,255}
+\definecolor{darkgray}{RGB}{64,64,64}
+\definecolor{lightgray}{RGB}{245,245,245}
+
+% Colores de Estado
+\definecolor{statusgreen}{RGB}{220,245,220}
+\definecolor{statusyellow}{RGB}{255,250,205}
+\definecolor{statusblue}{RGB}{220,235,252}
+
+% Ajuste de espaciado de columnas
+\setlength{\tabcolsep}{4pt}
+
+% Encabezado y Pie de Pagina
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{primaryblue}{\scriptsize Prometheus Analytics Platform}}
+\fancyhead[R]{\textcolor{primaryblue}{\scriptsize Dossier Ejecutivo \& Mapa de Arquitectura - PMBOK / ISO}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Titulos
+\titleformat{\section}{\Large\bfseries\color{primaryblue}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{darkgray}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{darkgray}}{\thesubsubsection}{1em}{}
+
+\begin{document}
+
+\begin{center}
+    {\Huge\bfseries\color{primaryblue} DOSSIER EJECUTIVO DEL PROYECTO}\\[0.3cm]
+    {\LARGE\bfseries\color{darkgray} (EXECUTIVE PROJECT OVERVIEW \& SYSTEM ATLAS)}\\[0.2cm]
+    {\Large\color{primaryblue} Prometheus Analytics Platform (PAP)}\\[0.2cm]
+    {\normalsize\textbf{Enterprise Infrastructure Predictive Control Tower}}\\[0.5cm]
+    \textbf{Estándares Integrados:} PMI PMBOK 8th Ed. $\bullet$ ISO 25010 $\bullet$ ISO 8000 $\bullet$ ISO 31000 $\bullet$ ISO 27001\\[0.2cm]
+    \textbf{Versión del Dossier:} 2.0 \quad | \quad \textbf{Fecha:} Noviembre 2026 \quad | \quad \textbf{Estado:} Releases R1--R3 100\% Operativos
+\end{center}
+
+\vspace{0.4cm}
+
+\begin{table}[h!]
+\centering
+\caption{Ficha técnica y control del proyecto}\label{tab:control-dossier}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|p{3.5cm}|p{5cm}|p{4.2cm}|p{2.8cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Rol}} & \textcolor{white}{\textbf{Nombre y Cargo}} & \textcolor{white}{\textbf{Área / Organización}} & \textcolor{white}{\textbf{Fecha}} \\ \hline
+\textbf{Preparado por:} & Lead Project Manager \& Solution Architect & Analytics Engineering & 25/11/2026 \\ \hline
+\textbf{Revisado por:} & Technical Director \& QA Lead & Architecture Board & 25/11/2026 \\ \hline
+\textbf{Aprobado por:} & Executive Sponsor / VP Operations & Alta Dirección & 25/11/2026 \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Resumen Ejecutivo del Proyecto}
+La \textbf{Prometheus Analytics Platform (PAP)} es una solución integral de ingeniería de datos, analítica predictiva y cuadro de mando ejecutivo (Control Tower) diseñada específicamente para la industria de infraestructura, construcción pesada y minería.
+
+\subsection{El Problema de Negocio}
+Las operaciones industriales enfrentaban tres desafíos críticos:
+\begin{enumerate}[leftmargin=1.2cm]
+    \item \textbf{Fragmentación de la Información:} Datos dispersos en más de 45 hojas de cálculo manuales, registros ERP desactualizados y telemetría de activos sin centralizar.
+    \item \textbf{Sobrecostos No Anticipados:} Desviaciones presupuestarias superiores a USD \$1.2M anuales debido a la falta de cálculo en tiempo real de Valor Ganado (EVM).
+    \item \textbf{Fallas Críticas de Maquinaria:} Paradas no programadas de maquinaria pesada por falta de modelos predictivos de degradación de componentes.
+\end{enumerate}
+
+\subsection{La Solución Desarrollada}
+PAP implementa una plataforma modular desacoplada basada en:
+\begin{itemize}[leftmargin=1.2cm]
+    \item Un \textbf{Data Warehouse Dimensional (PostgreSQL 16)} con modelos analíticos orquestados por \textbf{dbt-core 1.8} bajo esquemas Staging, Raw, Trusted y Curated.
+    \item Una \textbf{Capa de APIs REST de Alto Rendimiento (FastAPI)} con autenticación JWT, control RBAC y contratos tipados Pydantic.
+    \item Una \textbf{Interfaz Web React 18 con diseño Bento Grid}, tarjetas KPI 3D interactuables con fórmulas DAX y un Gemelo Digital multi-sensor.
+    \item Modelos de \textbf{Machine Learning (Scikit-Learn / XGBoost / MLflow)} para proyección de sobrecostos a 30, 60 y 90 días y cálculo de Vida Útil Remanente (RUL).
+\end{itemize}
+
+\subsection{Indicadores Financieros y Retorno de Inversión (ROI)}
+\begin{itemize}[leftmargin=1.2cm]
+    \item \textbf{Inversión Total Aprobada:} USD \$485,000 (incluyendo \$42,500 en reserva de contingencia y \$24,000 en reserva de gestión).
+    \item \textbf{Ahorros Anuales Proyectados:} USD \$235,000 recurrentes a partir del Año 1.
+    \item \textbf{Valor Actual Neto (VAN / NPV al 12\%):} USD \$312,450.
+    \item \textbf{Tasa Interna de Retorno (TIR / IRR):} 54.8\% (supera el costo de capital de la organización).
+    \item \textbf{Período de Recuperación (Payback):} 11.2 meses post-despliegue.
+\end{itemize}
+
+\section{Estándares Internacionales y Marcos Metodológicos}
+El proyecto se rige por un ecosistema de estándares internacionales para asegurar gobernanza rigurosa:
+
+\begin{table}[h!]
+\centering
+\caption{Matriz de estándares internacionales aplicados}\label{tab:estandares-iso}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|p{3.8cm}|p{4.2cm}|p{7.5cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Estándar / Marco}} & \textcolor{white}{\textbf{Organismo Rector}} & \textcolor{white}{\textbf{Área de Aplicación en PAP}} \\ \hline
+\textbf{PMBOK Guide (8.ª Edición)} & Project Management Institute (PMI) & Marco híbrido balanceado: 6 principios de valor, 7 dominios de desempeño y 40 procesos adaptables integrando Inteligencia Artificial (IA). \\ \hline
+\textbf{ISO/IEC 25010} & ISO / IEC & Calidad del software: rendimiento ($<$1.8s), seguridad (RBAC), usabilidad (Bento UI) y confiabilidad ($\geq 99.5\%$). \\ \hline
+\textbf{ISO 8000 / DAMA-DMBOK} & ISO / DAMA International & Calidad y gobernanza de datos: completitud, unicidad, consistencia, precisión, oportunidad y validez en dbt tests. \\ \hline
+\textbf{ISO 31000} & ISO & Gestión de riesgos: identificación, análisis cualitativo $5\times 5$, cálculo EMV de reservas y mitigación activa. \\ \hline
+\textbf{ISO/IEC 27001} & ISO / IEC & Ciberseguridad: cifrado AES-256 en reposo, TLS 1.3, hashing bcrypt y escaneo SAST en pipelines CI/CD. \\ \hline
+\textbf{IEEE 830 / ISO 29148} & IEEE / ISO & Ingeniería de requerimientos: especificación de requerimientos funcionales (FR) y no funcionales (NFR). \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Catálogo Maestro del Portafolio Documental PMBOK}
+Todos los planes y artefactos oficiales se encuentran compilados y versionados en \texttt{docs/pmbok\_latex/}:
+
+\begin{longtable}{|p{1.2cm}|p{4.8cm}|p{3.5cm}|>{\centering\arraybackslash}p{1.5cm}|p{4.2cm}|}
+\caption{Índice maestro de documentos PMBOK del proyecto}\label{tab:catalogo-pmbok}\\
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Cód.}} & \textcolor{white}{\textbf{Documento Oficial}} & \textcolor{white}{\textbf{Estándar Clave}} & \textcolor{white}{\textbf{Págs.}} & \textcolor{white}{\textbf{Contenido / Entregable Principal}} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Cód.}} & \textcolor{white}{\textbf{Documento Oficial}} & \textcolor{white}{\textbf{Estándar Clave}} & \textcolor{white}{\textbf{Págs.}} & \textcolor{white}{\textbf{Contenido / Entregable Principal}} \\ \hline
+\endhead
+\hline
+\endfoot
+\textbf{00} & \textbf{Dossier Ejecutivo}\newline{\scriptsize\texttt{00\_presentacion\_ejecutiva.tex}} & PMBOK 8th / ISOs & 7 págs & Resumen ejecutivo, ROI, arquitectura y mapa integral de gobernanza. \\ \hline
+\textbf{01} & \textbf{Project Charter}\newline{\scriptsize\texttt{01\_project\_charter.tex}} & PMBOK 8th (Inicio) & 26 págs & Acta de Inicio, Stakeholders, Cronograma Gantt TikZ, Presupuesto y Supuestos. \\ \hline
+\textbf{02} & \textbf{Business Case}\newline{\scriptsize\texttt{02\_business\_case.tex}} & PMBOK 8th (Valor) & 8 págs & Justificación económica, VAN (\$312k), TIR (54.8\%), Payback (11.2m) y análisis de opciones. \\ \hline
+\textbf{03} & \textbf{Gestión Requerimientos}\newline{\scriptsize\texttt{03\_plan\_gestion\_req.tex}} & IEEE 830 / ISO 29148 & 4 págs & Catálogo FR-001/070, NFR, priorización MoSCoW y Matriz de Trazabilidad (RTM). \\ \hline
+\textbf{04} & \textbf{Declaración de Alcance}\newline{\scriptsize\texttt{04\_declaracion\_alcance.tex}} & PMBOK 8th (Entrega) & 4 págs & Project Scope Statement, entregables principales, criterios de aceptación y exclusiones. \\ \hline
+\textbf{05} & \textbf{Diccionario de la EDT}\newline{\scriptsize\texttt{05\_diccionario\_edt.tex}} & PMBOK 8th (WBS/EDT) & 7 págs & Diagrama WBS jerárquico TikZ (8 paquetes de nivel 2) y fichas detalladas de trabajo. \\ \hline
+\textbf{06} & \textbf{Gestión de Calidad}\newline{\scriptsize\texttt{06\_plan\_gestion\_calidad.tex}} & ISO 25010 / ISO 8000 & 4 págs & 6 dimensiones de datos, Data Quality Gates, pirámide de testing (pytest $\ge 80\%$) y DoD. \\ \hline
+\textbf{07} & \textbf{Gestión de Riesgos}\newline{\scriptsize\texttt{07\_gestion\_de\_riesgos.tex}} & PMBOK 8th / ISO 31000 & 10 págs & Árbol RBS TikZ, matriz $5\times 5$, reservas EMV (\$42.5k) y Risk Register (R-001/009, O-001/002). \\ \hline
+\textbf{08} & \textbf{Gestión de Recursos}\newline{\scriptsize\texttt{08\_plan\_gestion\_recursos.tex}} & PMBOK 8th (Equipos) & 4 págs & Roles del Squad, Skills Matrix, Staffing ramp-up, Team Charter y plan de capacitación. \\ \hline
+\textbf{09} & \textbf{Gestión Adquisiciones}\newline{\scriptsize\texttt{09\_plan\_gestion\_adq.tex}} & PMBOK 8th (Adquisiciones) & 4 págs & Análisis Make-or-Buy, catálogo cloud AWS RDS/Fargate, contratos FFP/T\&M y matriz SLA. \\ \hline
+\end{longtable}
+
+\section{Estado Actual de Desarrollo y Servicios en Ejecución}
+A la fecha, el proyecto ha completado con éxito los \textbf{Releases R1 a R3}, contando con una arquitectura 100\% funcional verificada en el código fuente:
+
+\begin{table}[h!]
+\centering
+\caption{Servicios operativos activos y topología de puertos}\label{tab:servicios-activos}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|>{\centering\arraybackslash}p{1.5cm}|p{3.2cm}|p{3.8cm}|p{4.2cm}|>{\centering\arraybackslash}p{2.3cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Puerto}} & \textcolor{white}{\textbf{Servicio}} & \textcolor{white}{\textbf{Tecnología / Runtime}} & \textcolor{white}{\textbf{Funcionalidad Operativa}} & \textcolor{white}{\textbf{Estado}} \\ \hline
+\textbf{5432} & Data Warehouse & PostgreSQL 16 (\texttt{analytics\_db}) & Esquemas \texttt{staging}, \texttt{raw}, \texttt{curated}, \texttt{app}, \texttt{audit} & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
+\textbf{8000} & Source APIs & FastAPI + Uvicorn & 6 simuladores: SCADA, ERP, CMMS, P6, HR, Procura & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
+\textbf{8001} & Core Backend API & FastAPI + SQLAlchemy & 8 routers: Auth, Analytics, Digital Twin, ML, ETL & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
+\textbf{5173} & Frontend Web & React 18 + TS + Vite & 9 Vistas Bento Grid, KPI Cards 3D, Recharts, Modales & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
+\textbf{8080} & dbt Docs \& DAG & dbt-core 1.8 + dbt-postgres & Catálogo de metadatos y linaje de datos interactivo & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
+\textbf{8501} & Streamlit Demo & Streamlit + Plotly & Dashboard analítico de exploración y validación & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Grado de Avance por Fases del Proyecto}
+\begin{itemize}[leftmargin=1.2cm]
+    \item \textbf{Fase 1: Ingesta y Conectores (R1):} \textbf{100\% Completado.} Conectores batch y micro-batch operativos para telemetría IoT, ERP contable y hojas de cálculo con validación de esquemas.
+    \item \textbf{Fase 2: Data Warehouse Dimensional dbt (R2):} \textbf{100\% Completado.} Modelo estrella implementado con tablas de hechos (\texttt{fct\_project\_costs}, \texttt{fct\_equipment\_telemetry}) y dimensiones SCD Tipo 2.
+    \item \textbf{Fase 3: Analítica Avanzada, Machine Learning y UI (R3):} \textbf{100\% Completado.} Vistas Bento Grid, autenticación JWT con roles RBAC, gemelo digital y modelos predictivos de sobrecostos.
+    \item \textbf{Fase 4: Pruebas E2E, Hardening y Despliegue Cloud (R4):} \textbf{En Planificación / Ejecución.} Pruebas de penetración (PenTest), migración a AWS RDS Fargate y plan de contingencia.
+\end{itemize}
+
+\section{Estructura del Repositorio y Scripts Críticos}
+El repositorio sigue una arquitectura de monorepo modular estructurado:
+
+\begin{table}[h!]
+\centering
+\caption{Estructura de directorios principales}\label{tab:estructura-carpetas}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|p{3.5cm}|p{4.2cm}|p{7.5cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Directorio}} & \textcolor{white}{\textbf{Tecnología Primaria}} & \textcolor{white}{\textbf{Descripción y Contenido Clave}} \\ \hline
+\texttt{backend/} & Python 3.11 / FastAPI & Núcleo de la API REST, autenticación JWT, conexión SQLAlchemy y routers de negocio. \\ \hline
+\texttt{frontend/} & React 18 / TypeScript / Vite & Interfaz web responsiva con Bento Grid, 9 vistas de negocio y componentes Recharts. \\ \hline
+\texttt{dbt/} & dbt-core 1.8 / SQL & Modelos de transformación dimensional, pruebas de calidad y linaje acíclico DAG. \\ \hline
+\texttt{etl/}, \texttt{ingestion/} & Python / Pandas / Requests & Orquestación de pipelines ETL, extracción de fuentes industriales y staging. \\ \hline
+\texttt{connectors/} & Python OOP & Conectores especializados para APIs ERP, SCADA IoT y hojas de cálculo. \\ \hline
+\texttt{source\_apis/} & FastAPI & Microservicios simuladores de las 6 fuentes de datos industriales (puerto 8000). \\ \hline
+\texttt{ml/} & Scikit-Learn / MLflow & Algoritmos de pronóstico de costos de proyectos y cálculo de RUL de maquinaria. \\ \hline
+\texttt{analytics/} & Streamlit / Plotly & Aplicación analítica complementaria para exploración rápida de datos (puerto 8501). \\ \hline
+\texttt{observability/} & Prometheus / Grafana & Archivos de configuración de métricas APM y reglas de alerta de infraestructura. \\ \hline
+\texttt{docs/pmbok\_latex/} & LaTeX / TikZ / PDF & Portafolio documental completo PMBOK e ISO compilado en alta calidad. \\ \hline
+\texttt{tests/} & Pytest / Testcontainers & Suite de pruebas unitarias, integración de APIs y compuertas de calidad. \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Scripts Operativos y de Despliegue Clave}
+\begin{itemize}[leftmargin=1.2cm]
+    \item \textbf{\texttt{run\_demo.sh}:} Script bash maestro que orquesta la verificación y arranque secuencial de los 6 servicios en segundo plano con validación de endpoints \texttt{/health}.
+    \item \textbf{\texttt{docker-compose.yml}:} Configuración multicontenedor para despliegue aislado de PostgreSQL, backend, frontend, Prometheus y simuladores.
+    \item \textbf{\texttt{requirements.txt}:} Dependencias Python congeladas garantizando reproducibilidad en entornos de desarrollo y producción.
+\end{itemize}
+
+\newpage
+\begin{landscape}
+\section{Flujo de Funcionamiento de Extremo a Extremo (System Runtime Workflow)}
+El siguiente diagrama detalla el flujo de datos desde los sistemas fuente de origen hasta la capa de visualización ejecutiva:
+
+\vspace{0.3cm}
+\begin{center}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\begin{tikzpicture}[
+    node distance=1.6cm and 1.8cm,
+    font=\small,
+    source/.style={rectangle, draw=darkgray, fill=lightgray, text=black, rounded corners, minimum width=3.4cm, minimum height=1.1cm, align=center, font=\scriptsize\bfseries},
+    service/.style={rectangle, draw=primaryblue, fill=primaryblue!15, text=primaryblue, rounded corners, minimum width=3.5cm, minimum height=1.1cm, align=center, font=\scriptsize\bfseries},
+    dwlayer/.style={cylinder, shape border rotate=90, draw=secondaryblue, fill=secondaryblue!15, text=black, minimum width=2.8cm, minimum height=1.2cm, aspect=0.25, align=center, font=\scriptsize},
+    applayer/.style={rectangle, draw=primaryblue, fill=primaryblue, text=white, rounded corners, minimum width=3.8cm, minimum height=1.2cm, align=center, font=\scriptsize\bfseries},
+    flowline/.style={draw=primaryblue, -{Stealth[scale=1.1]}, thick}
+]
+
+% 1. Fuentes Industriales
+\node[source] (sources) {FUENTES INDUSTRIALES\\$\bullet$ SCADA / IoT Telemetría\\$\bullet$ ERP Costos \& Finanzas\\$\bullet$ CMMS Mantenimiento Maq.\\$\bullet$ Primavera P6 Cronogramas};
+
+% 2. Conectores & Ingestión
+\node[service, right=of sources] (ingest) {CAPA DE INGESTIÓN\\(Connectors / Ingest Service)\\$\bullet$ Validación Pydantic\\$\bullet$ Hashes Deduplicación\\$\bullet$ Control de Tiempos};
+
+% 3. DW Staging / Raw
+\node[dwlayer, right=of ingest] (rawdw) {POSTGRESQL 16\\Esquemas: \texttt{staging / raw}\\Payloads originales\\Auditoría MD5};
+
+% 4. dbt Transformation / Trusted & Curated
+\node[service, right=of rawdw] (dbtrans) {TRANSFORMACIÓN DBT\\(dbt-core 1.8)\\$\bullet$ dbt tests \& linaje DAG\\$\bullet$ Esquema \texttt{trusted}\\$\bullet$ Star Schema \texttt{curated}};
+
+% 5. Capa Backend & ML
+\node[applayer, below=2cm of dbtrans] (backend) {CORE REST API (FastAPI)\\Puerto 8001\\$\bullet$ JWT Auth \& RBAC\\$\bullet$ Modelos ML (Costos / RUL)\\$\bullet$ Caché Redis / SQLAlchemy};
+
+% 6. Capa de Presentación
+\node[applayer, left=of backend] (frontend) {APP WEB REACT 18 + TS\\Puerto 5173\\$\bullet$ Bento Grid UI Layout\\$\bullet$ 3D Flip KPI Cards\\$\bullet$ Gemelo Digital Multi-Sensor};
+
+% 7. BI & MLflow
+\node[service, left=of frontend] (biexec) {CONSUMO ANALÍTICO\\$\bullet$ dbt Docs (Puerto 8080)\\$\bullet$ Streamlit Demo (Port 8501)\\$\bullet$ Tracking MLflow};
+
+% Conexiones de flujo
+\draw[flowline] (sources) -- node[above, font=\tiny] {REST / JSON} (ingest);
+\draw[flowline] (ingest) -- node[above, font=\tiny] {Batch / Insert} (rawdw);
+\draw[flowline] (rawdw) -- node[above, font=\tiny] {SQL / DAG} (dbtrans);
+\draw[flowline] (dbtrans) -- node[right, font=\tiny] {SQL Marts} (backend);
+\draw[flowline] (backend) -- node[above, font=\tiny] {HTTPS / JSON} (frontend);
+\draw[flowline] (frontend) -- node[above, font=\tiny] {Insights} (biexec);
+
+% Línea de Auditoría inferior
+\draw[draw=darkgray, dashed, thick, -{Stealth}] (ingest.south) -- ++(0,-0.6) -| node[pos=0.25, below, font=\tiny] {Logs de Auditoría (\texttt{audit.pipeline\_logs})} (backend.north);
+
+\end{tikzpicture}
+\end{center}
+\end{landscape}
+
+\section{Conclusiones y Recomendaciones de Gobernanza}
+La \textbf{Prometheus Analytics Platform} se encuentra en un estado óptimo de madurez técnica, documental y operativa:
+\begin{enumerate}[leftmargin=1.2cm]
+    \item \textbf{Alineación Metodológica Completa:} Todo el ciclo de vida del proyecto cuenta con respaldo documental riguroso en estándares PMI / PMBOK 8.ª Ed. y normas ISO (25010, 8000, 31000, 27001).
+    \item \textbf{Código Fuente Verificado:} Los 6 servicios clave operan de manera coordinada bajo scripts automatizados (\texttt{run\_demo.sh}), con compuertas de calidad integradas.
+    \item \textbf{Próximos Pasos Prioritarios:} Ejecución formal de las pruebas de penetración (PenTest), homologación UAT con los directores de obra y orquestación del pase a infraestructura cloud productiva.
+\end{enumerate}
+
+\vspace{1.5cm}
+\noindent
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}ccc}
+\begin{minipage}{5cm}
+    \centering
+    \rule{4.8cm}{0.4pt}\\[0.25cm]
+    \textbf{Firma del Project Manager}\\[0.1cm]
+    {\small Lead Project Manager -- PAP}
+\end{minipage}
+&
+\begin{minipage}{5cm}
+    \centering
+    \rule{4.8cm}{0.4pt}\\[0.25cm]
+    \textbf{Firma del Arquitecto Líder}\\[0.1cm]
+    {\small Solution Architect \& Tech Lead}
+\end{minipage}
+&
+\begin{minipage}{5cm}
+    \centering
+    \rule{4.8cm}{0.4pt}\\[0.25cm]
+    \textbf{Firma del Patrocinador}\\[0.1cm]
+    {\small VP Operations \& Sponsor}
+\end{minipage}
+\end{tabular*}
+
+\end{document}

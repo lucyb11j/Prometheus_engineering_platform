@@ -24,13 +24,7 @@ import { RoleGuard } from "../components/ui/RoleGuard";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { ExecutiveSummaryOut, PortfolioTrendsOut, ProjectDashboardOut } from "../types/api";
 import { formatCompactUsd, formatUsd } from "../utils/format";
-
-const RISK_COLORS: Record<string, string> = {
-  Critical: "#dc2626",
-  High: "#ea580c",
-  Medium: "#eab308",
-  Low: "#16a34a",
-};
+import { ThemeColors, RISK_COLORS, getSpiColor } from "../theme";
 
 export const DashboardPage: React.FC = () => {
   const [summary, setSummary] = useState<ExecutiveSummaryOut | null>(null);
@@ -135,7 +129,7 @@ export const DashboardPage: React.FC = () => {
       key: "spi",
       header: "SPI (Plazo)",
       render: (r) => (
-        <span style={{ fontWeight: 600, color: r.avg_spi >= 0.95 ? "#16a34a" : r.avg_spi >= 0.85 ? "#ea580c" : "#dc2626" }}>
+        <span style={{ fontWeight: 600, color: getSpiColor(r.avg_spi) }}>
           {r.avg_spi.toFixed(2)}
         </span>
       ),
@@ -201,9 +195,9 @@ export const DashboardPage: React.FC = () => {
             tone={healthCounts.critical > healthCounts.onTrack ? "danger" : "success"}
             backTitle="Desglose por Estado"
             backDetails={[
-              { label: "En Meta (On Track)", value: `${healthCounts.onTrack} proyectos`, color: "#16a34a" },
-              { label: "Observados (At Risk)", value: `${healthCounts.atRisk} proyectos`, color: "#ea580c" },
-              { label: "Críticos (Critical)", value: `${healthCounts.critical} proyectos`, color: "#dc2626" },
+              { label: "En Meta (On Track)", value: `${healthCounts.onTrack} proyectos`, color: ThemeColors.status.success.main },
+              { label: "Observados (At Risk)", value: `${healthCounts.atRisk} proyectos`, color: ThemeColors.status.warning.main },
+              { label: "Críticos (Critical)", value: `${healthCounts.critical} proyectos`, color: ThemeColors.status.danger.main },
             ]}
             backFormula="SWITCH(TRUE(), [SPI]>=0.95, 'On Track', [SPI]>=0.85, 'At Risk', 'Critical')"
           />
@@ -228,8 +222,8 @@ export const DashboardPage: React.FC = () => {
             backTitle="Variación Financiera"
             backDetails={[
               { label: "Costo Planificado (PV)", value: formatUsd(summary.total_planned_cost) },
-              { label: "Costo Real (AC)", value: formatUsd(summary.total_actual_cost), color: "#1d4ed8" },
-              { label: "Desvío Neto (AC - PV)", value: formatUsd(summary.total_actual_cost - summary.total_planned_cost), color: costDeltaPct > 0 ? "#dc2626" : "#16a34a" },
+              { label: "Costo Real (AC)", value: formatUsd(summary.total_actual_cost), color: ThemeColors.brand.primary },
+              { label: "Desvío Neto (AC - PV)", value: formatUsd(summary.total_actual_cost - summary.total_planned_cost), color: costDeltaPct > 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main },
             ]}
             backFormula="[Cost Variance (CV)] = [Earned Value] - [Actual Cost]"
           />
@@ -246,8 +240,8 @@ export const DashboardPage: React.FC = () => {
             tone={summary.avg_spi >= 0.95 ? "success" : summary.avg_spi >= 0.85 ? "warning" : "danger"}
             backTitle="Eficiencia EVM"
             backDetails={[
-              { label: "SPI (Schedule Perf.)", value: summary.avg_spi.toFixed(2), color: summary.avg_spi >= 0.95 ? "#16a34a" : "#dc2626" },
-              { label: "CPI (Cost Perf.)", value: globalCpi.toFixed(2), color: globalCpi >= 1 ? "#16a34a" : "#ea580c" },
+              { label: "SPI (Schedule Perf.)", value: summary.avg_spi.toFixed(2), color: summary.avg_spi >= 0.95 ? ThemeColors.status.success.main : ThemeColors.status.danger.main },
+              { label: "CPI (Cost Perf.)", value: globalCpi.toFixed(2), color: globalCpi >= 1 ? ThemeColors.status.success.main : ThemeColors.status.warning.main },
               { label: "Avance Promedio", value: `${(projects.reduce((a, b) => a + b.latest_actual_progress, 0) / (projects.length || 1)).toFixed(1)}%` },
             ]}
             backFormula="[SPI] = DIVIDE([EV], [PV]) | [CPI] = DIVIDE([EV], [AC])"
@@ -275,22 +269,22 @@ export const DashboardPage: React.FC = () => {
           style={{
             marginBottom: 18,
             padding: "12px 18px",
-            background: "linear-gradient(90deg, #f8fafc 0%, #f1f5f9 100%)",
+            background: `linear-gradient(90deg, ${ThemeColors.surface.muted} 0%, ${ThemeColors.surface.bg} 100%)`,
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
             flexWrap: "wrap",
             gap: 14,
-            borderLeft: "4px solid #2563eb",
+            borderLeft: `4px solid ${ThemeColors.brand.primaryMuted}`,
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <TrendingUp size={20} color="#2563eb" />
+            <TrendingUp size={20} color={ThemeColors.brand.primaryMuted} />
             <div>
               <strong style={{ fontSize: 13 }}>Diagnóstico de Tendencia EVM (Último Período {evmTrendMetrics.lastPeriod}):</strong>
               <span style={{ fontSize: 13, color: "var(--text-muted)", marginLeft: 6 }}>
                 Variación del período: <strong>{formatUsd(evmTrendMetrics.currentVariance)}</strong> · Crecimiento mensual del gasto:{" "}
-                <strong style={{ color: evmTrendMetrics.costGrowthMoM > 0 ? "#dc2626" : "#16a34a" }}>
+                <strong style={{ color: evmTrendMetrics.costGrowthMoM > 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main }}>
                   {evmTrendMetrics.costGrowthMoM >= 0 ? "+" : ""}
                   {evmTrendMetrics.costGrowthMoM.toFixed(1)}% MoM
                 </strong>
@@ -299,13 +293,13 @@ export const DashboardPage: React.FC = () => {
           </div>
           <div style={{ display: "flex", gap: 14, fontSize: 12 }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-              <CheckCircle2 size={13} color="#16a34a" /> <strong>{healthCounts.onTrack}</strong> En meta
+              <CheckCircle2 size={13} color={ThemeColors.status.success.main} /> <strong>{healthCounts.onTrack}</strong> En meta
             </span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-              <AlertTriangle size={13} color="#ea580c" /> <strong>{healthCounts.atRisk}</strong> Observados
+              <AlertTriangle size={13} color={ThemeColors.status.warning.main} /> <strong>{healthCounts.atRisk}</strong> Observados
             </span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-              <AlertTriangle size={13} color="#dc2626" /> <strong>{healthCounts.critical}</strong> Críticos
+              <AlertTriangle size={13} color={ThemeColors.status.danger.main} /> <strong>{healthCounts.critical}</strong> Críticos
             </span>
           </div>
         </div>
@@ -329,7 +323,7 @@ export const DashboardPage: React.FC = () => {
                 }}
                 style={{ cursor: "pointer" }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                 <XAxis dataKey="project_id" tick={{ fontSize: 11 }} />
                 <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                 <Tooltip
@@ -340,8 +334,8 @@ export const DashboardPage: React.FC = () => {
                   }}
                 />
                 <Legend />
-                <Bar dataKey="budget" name="Presupuesto" fill="#93c5fd" radius={[5, 5, 0, 0]} />
-                <Bar dataKey="total_actual_cost" name="Costo Real" fill="#1d4ed8" radius={[5, 5, 0, 0]} />
+                <Bar dataKey="budget" name="Presupuesto" fill={ThemeColors.charts.budget} radius={[5, 5, 0, 0]} />
+                <Bar dataKey="total_actual_cost" name="Costo Real" fill={ThemeColors.charts.actualAlt} radius={[5, 5, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -355,21 +349,21 @@ export const DashboardPage: React.FC = () => {
                 <AreaChart data={trends.monthly_costs}>
                   <defs>
                     <linearGradient id="gradPlan" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#2563eb" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="#2563eb" stopOpacity={0} />
+                      <stop offset="5%" stopColor={ThemeColors.charts.planned} stopOpacity={0.28} />
+                      <stop offset="95%" stopColor={ThemeColors.charts.planned} stopOpacity={0} />
                     </linearGradient>
                     <linearGradient id="gradActual" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#dc2626" stopOpacity={0.25} />
-                      <stop offset="95%" stopColor="#dc2626" stopOpacity={0} />
+                      <stop offset="5%" stopColor={ThemeColors.charts.actual} stopOpacity={0.25} />
+                      <stop offset="95%" stopColor={ThemeColors.charts.actual} stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                   <XAxis dataKey="period" tick={{ fontSize: 11 }} />
                   <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(val, name) => [formatUsd(Number(val ?? 0)), name]} />
                   <Legend />
-                  <Area type="monotone" dataKey="planned_cost" name="Costo Planificado" stroke="#2563eb" strokeWidth={2} fill="url(#gradPlan)" />
-                  <Area type="monotone" dataKey="actual_cost" name="Costo Real" stroke="#dc2626" strokeWidth={2} fill="url(#gradActual)" />
+                  <Area type="monotone" dataKey="planned_cost" name="Costo Planificado" stroke={ThemeColors.charts.planned} strokeWidth={2} fill="url(#gradPlan)" />
+                  <Area type="monotone" dataKey="actual_cost" name="Costo Real" stroke={ThemeColors.charts.actual} strokeWidth={2} fill="url(#gradActual)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -382,13 +376,13 @@ export const DashboardPage: React.FC = () => {
             <div style={{ width: "100%", height: 255 }}>
               <ResponsiveContainer>
                 <BarChart data={trends.cost_by_type} layout="vertical">
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} horizontal={false} />
                   <XAxis type="number" tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                   <YAxis type="category" dataKey="project_type" width={105} tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(val, name) => [formatUsd(Number(val ?? 0)), name]} />
                   <Legend />
-                  <Bar dataKey="budget" name="Presupuesto" fill="#bfdbfe" radius={[0, 4, 4, 0]} />
-                  <Bar dataKey="actual_cost" name="Gasto Real" fill="#0f766e" radius={[0, 4, 4, 0]} />
+                  <Bar dataKey="budget" name="Presupuesto" fill={ThemeColors.charts.budget} radius={[0, 4, 4, 0]} />
+                  <Bar dataKey="actual_cost" name="Gasto Real" fill={ThemeColors.brand.teal} radius={[0, 4, 4, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -414,7 +408,7 @@ export const DashboardPage: React.FC = () => {
                     label={({ name, percent }: { name?: string; percent?: number }) => `${name || ""} ${((percent || 0) * 100).toFixed(0)}%`}
                   >
                     {trends.risk_distribution.map((entry) => (
-                      <Cell key={entry.level} fill={RISK_COLORS[entry.level] || "#64748b"} />
+                      <Cell key={entry.level} fill={RISK_COLORS[entry.level] || ThemeColors.status.neutral.main} />
                     ))}
                   </Pie>
                   <Tooltip formatter={(val, name) => [`${val} riesgos`, `Nivel ${name}`]} />
@@ -462,19 +456,19 @@ export const DashboardPage: React.FC = () => {
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10, marginBottom: 14 }}>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Presupuesto Base</div>
                 <div style={{ fontSize: 16, fontWeight: 700 }}>{formatUsd(selectedBarProject.budget)}</div>
               </div>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Costo Real Acumulado</div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: "#1d4ed8" }}>{formatUsd(selectedBarProject.total_actual_cost)}</div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: ThemeColors.brand.primary }}>{formatUsd(selectedBarProject.total_actual_cost)}</div>
               </div>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Índice SPI (Cronograma)</div>
                 <div style={{ fontSize: 16, fontWeight: 700 }}>{selectedBarProject.avg_spi.toFixed(2)}</div>
               </div>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Avance Físico Actual</div>
                 <div style={{ fontSize: 16, fontWeight: 700 }}>{selectedBarProject.latest_actual_progress.toFixed(1)}%</div>
               </div>

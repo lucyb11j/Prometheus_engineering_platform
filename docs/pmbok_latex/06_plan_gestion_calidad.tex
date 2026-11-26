@@ -1,0 +1,202 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{geometry}
+\geometry{left=2cm, right=2cm, top=2.5cm, bottom=2.5cm}
+\usepackage{pdflscape}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=blue,
+    urlcolor=blue,
+    citecolor=blue,
+    pdftitle={Plan de Gestión de Calidad - Prometheus Analytics Platform},
+    pdfauthor={Analytics Engineering Team},
+}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{trees, shapes, positioning, arrows.meta, calc}
+\usepackage{caption}
+
+% Colores Corporativos
+\definecolor{primaryblue}{RGB}{0,82,136}
+\definecolor{secondaryblue}{RGB}{30,144,255}
+\definecolor{darkgray}{RGB}{64,64,64}
+\definecolor{lightgray}{RGB}{245,245,245}
+
+% Ajuste de espaciado de columnas
+\setlength{\tabcolsep}{4pt}
+
+% Encabezado y Pie de Pagina
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{primaryblue}{\scriptsize Prometheus Analytics Platform}}
+\fancyhead[R]{\textcolor{primaryblue}{\scriptsize Plan de Gestión de Calidad - PMBOK}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Titulos
+\titleformat{\section}{\Large\bfseries\color{primaryblue}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{darkgray}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{darkgray}}{\thesubsubsection}{1em}{}
+
+\begin{document}
+
+\begin{center}
+    {\Huge\bfseries\color{primaryblue} PLAN DE GESTIÓN DE CALIDAD}\\[0.3cm]
+    {\LARGE\bfseries\color{darkgray} (QUALITY MANAGEMENT \& DATA GOVERNANCE PLAN)}\\[0.2cm]
+    {\Large\color{primaryblue} Prometheus Analytics Platform (PAP)}\\[0.5cm]
+    \textbf{Estándares:} PMI / PMBOK 8th Edition (Principio Calidad Embebida) \& ISO/IEC 25010 \& ISO 8000\\[0.2cm]
+    \textbf{Versión:} 1.0 \quad | \quad \textbf{Fecha:} Noviembre 2026
+\end{center}
+
+\vspace{0.5cm}
+
+\begin{table}[h!]
+\centering
+\caption{Control del documento}\label{tab:control-documento}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|p{3.5cm}|p{5cm}|p{4.2cm}|p{2.8cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Rol}} & \textcolor{white}{\textbf{Nombre y Cargo}} & \textcolor{white}{\textbf{Área / Organización}} & \textcolor{white}{\textbf{Fecha}} \\ \hline
+\textbf{Preparado por:} & Quality Assurance \& Data Quality Lead & QA \& Architecture Board & 04/11/2026 \\ \hline
+\textbf{Revisado por:} & Lead Data Engineer \& Tech Lead & Analytics Engineering & 06/11/2026 \\ \hline
+\textbf{Aprobado por:} & Project Manager \& Product Owner & PMO / Business Stakeholders & 08/11/2026 \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Propósito y Objetivos de Calidad}
+El presente Plan de Gestión de Calidad establece el marco metodológico, las métricas de control, las actividades de aseguramiento (QA), los puntos de control de calidad (QC) y los criterios de aceptación aplicables a la \textbf{Prometheus Analytics Platform (PAP)}.
+
+El objetivo central es garantizar que los modelos de datos, las transformaciones dbt, los modelos predictivos de Machine Learning, las APIs backend y los cuadros de mando interactivos cumplan con los niveles de servicio (SLAs), precisión analítica y robustez operativa exigidos por las unidades operativas de construcción y minería.
+
+\section{Estándares y Dimensiones de Calidad}
+La estrategia de calidad se fundamenta en la combinación de dos marcos internacionales adaptados al ciclo DataOps / DevSecOps:
+\begin{enumerate}[leftmargin=1.2cm]
+    \item \textbf{ISO/IEC 25010 (Calidad del Producto Software):} Evaluación de funcionalidad, rendimiento, compatibilidad, usabilidad, confiabilidad, seguridad y mantenibilidad.
+    \item \textbf{ISO 8000 / DAMA-DMBOK (Calidad de Datos):} Verificación rigurosa de las 6 dimensiones clave de datos empresariales:
+    \begin{itemize}[leftmargin=0.8cm]
+        \item \textbf{Completitud:} Cero campos nulos obligatorios en identificadores de obra, equipos CMMS y montos contables.
+        \item \textbf{Exactitud y Precisión:} Concordancia milimétrica entre horas máquina reportadas por telemetría IoT y facturas de combustible.
+        \item \textbf{Unicidad y Deduplicación:} Eliminación estricta de registros duplicados en el ingestion pipeline mediante hashes deterministas de transacción.
+        \item \textbf{Consistencia e Integridad Referencial:} Toda dimensión (proyecto, contratista, activo) debe existir en el esquema curated antes de registrar hechos.
+        \item \textbf{Oportunidad (Frescura / Freshness):} Datos de avance diario disponibles en el Data Warehouse antes de las 06:00 AM de cada jornada operativa.
+        \item \textbf{Validez de Esquemas:} Validación estricta con Pydantic y Great Expectations de tipos de datos, rangos numéricos y formatos de fecha ISO-8601.
+    \end{itemize}
+\end{enumerate}
+
+\section{Puntos de Control de Calidad en el Pipeline (Data Quality Gates)}
+Para evitar la propagación de datos corruptos hacia las capas analíticas, se establecen compuertas automatizadas de inspección en la arquitectura:
+
+\begin{table}[h!]
+\centering
+\caption{Compuertas de calidad en el pipeline de datos}\label{tab:quality-gates}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|p{2.5cm}|p{3.5cm}|p{5cm}|p{4.5cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Capa}} & \textcolor{white}{\textbf{Herramienta / Mecanismo}} & \textcolor{white}{\textbf{Criterio de Validación}} & \textcolor{white}{\textbf{Acción ante Fallo}} \\ \hline
+\textbf{Ingestión (API)} & Schemas Pydantic / FastAPI & Contratos JSON estrictos, validación de headers y tokens. & HTTP 422 Unprocessable Entity; log en schema audit. \\ \hline
+\textbf{Staging / Raw} & Python Validator / Hashes & Detección de payloads truncados y verificación de integridad MD5/SHA. & Rechazo inmediato a cola DLQ (Dead Letter Queue). \\ \hline
+\textbf{Trusted} & dbt tests / Great Expectations & Verificación de no-nulos, unicidad y foreign keys en esquemas normalizados. & Bloqueo de carga a tablas de hechos; alerta Slack/PagerDuty. \\ \hline
+\textbf{Curated / Marts} & SQL Business Rules & Coherencia contable: Costo Real $\leq$ 300\% de presupuesto base sin flag. & Cuarentena en tabla \texttt{audit.quarantine\_records}. \\ \hline
+\textbf{Machine Learning} & MLflow Evaluation & Métrica de error de pronóstico: RMSE $<$ 5\% y MAPE $<$ 10\%. & Modelo no promovido a producción; fallback al baseline. \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Pirámide y Niveles de Pruebas de Software}
+El aseguramiento de calidad de software implementa la metodología \textit{Shift-Left Testing} mediante la pirámide de pruebas automatizadas:
+
+\begin{itemize}[leftmargin=1.2cm]
+    \item \textbf{Pruebas Unitarias (Backend y ETL):} Cobertura mínima del \textbf{80\%} auditada con \texttt{pytest-cov}. Pruebas de funciones matemáticas, transformaciones puras y cálculo de variaciones EVM.
+    \item \textbf{Pruebas de Integración (APIs y Repositorios):} Validación de endpoints FastAPI contra una instancia efímera de PostgreSQL 16 vía Testcontainers.
+    \item \textbf{Pruebas de Regresión y Linaje dbt:} Ejecución diaria del comando \texttt{dbt test --select marts} para validar integridad relacional de tablas dimensionales.
+    \item \textbf{Pruebas de Interfaz de Usuario (E2E / Frontend):} Pruebas automatizadas en React con Playwright/Cypress simulando autenticación, filtros de proyectos y navegación Bento Grid.
+    \item \textbf{Pruebas de Carga y Rendimiento:} Pruebas de estrés con k6/Locust simulando 150 usuarios concurrentes para verificar el SLA de respuesta $<$ 1.8 segundos en el percentil 95.
+    \item \textbf{Pruebas de Ciberseguridad (SAST / DAST):} Escaneo automatizado de vulnerabilidades en CI/CD con SonarQube, Trivy (imágenes Docker) y Bandit.
+\end{itemize}
+
+\section{Métricas e Indicadores de Calidad (QA/QC)}
+El desempeño del sistema se mide a través del siguiente cuadro de mando de calidad:
+
+\begin{table}[h!]
+\centering
+\caption{Métricas clave de calidad del proyecto}\label{tab:metricas-calidad}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|p{4.5cm}|>{\centering\arraybackslash}p{2.5cm}|>{\centering\arraybackslash}p{2.5cm}|p{5.5cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Métrica de Calidad}} & \textcolor{white}{\textbf{Meta Objetivo}} & \textcolor{white}{\textbf{Frecuencia}} & \textcolor{white}{\textbf{Mecanismo de Monitoreo}} \\ \hline
+Cobertura de Código Backend & $\geq 80\%$ & Cada Pull Request & CI/CD Pipeline (GitHub Actions / GitLab CI) \\ \hline
+Tasa de Registros Rechazados & $< 1.5\%$ & Diaria / Batch & Dashboard de auditoría dbt (\texttt{audit.pipeline\_logs}) \\ \hline
+Latencia de Consulta BI (P95) & $< 1.8$ s & Continua & Prometheus + Grafana APM \\ \hline
+Disponibilidad de la Plataforma & $\geq 99.5\%$ & Mensual & Uptime Kuma / AWS CloudWatch \\ \hline
+Tiempo Medio de Recuperación (MTTR) & $< 60$ min & Por Incidente & Registro de incidentes Jira Service Management \\ \hline
+Precisión de Pronóstico Costos & MAPE $< 10\%$ & Quincenal & Tablero de evaluación de modelos en MLflow \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Criterios de Aceptación y Definición de Hecho (Definition of Done - DoD)}
+Ningún entregable, modelo analítico o funcionalidad frontend se considerará finalizado ni apto para pase a producción sin cumplir la siguiente lista de verificación:
+
+\begin{enumerate}[leftmargin=1.2cm]
+    \item \textbf{Para Pipelines de Datos y Modelos dbt:}
+    \begin{itemize}[leftmargin=0.6cm]
+        \item Código SQL versionado y formateado según la guía de estilo oficial de dbt.
+        \item Documentación de esquema (\texttt{schema.yml}) completa con descripción de columnas y linaje visual en dbt docs.
+        \item Pruebas de \texttt{unique}, \texttt{not\_null} y relaciones foráneas pasando al 100\% sin excepciones.
+        \item Registro de métricas de ejecución y recuento de filas en la tabla \texttt{audit.job\_executions}.
+    \end{itemize}
+    \item \textbf{Para Módulos Backend y APIs FastAPI:}
+    \begin{itemize}[leftmargin=0.6cm]
+        \item Tipado estricto con Pydantic y documentación interactiva autogenerada en Swagger / OpenAPI.
+        \item Pruebas unitarias e integración aprobadas con cobertura $\geq 80\%$.
+        \item Validación de permisos por rol (RBAC) verificada en el router.
+        \item Cero alertas críticas o altas en el análisis de vulnerabilidades SAST.
+    \end{itemize}
+    \item \textbf{Para Vistas Frontend y Dashboards React:}
+    \begin{itemize}[leftmargin=0.6cm]
+        \item Renderizado responsivo verificado en resoluciones móviles, tablet y pantallas de escritorio 4K.
+        \item Manejo explícito de estados: Carga (\textit{Skeleton/Spinner}), Error (\textit{Fallback banner}) y Vacío (\textit{Empty state}).
+        \item Aprobación visual y funcional por parte del Product Owner en el Sprint Review.
+    \end{itemize}
+\end{enumerate}
+
+\section{Auditorías de Calidad y Gestión de No Conformidades}
+El QA Lead coordinará auditorías quincenales al cierre de cada sprint. Toda desviación respecto a los estándares de calidad se clasifica en tres categorías:
+\begin{itemize}[leftmargin=1.2cm]
+    \item \textbf{No Conformidad Crítica (Bloqueante):} Corrupción de datos contables, caída de SLAs o fallo de seguridad. Detiene el despliegue a producción de forma automática; resolución máxima en 4 horas.
+    \item \textbf{No Conformidad Mayor:} Falla en modelos predictivos no críticos o incremento de latencia por encima del umbral. Debe subsanarse en el sprint siguiente como deuda técnica prioritaria.
+    \item \textbf{Observación / Mejora Menor:} Oportunidad de optimización en legibilidad de código o documentación.
+\end{itemize}
+
+\vspace{1.5cm}
+\noindent
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}cc}
+\begin{minipage}{7.5cm}
+    \centering
+    \rule{7cm}{0.4pt}\\[0.25cm]
+    \textbf{Firma del Líder de Calidad / QA Lead}\\[0.1cm]
+    {\small Quality Assurance \& Data Governance Lead}
+\end{minipage}
+&
+\begin{minipage}{7.5cm}
+    \centering
+    \rule{7cm}{0.4pt}\\[0.25cm]
+    \textbf{Firma del Director Técnico / Tech Lead}\\[0.1cm]
+    {\small Solution Architect \& Technical Director}
+\end{minipage}
+\end{tabular*}
+
+\end{document}

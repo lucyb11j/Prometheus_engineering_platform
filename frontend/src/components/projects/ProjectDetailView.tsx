@@ -18,6 +18,7 @@ import { KpiCard } from "../ui/KpiCard";
 import { StatusBadge } from "../ui/StatusBadge";
 import { ProjectDetailOut } from "../../types/api";
 import { formatCompactUsd, formatUsd } from "../../utils/format";
+import { ThemeColors } from "../../theme";
 
 interface ProjectDetailViewProps {
   projectId: string;
@@ -171,13 +172,13 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId,
           <div style={{ width: "100%", height: 265 }}>
             <ResponsiveContainer>
               <LineChart data={detail.schedule_curve}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                 <XAxis dataKey="period" tick={{ fontSize: 11 }} />
                 <YAxis unit="%" tick={{ fontSize: 11 }} />
                 <Tooltip />
                 <Legend />
-                <Line type="monotone" dataKey="planned_progress" name="Avance Planificado (%)" stroke="#2563eb" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="actual_progress" name="Avance Real (%)" stroke="#16a34a" strokeWidth={2.5} />
+                <Line type="monotone" dataKey="planned_progress" name="Avance Planificado (%)" stroke={ThemeColors.charts.planned} strokeWidth={2} dot={false} />
+                <Line type="monotone" dataKey="actual_progress" name="Avance Real (%)" stroke={ThemeColors.charts.earnedValue} strokeWidth={2.5} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -188,13 +189,13 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId,
           <div style={{ width: "100%", height: 265 }}>
             <ResponsiveContainer>
               <BarChart data={detail.monthly_costs}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                 <XAxis dataKey="period" tick={{ fontSize: 11 }} />
                 <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                 <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
                 <Legend />
-                <Bar dataKey="planned_cost" name="Planificado" fill="#93c5fd" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="actual_cost" name="Real" fill="#1d4ed8" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="planned_cost" name="Planificado" fill={ThemeColors.charts.budget} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="actual_cost" name="Real" fill={ThemeColors.charts.actualAlt} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -207,11 +208,11 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId,
           <div style={{ width: "100%", height: 230 }}>
             <ResponsiveContainer>
               <BarChart data={detail.vendor_breakdown.slice(0, 8)} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} horizontal={false} />
                 <XAxis type="number" tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                 <YAxis type="category" dataKey="vendor_name" width={150} tick={{ fontSize: 11 }} />
                 <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
-                <Bar dataKey="actual_cost" name="Facturación Real" fill="#0f766e" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="actual_cost" name="Facturación Real" fill={ThemeColors.brand.teal} radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

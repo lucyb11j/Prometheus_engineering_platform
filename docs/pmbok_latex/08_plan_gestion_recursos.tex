@@ -1,0 +1,198 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{geometry}
+\geometry{left=2cm, right=2cm, top=2.5cm, bottom=2.5cm}
+\usepackage{pdflscape}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=blue,
+    urlcolor=blue,
+    citecolor=blue,
+    pdftitle={Plan de Gestión de Recursos - Prometheus Analytics Platform},
+    pdfauthor={Analytics Engineering Team},
+}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{caption}
+
+% Colores Corporativos
+\definecolor{primaryblue}{RGB}{0,82,136}
+\definecolor{secondaryblue}{RGB}{30,144,255}
+\definecolor{darkgray}{RGB}{64,64,64}
+\definecolor{lightgray}{RGB}{245,245,245}
+
+% Ajuste de espaciado de columnas
+\setlength{\tabcolsep}{4pt}
+
+% Encabezado y Pie de Pagina
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{primaryblue}{\scriptsize Prometheus Analytics Platform}}
+\fancyhead[R]{\textcolor{primaryblue}{\scriptsize Plan de Gestión de Recursos - PMBOK}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Titulos
+\titleformat{\section}{\Large\bfseries\color{primaryblue}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{darkgray}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{darkgray}}{\thesubsubsection}{1em}{}
+
+\begin{document}
+
+\begin{center}
+    {\Huge\bfseries\color{primaryblue} PLAN DE GESTIÓN DE RECURSOS}\\[0.3cm]
+    {\LARGE\bfseries\color{darkgray} (RESOURCE AND TEAM MANAGEMENT PLAN)}\\[0.2cm]
+    {\Large\color{primaryblue} Prometheus Analytics Platform (PAP)}\\[0.5cm]
+    \textbf{Estándar:} PMI / PMBOK 8th Edition (Dominio de Equipos y Principio de Cultura Empoderada)\\[0.2cm]
+    \textbf{Versión:} 1.0 \quad | \quad \textbf{Fecha:} Noviembre 2026
+\end{center}
+
+\vspace{0.5cm}
+
+\begin{table}[h!]
+\centering
+\caption{Control del documento}\label{tab:control-documento}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|p{3.5cm}|p{5cm}|p{4.2cm}|p{2.8cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Rol}} & \textcolor{white}{\textbf{Nombre y Cargo}} & \textcolor{white}{\textbf{Área / Organización}} & \textcolor{white}{\textbf{Fecha}} \\ \hline
+\textbf{Preparado por:} & Lead Project Manager \& Agile Coach & PMO / Analytics Engineering & 05/11/2026 \\ \hline
+\textbf{Revisado por:} & Technical Director / Lead Architect & Architecture Board & 07/11/2026 \\ \hline
+\textbf{Aprobado por:} & VP Operations \& HR Director & Dirección Ejecutiva / Sponsor & 09/11/2026 \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Propósito y Alcance del Plan}
+El presente Plan de Gestión de Recursos define los mecanismos para identificar, adquirir, asignar, gestionar y desarrollar los recursos humanos, técnicos y físicos necesarios para la ejecución exitosa de la \textbf{Prometheus Analytics Platform (PAP)}.
+
+El enfoque busca equilibrar la alta especialización requerida en ingeniería de datos, arquitectura cloud, Machine Learning y desarrollo full-stack, garantizando una carga de trabajo sostenible, reduciendo el riesgo de rotación de talento crítico y asegurando la adopción por los usuarios operativos en plantas y obras.
+
+\section{Estructura Organizacional del Equipo (Organigrama)}
+El equipo opera bajo una estructura celular ágil (Squad multidisciplinario) con dedicación al producto:
+
+\begin{table}[h!]
+\centering
+\caption{Roles del equipo y dedicación al proyecto}\label{tab:roles-equipo}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|p{4.5cm}|p{5.5cm}|>{\centering\arraybackslash}p{2.2cm}|>{\centering\arraybackslash}p{2.8cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Rol en el Proyecto}} & \textcolor{white}{\textbf{Responsabilidad Primaria}} & \textcolor{white}{\textbf{Dedicación}} & \textcolor{white}{\textbf{Fase de Entrada}} \\ \hline
+Lead Project Manager & Gobernanza, cronograma, presupuesto y riesgos & 100\% & Inicio a Cierre \\ \hline
+Solution Architect / Tech Lead & Arquitectura técnica, decisiones ADR y estándares & 100\% & Inicio a Cierre \\ \hline
+Senior Data Engineer & Ingestión de datos, conectores ERP/SCADA y ETL & 100\% & Mes 1 a Mes 4 \\ \hline
+Analytics Engineer & Modelado dimensional, dbt marts y SQL analítico & 100\% & Mes 2 a Mes 4 \\ \hline
+Backend Engineer & Core APIs FastAPI, autenticación JWT y optimización & 100\% & Mes 1 a Mes 4 \\ \hline
+Frontend Engineer & Interfaz React 18, Bento Grid, Recharts y UX & 100\% & Mes 2 a Mes 4 \\ \hline
+MLOps / Data Scientist & Modelos predictivos (costos, fallas) y MLflow & 100\% & Mes 2 a Mes 4 \\ \hline
+QA \& Data Quality Lead & Pruebas automatizadas, CI/CD y Great Expectations & 100\% & Mes 1 a Mes 4 \\ \hline
+Product Owner / Business Rep & Priorización del backlog y validación de negocio & 50\% & Inicio a Cierre \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Matriz de Competencias Técnicas (Skills Matrix)}
+Para asegurar la cobertura de todas las capacidades tecnológicas del repositorio, se establece la matriz de competencias mínimas:
+
+\begin{table}[h!]
+\centering
+\caption{Matriz de competencias y stack tecnológico}\label{tab:skills-matrix}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|p{3.5cm}|p{4.5cm}|p{4.5cm}|p{2.5cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Dominio Técnico}} & \textcolor{white}{\textbf{Tecnologías Clave}} & \textcolor{white}{\textbf{Rol Principal Asignado}} & \textcolor{white}{\textbf{Nivel Requerido}} \\ \hline
+Bases de Datos \& DW & PostgreSQL 16, Star Schema, SCD Tipo 2 & Analytics / Data Engineer & Senior / Experto \\ \hline
+Transformación dbt & dbt-core 1.8, dbt tests, documentación & Analytics Engineer & Senior \\ \hline
+Backend APIs & Python 3.11+, FastAPI, SQLAlchemy, Pydantic & Backend Engineer & Senior \\ \hline
+Frontend Web & React 18, TypeScript, Vite, Bento UI, Tailwind & Frontend Engineer & Senior \\ \hline
+Machine Learning & Scikit-Learn, XGBoost, MLflow, Time Series & MLOps / Data Scientist & Senior \\ \hline
+Infraestructura & Docker, Docker Compose, Linux Ubuntu, Nginx & Solution Architect & Intermedio / Senior \\ \hline
+Calidad y Testing & Pytest, Great Expectations, Playwright & QA Lead & Senior \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Cronograma de Asignación y Rampa de Incorporación (Staffing Ramp-up)}
+La incorporación del personal sigue las fases de maduración del proyecto:
+\begin{enumerate}[leftmargin=1.2cm]
+    \item \textbf{Fase 1 (Mes 1 - Arquitectura e Ingesta):} Ingreso inmediato del PM, Solution Architect, Senior Data Engineer, Backend Engineer y QA Lead para construir los cimientos de ingesta y autenticación.
+    \item \textbf{Fase 2 (Mes 2 - Data Warehouse y Modelos):} Entrada del Analytics Engineer y del especialista en MLOps para el modelado dimensional dbt y preparación de datasets de entrenamiento.
+    \item \textbf{Fase 3 (Mes 3 - Analítica, Frontend y Machine Learning):} Incorporación del Frontend Engineer para implementar las vistas React, cuadros de mando ejecutivos y gemelo digital.
+    \item \textbf{Fase 4 (Mes 4 - Pruebas E2E, UAT y Puesta en Producción):} Equipo completo enfocado en estabilización, remediación de defectos, pruebas de carga y capacitación a usuarios finales.
+\end{enumerate}
+
+\section{Acta de Constitución del Equipo (Team Charter)}
+Para fomentar una cultura de alto desempeño y colaboración transparente, el equipo se rige por los siguientes acuerdos:
+
+\subsection{Valores del Equipo}
+\begin{itemize}[leftmargin=1.2cm]
+    \item \textbf{Calidad sobre Velocidad:} Ningún código o modelo sin pruebas automatizadas entra a la rama principal (\texttt{main}).
+    \item \textbf{Propiedad Colectiva del Código:} Todo Pull Request debe ser revisado y aprobado por al menos un par técnico antes del merge.
+    \item \textbf{Transparencia de Datos:} Errores o anomalías en la telemetría deben reportarse de inmediato sin penalización punitiva.
+\end{itemize}
+
+\subsection{Acuerdos de Trabajo y Comunicación}
+\begin{itemize}[leftmargin=1.2cm]
+    \item \textbf{Horario de Disponibilidad Central (Core Hours):} De 09:00 a 16:00 hrs para ceremonias y trabajo sincronizado; el resto de la jornada opera bajo modalidad asincrónica enfocada en concentración profunda (\textit{deep work}).
+    \item \textbf{Canales Oficiales:} Slack/Teams para comunicación rápida diaria; Jira para seguimiento de tareas y sprints; GitHub/GitLab para revisión de código; y Notion/Confluence para documentación de arquitectura.
+\end{itemize}
+
+\subsection{Cadencia de Ceremonias Ágiles}
+\begin{itemize}[leftmargin=1.2cm]
+    \item \textbf{Daily Standup (Diario - 15 min):} Qué se completó ayer, qué se hará hoy y qué impedimentos bloquean el flujo.
+    \item \textbf{Sprint Planning (Quincenal - 2 horas):} Definición del Sprint Goal y estimación de puntos de historia.
+    \item \textbf{Backlog Refinement (Semanal - 1 hora):} Desglose y clarificación de criterios de aceptación con el Product Owner.
+    \item \textbf{Sprint Review \& Demo (Quincenal - 1 hora):} Demostración funcional del incremento de software ante stakeholders.
+    \item \textbf{Retrospectiva (Quincenal - 1 hora):} Identificación de mejoras operativas y planes de acción para el siguiente ciclo.
+\end{itemize}
+
+\section{Plan de Capacitación y Gestión del Cambio Organizacional}
+Para mitigar el riesgo de baja adopción en las plantas de producción y proyectos de infraestructura:
+\begin{enumerate}[leftmargin=1.2cm]
+    \item \textbf{Programa de Data Champions:} Selección y formación intensiva de 2 supervisores por cada frente de obra clave durante el Mes 3.
+    \item \textbf{Talleres Prácticos por Rol:} Sesiones de 90 minutos adaptadas a cada perfil:
+    \begin{itemize}[leftmargin=0.6cm]
+        \item Directores Ejecutivos: Lectura e interpretación de KPIs financieros y matrices de riesgo en el Executive Dashboard.
+        \item Jefes de Planta / Maquinaria: Manejo del módulo de telemetría de activos y respuesta a alertas predictivas de mantenimiento.
+        \item Supervisores de Obra: Verificación de consistencia en el registro diario de avances y costos de contratistas.
+    \end{itemize}
+    \item \textbf{Materiales de Autoaprendizaje:} Guías rápidas en formato infografía, videos interactivos de 3 minutos y manual de usuario integrado en la plataforma web.
+\end{enumerate}
+
+\section{Políticas de Retención, Reconocimiento y Cuidado del Equipo}
+\begin{itemize}[leftmargin=1.2cm]
+    \item \textbf{Reconocimiento de Logros:} Bono por cumplimiento exitoso de hitos de release (R1 a R4) dentro del cronograma y presupuesto.
+    \item \textbf{Prevención de Agotamiento (Anti-Burnout):} Monitoreo estricto de horas extra; prohibición de despliegues a producción los días viernes o fuera de ventanas autorizadas.
+    \item \textbf{Desarrollo Profesional:} Asignación de 4 horas quincenales para experimentación técnica, cursos certificados en cloud computing o investigación de nuevos modelos de IA.
+\end{itemize}
+
+\vspace{1.5cm}
+\noindent
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}cc}
+\begin{minipage}{7.5cm}
+    \centering
+    \rule{7cm}{0.4pt}\\[0.25cm]
+    \textbf{Firma del Project Manager / Agile Coach}\\[0.1cm]
+    {\small Lead Project Manager -- PAP}
+\end{minipage}
+&
+\begin{minipage}{7.5cm}
+    \centering
+    \rule{7cm}{0.4pt}\\[0.25cm]
+    \textbf{Firma de la Dirección de Recursos Humanos}\\[0.1cm]
+    {\small HR \& Talent Management Director}
+\end{minipage}
+\end{tabular*}
+
+\end{document}

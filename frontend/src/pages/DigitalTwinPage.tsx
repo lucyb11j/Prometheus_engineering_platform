@@ -25,8 +25,9 @@ import {
   DigitalTwinSite,
 } from "../types/api";
 import { formatUsd } from "../utils/format";
+import { ThemeColors } from "../theme";
 
-const SENSOR_COLORS = ["#2563eb", "#16a34a", "#ea580c", "#7c3aed", "#0d9488"];
+const SENSOR_COLORS = ThemeColors.charts.series;
 
 export const DigitalTwinPage: React.FC = () => {
   const [overview, setOverview] = useState<DigitalTwinOverviewOut | null>(null);
@@ -191,7 +192,7 @@ export const DigitalTwinPage: React.FC = () => {
       <div className="card" style={{ marginBottom: 14, padding: "12px 18px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 16 }}>
           <span style={{ fontSize: 13, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <Thermometer size={15} color="#2563eb" /> Simulador de Estrés Operativo:
+            <Thermometer size={15} color={ThemeColors.brand.primaryMuted} /> Simulador de Estrés Operativo:
           </span>
           <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 8, flex: 1, minWidth: 220 }}>
             <span>Carga: <strong>{loadFactor}%</strong></span>
@@ -224,7 +225,7 @@ export const DigitalTwinPage: React.FC = () => {
           <div style={{ width: "100%", height: 220 }}>
             <ResponsiveContainer>
               <LineChart data={sensorSeries}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                 <XAxis dataKey="timestamp" tick={{ fontSize: 10 }} />
                 <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip />
@@ -243,7 +244,7 @@ export const DigitalTwinPage: React.FC = () => {
                     />
                   ))
                 ) : (
-                  <Line type="monotone" dataKey="value" name="Lectura" stroke="#2563eb" dot={false} />
+                  <Line type="monotone" dataKey="value" name="Lectura" stroke={ThemeColors.brand.primaryMuted} dot={false} />
                 )}
               </LineChart>
             </ResponsiveContainer>
@@ -256,12 +257,12 @@ export const DigitalTwinPage: React.FC = () => {
             <div style={{ width: "100%", height: 220 }}>
               <ResponsiveContainer>
                 <BarChart data={overview.sites}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                   <XAxis dataKey="city" tick={{ fontSize: 11 }} />
                   <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11 }} />
                   <Tooltip />
                   <Legend />
-                  <Bar dataKey="site_health_score" name="Salud Sitio (%)" fill="#16a34a" radius={[5, 5, 0, 0]} />
+                  <Bar dataKey="site_health_score" name="Salud Sitio (%)" fill={ThemeColors.status.success.main} radius={[5, 5, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

@@ -1,0 +1,393 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{geometry}
+\geometry{left=2cm, right=2cm, top=2.5cm, bottom=2.5cm}
+\usepackage{pdflscape}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=blue,
+    urlcolor=blue,
+    citecolor=blue,
+    pdftitle={Plan de Gestión de Riesgos - Prometheus Analytics Platform},
+    pdfauthor={Analytics Engineering Team},
+}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{trees, shapes, positioning, arrows.meta, calc}
+\usepackage{caption}
+
+% Colores Corporativos
+\definecolor{primaryblue}{RGB}{0,82,136}
+\definecolor{secondaryblue}{RGB}{30,144,255}
+\definecolor{darkgray}{RGB}{64,64,64}
+\definecolor{lightgray}{RGB}{245,245,245}
+
+% Colores de Severidad de Riesgo
+\definecolor{risklow}{RGB}{220,245,220}
+\definecolor{riskmed}{RGB}{255,250,205}
+\definecolor{riskhigh}{RGB}{255,225,200}
+\definecolor{riskcrit}{RGB}{255,200,200}
+
+% Ajuste de espaciado de columnas para evitar desbordes de margen
+\setlength{\tabcolsep}{4pt}
+
+% Encabezado y Pie de Pagina
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{primaryblue}{\scriptsize Prometheus Analytics Platform}}
+\fancyhead[R]{\textcolor{primaryblue}{\scriptsize Plan de Gestión de Riesgos - PMBOK}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Titulos
+\titleformat{\section}{\Large\bfseries\color{primaryblue}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{darkgray}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{darkgray}}{\thesubsubsection}{1em}{}
+
+\begin{document}
+
+\begin{center}
+    {\Huge\bfseries\color{primaryblue} PLAN DE GESTIÓN DE RIESGOS}\\[0.3cm]
+    {\LARGE\bfseries\color{darkgray} (PROJECT RISK MANAGEMENT PLAN)}\\[0.2cm]
+    {\Large\color{primaryblue} Prometheus Analytics Platform (PAP)}\\[0.5cm]
+    \textbf{Estándar:} PMI / PMBOK 8th Edition (Dominio de Incertidumbre y Procesos de Riesgo) -- ISO 31000\\[0.2cm]
+    \textbf{Versión:} 1.0 \quad | \quad \textbf{Fecha:} Octubre 2026
+\end{center}
+
+\vspace{0.5cm}
+
+\begin{table}[h!]
+\centering
+\caption{Control del documento}\label{tab:control-documento}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|p{3.5cm}|p{5cm}|p{4.2cm}|p{2.8cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Rol}} & \textcolor{white}{\textbf{Nombre y Cargo}} & \textcolor{white}{\textbf{Área / Organización}} & \textcolor{white}{\textbf{Fecha}} \\ \hline
+\textbf{Preparado por:} & Lead Project Manager \& Risk Lead & Analytics Engineering & 19/10/2026 \\ \hline
+\textbf{Revisado por:} & Solution Architect \& QA Lead & Architecture Board & 20/10/2026 \\ \hline
+\textbf{Aprobado por:} & Project Sponsor \& VP Operations & Alta Dirección / PMO & 22/10/2026 \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Introducción y Propósito del Plan}
+El presente Plan de Gestión de Riesgos establece el marco metodológico, los procesos operativos, las herramientas y las responsabilidades asignadas para identificar, analizar, planificar respuestas, implementar mitigaciones y monitorear proactivamente las incertidumbres (amenazas y oportunidades) del proyecto \textbf{Prometheus Analytics Platform (PAP)}.
+
+El objetivo central es minimizar la probabilidad e impacto de eventos adversos sobre los objetivos de alcance, costo, tiempo, calidad, seguridad y desempeño analítico de la plataforma, al mismo tiempo que se maximiza el aprovechamiento de oportunidades de aceleración tecnológica y retorno de inversión corporativo.
+
+\section{Enfoque Metodológico del PMBOK (8.ª Edición)}
+La gestión de riesgos de PAP sigue el ciclo de vida estandarizado del PMI / PMBOK Guide 8th Edition en un marco de ejecución híbrido (Scrum iterativo para desarrollo de software y modelos analíticos con gobernanza de hitos predictivos):
+
+\begin{enumerate}[leftmargin=1.2cm]
+    \item \textbf{Planificar la Gestión de Riesgos:} Definición de procesos, herramientas, responsabilidades y escalas de evaluación contenidos en este documento.
+    \item \textbf{Identificar los Riesgos:} Proceso continuo mediante entrevistas con interesados, talleres de arquitectura técnica, revisión de supuestos y lecciones aprendidas.
+    \item \textbf{Realizar el Análisis Cualitativo de Riesgos:} Priorización de riesgos evaluando probabilidad de ocurrencia e impacto mediante una matriz $5 \times 5$.
+    \item \textbf{Realizar el Análisis Cuantitativo de Riesgos:} Evaluación del impacto numérico y monetario mediante Valor Monetario Esperado (EMV) y modelado de contingencias.
+    \item \textbf{Planificar la Respuesta a los Riesgos:} Determinación de estrategias específicas (mitigar, evitar, transferir, aceptar para amenazas; explotar, compartir, mejorar para oportunidades).
+    \item \textbf{Implementar la Respuesta a los Riesgos:} Ejecución de los planes de contingencia y asignación de tareas operativas dentro de los sprints de desarrollo.
+    \item \textbf{Monitorear los Riesgos:} Seguimiento continuo de riesgos identificados, detección de nuevos riesgos, auditoría periódica y evaluación de reservas.
+\end{enumerate}
+
+\section{Roles y Responsabilidades (Matriz RACI)}
+El éxito de la gestión de riesgos recae en una asignación inequívoca de responsabilidades en todos los niveles organizacionales del proyecto.
+
+\begin{longtable}{|p{4.5cm}|>{\centering\arraybackslash}p{1.8cm}|>{\centering\arraybackslash}p{1.8cm}|>{\centering\arraybackslash}p{1.8cm}|>{\centering\arraybackslash}p{1.8cm}|>{\centering\arraybackslash}p{1.8cm}|>{\centering\arraybackslash}p{1.8cm}|}
+\caption{Matriz RACI de gestión de riesgos}\label{tab:raci-riesgos}\\
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Fase / Actividad}} & \textcolor{white}{\textbf{Sponsor}} & \textcolor{white}{\textbf{PM / Risk}} & \textcolor{white}{\textbf{Risk Owner}} & \textcolor{white}{\textbf{Tech Lead}} & \textcolor{white}{\textbf{Scrum M.}} & \textcolor{white}{\textbf{Dev Team}} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Fase / Actividad}} & \textcolor{white}{\textbf{Sponsor}} & \textcolor{white}{\textbf{PM / Risk}} & \textcolor{white}{\textbf{Risk Owner}} & \textcolor{white}{\textbf{Tech Lead}} & \textcolor{white}{\textbf{Scrum M.}} & \textcolor{white}{\textbf{Dev Team}} \\ \hline
+\endhead
+\hline
+\endfoot
+Identificación continua & I & A & R & C & C & C \\ \hline
+Evaluación cualitativa/cuantitativa & I & A & R & C & C & I \\ \hline
+Planificación de respuestas & C & A & R & C & I & I \\ \hline
+Aprobación de reservas contingencia & A / R & C & I & I & I & I \\ \hline
+Implementación de mitigaciones & I & A & R & R & C & R \\ \hline
+Monitoreo quincenal y auditorías & I & A & R & C & C & I \\ \hline
+Escalamiento a Comité Directivo & A & R & C & I & I & I \\ \hline
+\end{longtable}
+\noindent\textit{\footnotesize Leyenda: R = Responsable de la ejecución; A = Aprobador último / Responsable final (Accountable); C = Consultado; I = Informado.}
+
+\section{Estructura de Desglose de Riesgos (RBS - Risk Breakdown Structure)}
+La taxonomía de riesgos se organiza jerárquicamente en 4 categorías principales y subcategorías especializadas para el entorno de ingeniería de datos y desarrollo de software:
+
+\begin{enumerate}[leftmargin=1.2cm]
+    \item \textbf{1. Riesgos Técnicos (RBS-1):}
+    \begin{itemize}[leftmargin=0.8cm]
+        \item \textbf{1.1 Calidad e Integridad de Datos:} Errores en fuentes transaccionales ERP, datos faltantes en telemetría IoT y desalineación de esquemas.
+        \item \textbf{1.2 Arquitectura y Escalabilidad:} Cuellos de botella en procesamiento batch/streaming, almacenamiento dimensional y límites de concurrencia.
+        \item \textbf{1.3 Ciberseguridad e IAM:} Exfiltración de datos sensibles, ataques en endpoints cloud, configuraciones erróneas en RBAC y Row-Level Security.
+        \item \textbf{1.4 Modelos Analíticos y Machine Learning:} Sesgo, sobreajuste (overfitting), degradación temporal del modelo (drift) y falsos positivos en mantenimiento preventivo.
+        \item \textbf{1.5 Integración de Interfaces:} Incompatibilidad de conectores legacy, indisponibilidad de APIs externas y cambios no versionados en fuentes.
+    \end{itemize}
+    \item \textbf{2. Riesgos de Gestión del Proyecto (RBS-2):}
+    \begin{itemize}[leftmargin=0.8cm]
+        \item \textbf{2.1 Estimaciones y Cronograma:} Subestimación del esfuerzo de limpieza de datos, retrasos en entregables críticos y cuellos de botella en QA.
+        \item \textbf{2.2 Presupuesto y Costos Cloud:} Consumo inesperado de instancias de cómputo en la nube (Snowflake, Databricks, AWS/GCP) y sobrecostos de licenciamiento.
+        \item \textbf{2.3 Recursos y Talento Clave:} Rotación de perfiles especializados en Data Engineering, MLOps y analítica predictiva.
+    \end{itemize}
+    \item \textbf{3. Riesgos Organizacionales y de Negocio (RBS-3):}
+    \begin{itemize}[leftmargin=0.8cm]
+        \item \textbf{3.1 Gestión del Cambio y Adopción:} Resistencia cultural de jefes de planta y supervisores de obra a utilizar tableros digitales en sustitución de reportes manuales.
+        \item \textbf{3.2 Alineación Estratégica:} Modificaciones en prioridades corporativas o cambio de interlocutores clave en las unidades de negocio.
+    \end{itemize}
+    \item \textbf{4. Riesgos Externos (RBS-4):}
+    \begin{itemize}[leftmargin=0.8cm]
+        \item \textbf{4.1 Cumplimiento y Normativa:} Nuevas regulaciones de gobernanza de datos y privacidad industrial.
+        \item \textbf{4.2 Proveedores Cloud y Terceros:} Disrupciones de servicio de proveedores cloud (SLA breaches) o cambios en políticas de precios comerciales.
+    \end{itemize}
+\end{enumerate}
+
+% Pagina Horizontal para el Grafico TikZ de la RBS
+\begin{landscape}
+\subsection{Diagrama Gráfico de la RBS (Risk Breakdown Structure Tree)}
+\vspace{-0.3cm}
+\begin{center}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\begin{tikzpicture}[
+    level 1/.style={sibling distance=6.2cm, level distance=2.2cm},
+    edge from parent/.style={draw=primaryblue, thick, -{Stealth[scale=0.8]}},
+    rootnode/.style={rectangle, draw=primaryblue, fill=primaryblue!20, text=primaryblue, font=\bfseries\small, minimum width=5cm, minimum height=1.1cm, rounded corners, align=center},
+    l1node/.style={rectangle, draw=primaryblue, fill=lightgray, text=black, font=\scriptsize\bfseries, minimum width=4.5cm, minimum height=1cm, rounded corners, align=center},
+    l2node/.style={rectangle, draw=darkgray, fill=white, text=black, font=\tiny, text width=5.2cm, minimum width=5.4cm, minimum height=2.2cm, rounded corners, align=left}
+]
+
+\node[rootnode] {RBS 0.0 Riesgos del Proyecto\\Prometheus Analytics Platform (PAP)}
+    child { node[l1node] {RBS 1.0 Riesgos Técnicos}
+        child { node[l2node] {
+            $\bullet$ 1.1 Calidad e Integridad de Datos\\
+            $\bullet$ 1.2 Arquitectura y Escalabilidad OLAP\\
+            $\bullet$ 1.3 Ciberseguridad, RBAC y Privacidad\\
+            $\bullet$ 1.4 Drift de Modelos ML / Forecast\\
+            $\bullet$ 1.5 Conectores e Integración Legacy
+        } }
+    }
+    child { node[l1node] {RBS 2.0 Gestión de Proyecto}
+        child { node[l2node] {
+            $\bullet$ 2.1 Estimaciones de Esfuerzo ETL\\
+            $\bullet$ 2.2 Sobrecostos de Cómputo Cloud\\
+            $\bullet$ 2.3 Rotación de Ingenieros de Datos\\
+            $\bullet$ 2.4 Retrasos en Hitos y Sprints\\
+            $\bullet$ 2.5 Scope Creep en Dashboards
+        } }
+    }
+    child { node[l1node] {RBS 3.0 Organizacionales}
+        child { node[l2node] {
+            $\bullet$ 3.1 Resistencia Cultural en Obra\\
+            $\bullet$ 3.2 Brechas de Capacitación Usuarios\\
+            $\bullet$ 3.3 Prioridades Cambiantes de Negocio\\
+            $\bullet$ 3.4 Gobernanza Débil de Datos\\
+            $\bullet$ 3.5 Disparidad de Procesos en Plantas
+        } }
+    }
+    child { node[l1node] {RBS 4.0 Riesgos Externos}
+        child { node[l2node] {
+            $\bullet$ 4.1 Caídas de Servicio de Proveedor Cloud\\
+            $\bullet$ 4.2 Cambios Regulatorios de Ciberseguridad\\
+            $\bullet$ 4.3 Fluctuación en Tarifas de Licenciamiento\\
+            $\bullet$ 4.4 Disrupciones en Redes de Telecom en Campo
+        } }
+    };
+\end{tikzpicture}
+\end{center}
+\end{landscape}
+
+\section{Definiciones de Escala: Probabilidad e Impacto}
+Para garantizar objetividad y coherencia en la priorización, se establecen las escalas oficiales de probabilidad e impacto multidimensional:
+
+\subsection{Escala de Probabilidad}
+\begin{table}[h!]
+\centering
+\caption{Criterios de evaluación de probabilidad}\label{tab:escala-probabilidad}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|c|c|p{3.5cm}|p{8.5cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Nivel}} & \textcolor{white}{\textbf{Valor}} & \textcolor{white}{\textbf{Clasificación}} & \textcolor{white}{\textbf{Criterio Operativo / Frecuencia Estimada}} \\ \hline
+1 & 0.10 & Muy Baja & Rara ocurrencia; probabilidad menor al 10\% durante todo el proyecto. \\ \hline
+2 & 0.30 & Baja & Poco probable; probabilidad estimada entre 11\% y 35\%. \\ \hline
+3 & 0.50 & Moderada & Ocurrencia factible; probabilidad estimada entre 36\% y 65\%. \\ \hline
+4 & 0.70 & Alta & Altamente probable; probabilidad estimada entre 66\% y 85\%. \\ \hline
+5 & 0.90 & Muy Alta & Ocurrencia casi segura; probabilidad superior al 85\% sin controles. \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Escala de Impacto Multidimensional}
+\begin{table}[h!]
+\centering
+\caption{Criterios de evaluación de impacto}\label{tab:escala-impacto}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|c|p{3.2cm}|p{3.2cm}|p{3.2cm}|p{4.2cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Valor}} & \textcolor{white}{\textbf{Impacto en Tiempo}} & \textcolor{white}{\textbf{Impacto en Costo}} & \textcolor{white}{\textbf{Impacto en Alcance}} & \textcolor{white}{\textbf{Impacto en Desempeño/SLA}} \\ \hline
+0.05 & Desvío $<$ 1 semana & Aumento $<$ 1\% pres. & Ajustes cosméticos UI & Sin afectación a SLAs. \\ \hline
+0.10 & Desvío 1 a 2 semanas & Aumento 1\% a 3\% & Módulos menores opc. & Tiempos respuesta $+$0.2s. \\ \hline
+0.20 & Desvío 2 a 4 semanas & Aumento 3\% a 7\% & Funcionalidad secundaria & Latencia $>$ 1.8s en horas pico. \\ \hline
+0.40 & Desvío 1 a 2 meses & Aumento 7\% a 15\% & Entregable clave diferido & Falla en pipelines críticos diarios. \\ \hline
+0.80 & Desvío $>$ 2 meses & Aumento $>$ 15\% pres. & MVP inoperativo & Pérdida / corrupción de datos. \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Matriz de Probabilidad e Impacto y Umbrales de Severidad}
+El puntaje de severidad del riesgo se determina mediante la multiplicación: $\text{Severidad} = \text{Probabilidad} \times \text{Impacto}$.
+
+\begin{table}[h!]
+\centering
+\caption{Matriz de severidad de riesgos ($P \times I$)}\label{tab:matriz-severidad}
+\begin{tabular}{|c|c|c|c|c|c|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Probabilidad}} & \multicolumn{5}{c|}{\textcolor{white}{\textbf{Impacto}}} \\ \cline{2-6}
+\rowcolor{primaryblue} \textcolor{white}{(Escala)} & \textcolor{white}{\textbf{0.05 (Muy Bajo)}} & \textcolor{white}{\textbf{0.10 (Bajo)}} & \textcolor{white}{\textbf{0.20 (Moderado)}} & \textcolor{white}{\textbf{0.40 (Alto)}} & \textcolor{white}{\textbf{0.80 (Crítico)}} \\ \hline
+\textbf{0.90 (Muy Alta)} & \cellcolor{riskmed} 0.045 (Medio) & \cellcolor{riskhigh} 0.090 (Alto) & \cellcolor{riskcrit} 0.180 (Crítico) & \cellcolor{riskcrit} 0.360 (Crítico) & \cellcolor{riskcrit} 0.720 (Crítico) \\ \hline
+\textbf{0.70 (Alta)} & \cellcolor{risklow} 0.035 (Bajo) & \cellcolor{riskmed} 0.070 (Medio) & \cellcolor{riskhigh} 0.140 (Alto) & \cellcolor{riskcrit} 0.280 (Crítico) & \cellcolor{riskcrit} 0.560 (Crítico) \\ \hline
+\textbf{0.50 (Moderada)} & \cellcolor{risklow} 0.025 (Bajo) & \cellcolor{risklow} 0.050 (Bajo) & \cellcolor{riskmed} 0.100 (Medio) & \cellcolor{riskhigh} 0.200 (Alto) & \cellcolor{riskcrit} 0.400 (Crítico) \\ \hline
+\textbf{0.30 (Baja)} & \cellcolor{risklow} 0.015 (Bajo) & \cellcolor{risklow} 0.030 (Bajo) & \cellcolor{risklow} 0.060 (Bajo) & \cellcolor{riskmed} 0.120 (Medio) & \cellcolor{riskhigh} 0.240 (Alto) \\ \hline
+\textbf{0.10 (Muy Baja)} & \cellcolor{risklow} 0.005 (Bajo) & \cellcolor{risklow} 0.010 (Bajo) & \cellcolor{risklow} 0.020 (Bajo) & \cellcolor{risklow} 0.040 (Bajo) & \cellcolor{riskmed} 0.080 (Medio) \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Reglas de Escalamiento y Criterios de Acción}
+\begin{itemize}[leftmargin=1.2cm]
+    \item \textbf{Nivel Crítico (Rojo, $\geq 0.18$):} Requiere plan de respuesta inmediato con asignación de recursos y notificación al Sponsor en menos de 24 horas. Revisión semanal en Comité de Dirección.
+    \item \textbf{Nivel Alto (Naranja, $0.09 - 0.17$):} Plan de mitigación obligatorio dentro del sprint en curso. Monitoreo formal quincenal por el Project Manager.
+    \item \textbf{Nivel Medio (Amarillo, $0.045 - 0.089$):} Asignación de Risk Owner, seguimiento en retrospectivas de sprint y definición de disparadores de alerta (triggers).
+    \item \textbf{Nivel Bajo (Verde, $< 0.045$):} Registro en lista de supervisión pasiva (Watchlist); revisión mensual en caso de cambio de condiciones.
+\end{itemize}
+
+\section{Tolerancia y Apetito al Riesgo de los Interesados}
+La postura corporativa frente a los riesgos en Prometheus Analytics Platform se formula como:
+\begin{enumerate}[leftmargin=1.2cm]
+    \item \textbf{Seguridad de Datos y Gobernanza (Aversión Absoluta):} Tolerancia cero para brechas de datos o exposición no autorizada de credenciales. La arquitectura debe cumplir ISO 27001 y políticas corporativas de ciberseguridad.
+    \item \textbf{Continuidad Operativa de Planta y Maquinaria (Aversión Alta):} Ningún modelo o recomendación predictiva podrá inducir paradas no programadas o inducir fallas de equipos físicos.
+    \item \textbf{Cronograma y Hitos de Release (Tolerancia Moderada):} Se admiten variaciones de hasta 2 semanas en entregables de analítica secundaria sin penalización contractual.
+    \item \textbf{Innovación Tecnológica y Modelado ML (Propensión Favorable):} Se incentiva la experimentación controlada con algoritmos avanzados de Machine Learning siempre que se mantengan en ambientes de sandbox y cuenten con fallback a modelos baseline de regresión lineal.
+\end{enumerate}
+
+\section{Presupuesto y Reservas de Gestión y Contingencia}
+El costo total estimado del proyecto según el Business Case aprobado asciende a \textbf{USD \$485,000}.
+
+\begin{table}[h!]
+\centering
+\caption{Estructura de reservas de contingencia y gestión}\label{tab:reservas-costo}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|p{4.5cm}|>{\centering\arraybackslash}p{2.5cm}|>{\centering\arraybackslash}p{2cm}|p{6cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Componente Presupuestario}} & \textcolor{white}{\textbf{Monto (USD)}} & \textcolor{white}{\textbf{\% Presupuesto}} & \textcolor{white}{\textbf{Mecanismo de Control y Liberación}} \\ \hline
+Costo Base de Trabajo & \$418,500 & 86.3\% & Control mediante Valor Ganado (EVM) quincenal. \\ \hline
+Reserva de Contingencia & \$42,500 & 8.8\% & Asignada a riesgos identificados (EMV calculado). Liberación exclusiva bajo aprobación del PM. \\ \hline
+\textbf{Línea Base de Costo} & \textbf{\$461,000} & \textbf{95.1\%} & \textbf{Línea base oficial de desempeño de costos.} \\ \hline
+Reserva de Gestión & \$24,000 & 4.9\% & Destinada a riesgos imprevistos ("unknown-unknowns"). Liberada únicamente por el Project Sponsor / CCB. \\ \hline
+\textbf{Presupuesto Total Proyecto} & \textbf{\$485,000} & \textbf{100.0\%} & Fondos totales aprobados por Alta Dirección. \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Estrategias de Respuesta a Riesgos}
+\begin{itemize}[leftmargin=1.2cm]
+    \item \textbf{Para Amenazas (Riesgos Negativos):}
+    \begin{itemize}[leftmargin=0.6cm]
+        \item \textbf{Evitar:} Modificar el plan de gestión o la arquitectura técnica para aislar el objetivo y eliminar la condición de riesgo (e.g., desacoplar componentes frágiles).
+        \item \textbf{Mitigar:} Implementar acciones preventivas inmediatas para reducir la probabilidad o el impacto (e.g., pipelines con pruebas automatizadas de integridad de datos).
+        \item \textbf{Transferir:} Trasladar la carga del riesgo y su impacto financiero a un tercero (e.g., SLAs contractuales con proveedores cloud, pólizas de ciberseguridad).
+        \item \textbf{Aceptar (Activa / Pasiva):} Aceptar activamente estableciendo una reserva de contingencia financiera y de tiempo; o pasivamente documentando el riesgo sin acción preliminar.
+        \item \textbf{Escalar:} Elevar el riesgo a la Alta Dirección cuando sobrepasa la autoridad del Project Manager.
+    \end{itemize}
+    \item \textbf{Para Oportunidades (Riesgos Positivos):}
+    \begin{itemize}[leftmargin=0.6cm]
+        \item \textbf{Explotar:} Eliminar la incertidumbre para asegurar que la oportunidad se materialice al 100\% (e.g., asignar al mejor ingeniero de datos a la tarea crítica).
+        \item \textbf{Mejorar:} Incrementar la probabilidad o los impactos positivos identificando factores impulsores.
+        \item \textbf{Compartir:} Asignar total o parcialmente la oportunidad a un tercero mejor capacitado para capturar los beneficios.
+        \item \textbf{Aceptar:} Disfrutar de los beneficios emergentes sin dedicar recursos proactivos.
+    \end{itemize}
+\end{itemize}
+
+\newpage
+\begin{landscape}
+\section{Registro Inicial de Riesgos del Proyecto (Risk Register)}
+El Registro de Riesgos recopila las amenazas y oportunidades identificadas con su categorización RBS, evaluación cuantitativa preliminar, planes de acción detallados y responsables asignados:
+
+\begin{longtable}{|p{1.1cm}|p{1.5cm}|p{4.2cm}|p{3.8cm}|c|c|c|p{1.7cm}|p{4.6cm}|p{2.3cm}|}
+\caption{Registro integral de riesgos de Prometheus Analytics Platform}\label{tab:risk-register}\\
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{ID}} & \textcolor{white}{\textbf{RBS}} & \textcolor{white}{\textbf{Evento de Riesgo}} & \textcolor{white}{\textbf{Causa Raíz}} & \textcolor{white}{\textbf{P}} & \textcolor{white}{\textbf{I}} & \textcolor{white}{\textbf{P$\times$I}} & \textcolor{white}{\textbf{Estrategia}} & \textcolor{white}{\textbf{Plan de Respuesta / Mitigación}} & \textcolor{white}{\textbf{Risk Owner}} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{ID}} & \textcolor{white}{\textbf{RBS}} & \textcolor{white}{\textbf{Evento de Riesgo}} & \textcolor{white}{\textbf{Causa Raíz}} & \textcolor{white}{\textbf{P}} & \textcolor{white}{\textbf{I}} & \textcolor{white}{\textbf{P$\times$I}} & \textcolor{white}{\textbf{Estrategia}} & \textcolor{white}{\textbf{Plan de Respuesta / Mitigación}} & \textcolor{white}{\textbf{Risk Owner}} \\ \hline
+\endhead
+\hline
+\endfoot
+\textbf{R-001} & 1.1 Datos & Inconsistencia y registros corruptos en telemetría IoT y hojas de avance de obra. & Ausencia de validación en campo y dispositivos descalibrados. & 0.70 & 0.40 & \cellcolor{riskcrit}0.280 & Mitigar & Implementar Great Expectations y validación de esquemas pydantic con cuarentena y alertas automáticas de anomalías. & Data Lead \\ \hline
+\textbf{R-002} & 3.1 Negocio & Resistencia al cambio por parte de jefes de planta y supervisores de obra. & Inercia operativa y preferencia por reportes manuales en papel/Excel. & 0.50 & 0.40 & \cellcolor{riskhigh}0.200 & Mitigar & Plan de Change Management, workshops semanales con gamificación y nombramiento de 'Data Champions' en cada planta. & Change Lead \\ \hline
+\textbf{R-003} & 1.5 Integr. & Retrasos en autorizaciones de acceso y credenciales de red para BD corporativas. & Procesos burocráticos de TI corporativa y auditoría interna. & 0.50 & 0.40 & \cellcolor{riskhigh}0.200 & Mitigar & Tramitar accesos desde el Sprint 0 con pre-aprobación del Sponsor y habilitación de datos mock sintetizados para pruebas. & PM \\ \hline
+\textbf{R-004} & 1.3 Ciber. & Fuga de datos confidenciales de costos o vulnerabilidad en almacenamiento cloud. & Errores de configuración de IAM o claves de API expuestas en repositorios. & 0.10 & 0.80 & \cellcolor{riskmed}0.080 & Evitar & Cifrado AES-256 en reposo, TLS 1.3, escaneo automático de secretos con GitGuardian y auditoría mensual de ciberseguridad. & Security Lead \\ \hline
+\textbf{R-005} & 1.2 Rendim. & Latencia de consulta en dashboards ejecutivos $>$ 1.8 segundos bajo concurrencia. & Consultas SQL complejas no optimizadas sobre tablas de gran volumen. & 0.50 & 0.20 & \cellcolor{riskmed}0.100 & Mitigar & Indexación de particiones, vistas materializadas dbt, pre-agregaciones OLAP y caché en memoria Redis. & DW Architect \\ \hline
+\textbf{R-006} & 1.4 ML & Drift o degradación en precisión de predicción de sobrecostos de obra. & Cambios bruscos de precios de insumos por inflación no reflejados en dataset. & 0.30 & 0.40 & \cellcolor{riskmed}0.120 & Mitigar & Pipeline automatizado de reentrenamiento quincenal en MLflow y fallback a modelo heurístico conservador. & MLOps Eng. \\ \hline
+\textbf{R-007} & 2.3 Talent. & Renuncia imprevista o rotación de ingenieros clave de datos/ML. & Alta demanda en el mercado tecnológico de perfiles Data \& AI. & 0.30 & 0.40 & \cellcolor{riskmed}0.120 & Mitigar & Documentación modular exhaustiva, pair-programming y retención de talento con bonos de finalización de proyecto. & PM \\ \hline
+\textbf{R-008} & 2.2 Costo & Consumo no controlado de cómputo en la nube (Snowflake/BigQuery/Cloud VMs). & Consultas analíticas ineficientes o clústeres no apagados tras procesar. & 0.50 & 0.20 & \cellcolor{riskmed}0.100 & Mitigar & Establecer cuotas presupuestarias diarias (budgets \& alerts), auto-suspensión de almacenes virtuales y auto-scaling estricto. & Cloud Architect \\ \hline
+\textbf{R-009} & 2.1 Gestión & Desviación de alcance por peticiones ad-hoc de directores ejecutivos (Scope Creep). & Falta de entendimiento del límite del MVP entre directores de área. & 0.50 & 0.20 & \cellcolor{riskmed}0.100 & Evitar & Proceso formal de Solicitud de Cambio (RFC) ante el Comité de Control de Cambios (CCB) sin excepciones. & PM \\ \hline
+\textbf{O-001} & 1.2 Oport. & Aceleración de entrega mediante conectores abiertos certificados (Airbyte/dbt). & Disponibilidad de paquetes estándar validados por la industria. & 0.70 & 0.40 & \cellcolor{risklow}0.280 & Explotar & Adoptar paquetes dbt-utils y conectores estandarizados reduciendo 3 semanas de desarrollo de pipelines ETL. & Tech Lead \\ \hline
+\textbf{O-002} & 3.2 Oport. & Expansión acelerada del portafolio analítico a nuevas unidades de negocio. & Elevado interés generado tras la primera demostración del prototipo. & 0.50 & 0.40 & \cellcolor{risklow}0.200 & Mejorar & Documentar métricas de ROI temprano del MVP para captar financiamiento adicional en la fase de escalamiento. & Sponsor \\ \hline
+\end{longtable}
+\end{landscape}
+
+\section{Monitoreo, Control y Auditoría de Riesgos}
+El monitoreo continuo de riesgos se articula a través de tres mecanismos integrados en la gestión operativa:
+
+\subsection{Cadencia de Monitoreo y Ceremonias}
+\begin{enumerate}[leftmargin=1.2cm]
+    \item \textbf{Risk Standup (Semanal):} Revisión rápida de 15 minutos de riesgos con severidad Crítica y Alta durante la reunión de sincronización técnica de los lunes.
+    \item \textbf{Revisión de Riesgos en Sprint Review (Quincenal):} Evaluación del estado de los riesgos técnicos en conjunto con la demostración de software y pipelines terminados.
+    \item \textbf{Comité de Riesgos y Control de Cambios (CCB - Mensual):} Sesión formal con el Project Sponsor y líderes funcionales para aprobar liberación de reservas de contingencia y reevaluar la matriz de probabilidad e impacto.
+\end{enumerate}
+
+\subsection{Indicadores Clave de Riesgo (Key Risk Indicators - KRIs)}
+\begin{itemize}[leftmargin=1.2cm]
+    \item \textbf{KRI-1 (Calidad de Ingesta):} Porcentaje de registros de telemetría rechazados en cuarentena ($> 3\%$ dispara alerta de severidad alta).
+    \item \textbf{KRI-2 (Performance Analítica):} Percentil 95 del tiempo de respuesta en dashboards ejecutivos ($> 1.8\text{ s}$ activa revisión de base de datos).
+    \item \textbf{KRI-3 (Gasto Cloud vs Presupuesto):} Desviación del consumo diario acumulado de computación en la nube ($> 5\%$ sobre la línea base).
+    \item \textbf{KRI-4 (Adopción de Usuarios):} Tasa de usuarios activos semanales (WAU) frente al total de supervisores capacitados ($< 70\%$ a las 4 semanas post-despliegue).
+\end{itemize}
+
+\subsection{Auditorías de Gestión de Riesgos y Cierre}
+Al finalizar cada hito de release de la plataforma (R1, R2, R3 y R4), el QA Lead y el PM realizarán una auditoría de riesgos para documentar:
+\begin{itemize}[leftmargin=1.2cm]
+    \item Efectividad de las respuestas implementadas.
+    \item Estado de las reservas de contingencia consumidas vs remanentes.
+    \item Lecciones aprendidas incorporadas a la base de conocimiento organizacional de Prometheus.
+\end{itemize}
+
+\vspace{1.5cm}
+\noindent
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}cc}
+\begin{minipage}{7.5cm}
+    \centering
+    \rule{7cm}{0.4pt}\\[0.25cm]
+    \textbf{Firma del Gestor de Riesgos / PM}\\[0.1cm]
+    {\small Lead Project Manager -- PAP}
+\end{minipage}
+&
+\begin{minipage}{7.5cm}
+    \centering
+    \rule{7cm}{0.4pt}\\[0.25cm]
+    \textbf{Firma del Patrocinador Ejecutivo}\\[0.1cm]
+    {\small VP Operations \& Technology Sponsor}
+\end{minipage}
+\end{tabular*}
+
+\end{document}

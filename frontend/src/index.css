@@ -7,11 +7,16 @@
   --text-muted: #64748b;
   --primary: #1d4ed8;
   --primary-hover: #1e40af;
+  --primary-muted: #2563eb;
   --sidebar-bg: #0f172a;
   --sidebar-text: #cbd5e1;
   --success: #16a34a;
-  --warning: #d97706;
+  --warning: #ea580c;
+  --warning-amber: #d97706;
   --danger: #dc2626;
+  --info: #2563eb;
+  --teal: #0f766e;
+  --purple: #7c3aed;
   --radius: 10px;
 }
 

@@ -7,6 +7,7 @@ import { KpiCard } from "../components/ui/KpiCard";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { DomainAnalyticsOut } from "../types/api";
 import { formatCompactUsd, formatUsd } from "../utils/format";
+import { ThemeColors } from "../theme";
 
 interface EquipmentDetailModalData {
   equipment_id: string;
@@ -94,7 +95,7 @@ export const AssetsWorkforcePage: React.FC = () => {
       render: (r) => {
         const hrs = Number(r.downtime_hours || 0);
         return (
-          <span style={{ fontWeight: 600, color: hrs >= 24 ? "#dc2626" : hrs >= 8 ? "#ea580c" : "#0f172a" }}>
+          <span style={{ fontWeight: 600, color: hrs >= 24 ? ThemeColors.status.danger.main : hrs >= 8 ? ThemeColors.status.warning.main : ThemeColors.text.primary }}>
             {hrs} h
           </span>
         );
@@ -129,7 +130,7 @@ export const AssetsWorkforcePage: React.FC = () => {
       render: (r) => {
         const p = Number(r.productivity_score || 0);
         return (
-          <span style={{ fontWeight: 600, color: p >= 85 ? "#16a34a" : p >= 70 ? "#2563eb" : "#ea580c" }}>
+          <span style={{ fontWeight: 600, color: p >= 85 ? ThemeColors.status.success.main : p >= 70 ? ThemeColors.brand.primaryMuted : ThemeColors.status.warning.main }}>
             {p.toFixed(1)} pts
           </span>
         );
@@ -237,8 +238,8 @@ export const AssetsWorkforcePage: React.FC = () => {
             tone="warning"
             backTitle="Disponibilidad Flota"
             backDetails={[
-              { label: "Horas Parada Total", value: `${s.total_downtime_hours ?? 0} hrs`, color: "#ea580c" },
-              { label: "Disponibilidad Est.", value: `${(100 - ((s.total_downtime_hours || 0) / (30 * 24 * (s.equipment_count || 1))) * 100).toFixed(1)}%`, color: "#16a34a" },
+              { label: "Horas Parada Total", value: `${s.total_downtime_hours ?? 0} hrs`, color: ThemeColors.status.warning.main },
+              { label: "Disponibilidad Est.", value: `${(100 - ((s.total_downtime_hours || 0) / (30 * 24 * (s.equipment_count || 1))) * 100).toFixed(1)}%`, color: ThemeColors.status.success.main },
             ]}
             backFormula="[Disponibilidad %] = 1 - DIVIDE([Downtime Hours], [Total Operating Hours])"
           />
@@ -248,7 +249,7 @@ export const AssetsWorkforcePage: React.FC = () => {
             tone="danger"
             backTitle="Inversión O&M"
             backDetails={[
-              { label: "Costo O&M Total", value: formatUsd(s.total_maintenance_cost), color: "#dc2626" },
+              { label: "Costo O&M Total", value: formatUsd(s.total_maintenance_cost), color: ThemeColors.status.danger.main },
               { label: "Costo Medio / Evento", value: formatUsd((s.total_maintenance_cost || 0) / (s.total_events || 1)) },
             ]}
             backFormula="[Total Maint Cost] = SUM(v_maintenance_dashboard[maintenance_cost])"
@@ -287,7 +288,7 @@ export const AssetsWorkforcePage: React.FC = () => {
             backTitle="Evaluación Desempeño"
             backDetails={[
               { label: "Score Medio", value: `${s.avg_productivity_score ?? 0} / 100` },
-              { label: "Nivel General", value: (s.avg_productivity_score ?? 0) >= 80 ? "Óptimo (≥ 80 pts)" : "Regular", color: "#16a34a" },
+              { label: "Nivel General", value: (s.avg_productivity_score ?? 0) >= 80 ? "Óptimo (≥ 80 pts)" : "Regular", color: ThemeColors.status.success.main },
             ]}
             backFormula="[Productividad Ponderada] = DIVIDE(SUMX(HH * Score), SUM(HH))"
           />
@@ -300,8 +301,8 @@ export const AssetsWorkforcePage: React.FC = () => {
         style={{
           marginBottom: 16,
           padding: "10px 16px",
-          background: "#f8fafc",
-          borderLeft: "4px solid #0284c7",
+          background: ThemeColors.surface.muted,
+          borderLeft: `4px solid ${ThemeColors.brand.sky}`,
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -311,7 +312,7 @@ export const AssetsWorkforcePage: React.FC = () => {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <Clock size={16} color="#0284c7" />
+          <Clock size={16} color={ThemeColors.brand.sky} />
           <span>
             {tab === "maintenance"
               ? "Vista configurada a 10 filas máximas para evitar scrolling vertical. Utiliza el botón 'Ver Todo' para la ventana modal expandida o pulsa 'Ver Ficha' para detalle técnico."
@@ -320,11 +321,11 @@ export const AssetsWorkforcePage: React.FC = () => {
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           {tab === "maintenance" ? (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#ea580c" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: ThemeColors.status.warning.main }}>
               <AlertTriangle size={13} /> Downtime crítico ≥ 24 hrs
             </span>
           ) : (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#16a34a" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: ThemeColors.status.success.main }}>
               <ShieldCheck size={13} /> Productividad óptima ≥ 80 pts
             </span>
           )}
@@ -340,14 +341,14 @@ export const AssetsWorkforcePage: React.FC = () => {
                 <div style={{ width: "100%", height: 260 }}>
                   <ResponsiveContainer>
                     <BarChart data={data.breakdown}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                       <XAxis dataKey="maintenance_type" tick={{ fontSize: 12 }} />
                       <YAxis yAxisId="left" tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                       <YAxis yAxisId="right" orientation="right" unit="h" tick={{ fontSize: 11 }} />
                       <Tooltip formatter={(val, name) => [typeof val === "number" && (name?.toString() || "").includes("$") ? formatUsd(val) : `${val} h`, name || ""]} />
                       <Legend />
-                      <Bar yAxisId="left" dataKey="maintenance_cost" name="Costo ($USD)" fill="#1d4ed8" radius={[4, 4, 0, 0]} />
-                      <Bar yAxisId="right" dataKey="downtime_hours" name="Downtime (hrs)" fill="#ea580c" radius={[4, 4, 0, 0]} />
+                      <Bar yAxisId="left" dataKey="maintenance_cost" name="Costo ($USD)" fill={ThemeColors.charts.actualAlt} radius={[4, 4, 0, 0]} />
+                      <Bar yAxisId="right" dataKey="downtime_hours" name="Downtime (hrs)" fill={ThemeColors.status.warning.main} radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -357,14 +358,14 @@ export const AssetsWorkforcePage: React.FC = () => {
                 <div style={{ width: "100%", height: 260 }}>
                   <ResponsiveContainer>
                     <BarChart data={data.breakdown}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                       <XAxis dataKey="maintenance_type" tick={{ fontSize: 12 }} />
                       <YAxis tick={{ fontSize: 11 }} />
                       <Tooltip formatter={(val) => [`${val} eventos`, "Intervenciones"]} />
                       <Legend />
-                      <Bar dataKey="event_count" name="Eventos Registrados" fill="#0f766e" radius={[4, 4, 0, 0]}>
+                      <Bar dataKey="event_count" name="Eventos Registrados" fill={ThemeColors.brand.teal} radius={[4, 4, 0, 0]}>
                         {data.breakdown.map((_, idx) => (
-                          <Cell key={idx} fill={idx === 0 ? "#dc2626" : idx === 1 ? "#ea580c" : "#0f766e"} />
+                          <Cell key={idx} fill={idx === 0 ? ThemeColors.status.danger.main : idx === 1 ? ThemeColors.status.warning.main : ThemeColors.brand.teal} />
                         ))}
                       </Bar>
                     </BarChart>
@@ -379,12 +380,12 @@ export const AssetsWorkforcePage: React.FC = () => {
                 <div style={{ width: "100%", height: 260 }}>
                   <ResponsiveContainer>
                     <BarChart data={data.breakdown}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                       <XAxis dataKey="department" tick={{ fontSize: 11 }} />
                       <YAxis tick={{ fontSize: 11 }} />
                       <Tooltip formatter={(val) => [`${Number(val).toLocaleString()} hrs`, "Horas Trabajadas"]} />
                       <Legend />
-                      <Bar dataKey="hours_worked" name="Horas Trabajadas" fill="#16a34a" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="hours_worked" name="Horas Trabajadas" fill={ThemeColors.status.success.main} radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -394,12 +395,12 @@ export const AssetsWorkforcePage: React.FC = () => {
                 <div style={{ width: "100%", height: 260 }}>
                   <ResponsiveContainer>
                     <BarChart data={data.breakdown}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                       <XAxis dataKey="department" tick={{ fontSize: 11 }} />
                       <YAxis domain={[75, 90]} tick={{ fontSize: 11 }} />
                       <Tooltip formatter={(val) => [`${val} pts`, "Productividad Promedio"]} />
                       <Legend />
-                      <Bar dataKey="avg_productivity" name="Productividad (Base 100)" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="avg_productivity" name="Productividad (Base 100)" fill={ThemeColors.charts.planned} radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -447,23 +448,23 @@ export const AssetsWorkforcePage: React.FC = () => {
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10, marginBottom: 14 }}>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Tipo de Mantenimiento</div>
                 <div style={{ fontSize: 15, fontWeight: 700 }}>{selectedEquipDetail.maintenance_type}</div>
               </div>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Estado Operativo</div>
                 <div style={{ marginTop: 4 }}>
                   <StatusBadge value={selectedEquipDetail.equipment_status} />
                 </div>
               </div>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Downtime (Parada)</div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: "#ea580c" }}>{selectedEquipDetail.downtime_hours} hrs</div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: ThemeColors.status.warning.main }}>{selectedEquipDetail.downtime_hours} hrs</div>
               </div>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Costo de Intervención</div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: "#1d4ed8" }}>{formatUsd(selectedEquipDetail.maintenance_cost)}</div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: ThemeColors.brand.primary }}>{formatUsd(selectedEquipDetail.maintenance_cost)}</div>
               </div>
             </div>
 
@@ -512,21 +513,21 @@ export const AssetsWorkforcePage: React.FC = () => {
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10, marginBottom: 14 }}>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Departamento</div>
                 <div style={{ fontSize: 15, fontWeight: 700 }}>{selectedWfDetail.department}</div>
               </div>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Proyecto Asignado</div>
                 <div style={{ fontSize: 14, fontWeight: 600 }}>{selectedWfDetail.project_name}</div>
               </div>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Horas Trabajadas</div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: "#16a34a" }}>{selectedWfDetail.hours_worked} hrs</div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: ThemeColors.status.success.main }}>{selectedWfDetail.hours_worked} hrs</div>
               </div>
-              <div style={{ padding: 10, background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Score Productividad</div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: "#2563eb" }}>{selectedWfDetail.productivity_score} pts</div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: ThemeColors.brand.primaryMuted }}>{selectedWfDetail.productivity_score} pts</div>
               </div>
             </div>
 

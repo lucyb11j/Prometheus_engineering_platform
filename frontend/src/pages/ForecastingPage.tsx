@@ -20,6 +20,7 @@ import { RoleGuard } from "../components/ui/RoleGuard";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { MlModelMeta, MlStatusOut, PortfolioForecastOut, ProjectForecastDetailOut } from "../types/api";
 import { formatCompactUsd, formatModelMetrics, formatUsd } from "../utils/format";
+import { ThemeColors } from "../theme";
 
 export const ForecastingPage: React.FC = () => {
   const [portfolio, setPortfolio] = useState<PortfolioForecastOut | null>(null);
@@ -209,13 +210,13 @@ export const ForecastingPage: React.FC = () => {
             <div style={{ width: "100%", height: 270 }}>
               <ResponsiveContainer>
                 <BarChart data={portfolio.cost_forecasts.slice(0, 8)}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                   <XAxis dataKey="project_id" tick={{ fontSize: 11 }} />
                   <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
                   <Legend />
-                  <Bar dataKey="budget" name="Presupuesto" fill="#93c5fd" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="predicted_eac" name="EAC Proyectado" fill="#7c3aed" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="budget" name="Presupuesto" fill={ThemeColors.charts.budget} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="predicted_eac" name="EAC Proyectado" fill={ThemeColors.brand.purple} radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -240,14 +241,14 @@ export const ForecastingPage: React.FC = () => {
             <div style={{ width: "100%", height: 260 }}>
               <ResponsiveContainer>
                 <ComposedChart data={combinedTrajectory}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                   <XAxis dataKey="period" tick={{ fontSize: 11 }} />
                   <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
                   <Legend />
-                  <Area type="monotone" dataKey="upper_bound" name="Límite Superior 95%" stroke="#c4b5fd" fill="#ede9fe" />
-                  <Line type="monotone" dataKey="actual_cost" name="Gasto Real" stroke="#1d4ed8" strokeWidth={2.5} />
-                  <Line type="monotone" dataKey="predicted_cost" name="Pronóstico ML" stroke="#7c3aed" strokeDasharray="5 5" strokeWidth={2.5} />
+                  <Area type="monotone" dataKey="upper_bound" name="Límite Superior 95%" stroke={ThemeColors.brand.purple} fill={ThemeColors.surface.muted} />
+                  <Line type="monotone" dataKey="actual_cost" name="Gasto Real" stroke={ThemeColors.brand.primary} strokeWidth={2.5} />
+                  <Line type="monotone" dataKey="predicted_cost" name="Pronóstico ML" stroke={ThemeColors.brand.purple} strokeDasharray="5 5" strokeWidth={2.5} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
@@ -282,11 +283,11 @@ export const ForecastingPage: React.FC = () => {
                     <div style={{ width: "100%", height: 220 }}>
                       <ResponsiveContainer>
                         <BarChart data={featureImportanceData} layout="vertical">
-                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                          <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} horizontal={false} />
                           <XAxis type="number" unit="%" tick={{ fontSize: 11 }} />
                           <YAxis type="category" dataKey="feature" width={145} tick={{ fontSize: 11 }} />
                           <Tooltip />
-                          <Bar dataKey="importance_pct" name="Importancia (%)" fill="#7c3aed" radius={[0, 4, 4, 0]} />
+                          <Bar dataKey="importance_pct" name="Importancia (%)" fill={ThemeColors.brand.purple} radius={[0, 4, 4, 0]} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>

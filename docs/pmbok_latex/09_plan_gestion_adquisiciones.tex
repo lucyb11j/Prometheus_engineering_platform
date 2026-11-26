@@ -1,0 +1,196 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{geometry}
+\geometry{left=2cm, right=2cm, top=2.5cm, bottom=2.5cm}
+\usepackage{pdflscape}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=blue,
+    urlcolor=blue,
+    citecolor=blue,
+    pdftitle={Plan de Gestión de Adquisiciones - Prometheus Analytics Platform},
+    pdfauthor={Analytics Engineering Team},
+}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{caption}
+
+% Colores Corporativos
+\definecolor{primaryblue}{RGB}{0,82,136}
+\definecolor{secondaryblue}{RGB}{30,144,255}
+\definecolor{darkgray}{RGB}{64,64,64}
+\definecolor{lightgray}{RGB}{245,245,245}
+
+% Ajuste de espaciado de columnas
+\setlength{\tabcolsep}{4pt}
+
+% Encabezado y Pie de Pagina
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{primaryblue}{\scriptsize Prometheus Analytics Platform}}
+\fancyhead[R]{\textcolor{primaryblue}{\scriptsize Plan de Gestión de Adquisiciones - PMBOK}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Titulos
+\titleformat{\section}{\Large\bfseries\color{primaryblue}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{darkgray}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{darkgray}}{\thesubsubsection}{1em}{}
+
+\begin{document}
+
+\begin{center}
+    {\Huge\bfseries\color{primaryblue} PLAN DE GESTIÓN DE ADQUISICIONES}\\[0.3cm]
+    {\LARGE\bfseries\color{darkgray} (PROCUREMENT AND VENDOR MANAGEMENT PLAN)}\\[0.2cm]
+    {\Large\color{primaryblue} Prometheus Analytics Platform (PAP)}\\[0.5cm]
+    \textbf{Estándar:} PMI / PMBOK 8th Edition (Gestión de Adquisiciones y Proveedores Cloud)\\[0.2cm]
+    \textbf{Versión:} 1.0 \quad | \quad \textbf{Fecha:} Noviembre 2026
+\end{center}
+
+\vspace{0.5cm}
+
+\begin{table}[h!]
+\centering
+\caption{Control del documento}\label{tab:control-documento}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|p{3.5cm}|p{5cm}|p{4.2cm}|p{2.8cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Rol}} & \textcolor{white}{\textbf{Nombre y Cargo}} & \textcolor{white}{\textbf{Área / Organización}} & \textcolor{white}{\textbf{Fecha}} \\ \hline
+\textbf{Preparado por:} & Procurement Lead \& Legal Counsel & Finanzas \& Compras & 06/11/2026 \\ \hline
+\textbf{Revisado por:} & Solution Architect \& Project Manager & PMO / Engineering & 08/11/2026 \\ \hline
+\textbf{Aprobado por:} & Chief Financial Officer (CFO) \& Sponsor & Alta Dirección / Finanzas & 10/11/2026 \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Propósito y Alcance del Plan}
+El presente Plan de Gestión de Adquisiciones establece los procesos, lineamientos contractuales, criterios de selección y mecanismos de control aplicables a la compra, arrendamiento o contratación de bienes, servicios en la nube, licencias de software y consultorías especializadas externas para la \textbf{Prometheus Analytics Platform (PAP)}.
+
+El objetivo central es maximizar el valor de la inversión, garantizar acuerdos de nivel de servicio (SLAs) de alta disponibilidad, asegurar la portabilidad de los datos evitando el bloqueo de proveedor (\textit{vendor lock-in}) y mantener el gasto estrictamente dentro de la línea base presupuestaria aprobada.
+
+\section{Análisis de Fabricar o Comprar (Make-or-Buy Analysis)}
+Se evaluaron los componentes arquitectónicos de la plataforma para determinar la conveniencia técnica y financiera entre el desarrollo interno a la medida y la adquisición comercial:
+
+\begin{table}[h!]
+\centering
+\caption{Resultado del análisis de Fabricar o Comprar}\label{tab:make-or-buy}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|p{3.5cm}|>{\centering\arraybackslash}p{2cm}|p{5cm}|p{4.5cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Componente Técnico}} & \textcolor{white}{\textbf{Decisión}} & \textcolor{white}{\textbf{Justificación Técnica}} & \textcolor{white}{\textbf{Impacto Presupuestario}} \\ \hline
+Core APIs \& Backend & \textbf{Fabricar (Make)} & Lógica de negocio propietaria de construcción y cálculo de EVM específico. & Equipo interno de desarrollo Python/FastAPI. \\ \hline
+Frontend Bento UI & \textbf{Fabricar (Make)} & Experiencia de usuario a la medida, tarjetas 3D y gemelo digital multi-sensor. & Desarrollo en React 18 / TypeScript. \\ \hline
+Data Warehouse Cloud & \textbf{Comprar (Buy)} & Alta disponibilidad gestionada, escalabilidad horizontal y backups automáticos. & Suscripción Cloud (PostgreSQL 16 en AWS RDS / Snowflake). \\ \hline
+Modelado Dimensional & \textbf{Fabricar (Make)} & Uso del framework open source dbt-core para mantener el linaje y control de código. & Cero costo de licencias; desarrollado por Analytics Engineers. \\ \hline
+Infraestructura \& CI/CD & \textbf{Comprar (Buy)} & Ejecutores en la nube para pipelines automatizados y registro Docker seguro. & Servicios gestionados (GitHub Actions / AWS ECR). \\ \hline
+Herramienta de BI Exec. & \textbf{Comprar (Buy)} & Licenciamiento estándar corporativo (Power BI / Grafana Cloud) para reportes C-Level. & Licenciamiento anual por usuario corporativo. \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Tipos de Contratos y Modelos Comerciales}
+Para mitigar el riesgo financiero, se aplicarán tres tipos de instrumentos contractuales estandarizados por el PMBOK:
+\begin{enumerate}[leftmargin=1.2cm]
+    \item \textbf{Suscripciones por Consumo en la Nube (Pay-as-you-go con Techo Presupuestario):}
+    \begin{itemize}[leftmargin=0.6cm]
+        \item Aplicable a infraestructura cloud (cómputo, almacenamiento y base de datos).
+        \item Se configura una cuota presupuestaria estricta con alertas automáticas al 70\%, 85\% y 100\% del límite mensual establecido (\$3,500/mes) para prevenir sobrecostos no autorizados.
+    \end{itemize}
+    \item \textbf{Precio Fijo Anual (Firm Fixed Price - FFP):}
+    \begin{itemize}[leftmargin=0.6cm]
+        \item Aplicable a licencias de software comercial, certificados SSL/TLS y herramientas de observabilidad.
+        \item Garantiza costos predecibles sin exposición a variaciones cambiarias ni cargos adicionales por soporte estándar.
+    \end{itemize}
+    \item \textbf{Tiempo y Materiales con Límite Máximo (Time \& Materials with Not-To-Exceed Cap):}
+    \begin{itemize}[leftmargin=0.6cm]
+        \item Aplicable a servicios externos de consultoría especializada puntual (e.g., auditoría de penetración PenTest o calibración experta de modelos de Machine Learning).
+        \item Los pagos se liquidan por horas certificadas contra hitos verificables con un tope contractual infranqueable.
+    \end{itemize}
+\end{enumerate}
+
+\section{Catálogo de Adquisiciones del Proyecto PAP}
+El desglose de contrataciones externas proyectadas durante el ciclo de vida del proyecto es:
+
+\begin{longtable}{|p{1.5cm}|p{3.2cm}|p{3.1cm}|>{\centering\arraybackslash}p{1.9cm}|>{\centering\arraybackslash}p{2.3cm}|p{3.2cm}|}
+\caption{Plan de adquisiciones y contrataciones externas}\label{tab:catalogo-adquisiciones}\\
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Cód.}} & \textcolor{white}{\textbf{Rubro / Bien Adquirido}} & \textcolor{white}{\textbf{Proveedor / Plataforma}} & \textcolor{white}{\textbf{Tipo Contrato}} & \textcolor{white}{\textbf{Costo Est.}} & \textcolor{white}{\textbf{SLA / Requisito}} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Cód.}} & \textcolor{white}{\textbf{Rubro / Bien Adquirido}} & \textcolor{white}{\textbf{Proveedor / Plataforma}} & \textcolor{white}{\textbf{Tipo Contrato}} & \textcolor{white}{\textbf{Costo Est.}} & \textcolor{white}{\textbf{SLA / Requisito}} \\ \hline
+\endhead
+\hline
+\endfoot
+\textbf{ADQ-01} & Almacenamiento \& Cómputo DW & AWS (RDS PostgreSQL 16) & Consumo / Cap & \$16,800 / año & Disponibilidad $\geq 99.9\%$, backups diarios. \\ \hline
+\textbf{ADQ-02} & Servidores de Aplicación & AWS ECS / EC2 Fargate & Consumo / Cap & \$12,000 / año & Auto-scaling, balanceo de carga HTTPS. \\ \hline
+\textbf{ADQ-03} & Licenciamiento BI Ejecutivo & Microsoft Power BI Pro & Precio Fijo & \$7,200 / año & Soporte para 30 usuarios analíticos C-Level. \\ \hline
+\textbf{ADQ-04} & Observabilidad y Métricas & Grafana Cloud / Datadog & Suscripción & \$4,800 / año & Retención de métricas 90 días, alertas Slack. \\ \hline
+\textbf{ADQ-05} & Auditoría de Seguridad PenTest & Firma de Ciberseguridad & T\&M Tope & \$9,500 & Informe de vulnerabilidades OWASP Top 10. \\ \hline
+\textbf{ADQ-06} & Certificados TLS y Dominios & DigiCert / Cloudflare & Precio Fijo & \$1,200 / año & Cifrado TLS 1.3 y protección anti-DDoS. \\ \hline
+\end{longtable}
+
+\section{Criterios de Evaluación y Selección de Proveedores}
+Todo proceso de licitación o adquisición mayor a \$5,000 USD se evaluará mediante una matriz de ponderación objetiva de 100 puntos:
+
+\begin{table}[h!]
+\centering
+\caption{Criterios de evaluación de propuestas}\label{tab:criterios-seleccion}
+\rowcolors{2}{lightgray}{white}
+\begin{tabular}{|p{4.5cm}|>{\centering\arraybackslash}p{2.8cm}|p{8.2cm}|}
+\hline
+\rowcolor{primaryblue} \textcolor{white}{\textbf{Criterio de Evaluación}} & \textcolor{white}{\textbf{Ponderación}} & \textcolor{white}{\textbf{Estándar de Aceptación}} \\ \hline
+Cumplimiento de Seguridad \& Compliance & 25\% & Certificación ISO 27001, SOC 2 Tipo II y compatibilidad con RBAC/SSO. \\ \hline
+Nivel de Servicio (SLA) y Resiliencia & 25\% & SLA de disponibilidad garantizado contractual $\geq 99.5\%$ con penalización. \\ \hline
+Costo Total de Propiedad (TCO) & 20\% & Previsibilidad de costos, ausencia de cláusulas ocultas y descuentos por volumen. \\ \hline
+Portabilidad y No Vendor Lock-in & 15\% & Soporte de estándares abiertos (PostgreSQL, SQL ANSI, exportación en Parquet/CSV). \\ \hline
+Soporte Técnico y Tiempo de Respuesta & 15\% & Soporte empresarial 24/7 con tiempo de respuesta $<$ 1 hora para incidentes severos. \\ \hline
+\textbf{Total Ponderación} & \textbf{100\%} & \textbf{Puntaje mínimo de aprobación técnica: 75 puntos.} \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Administración y Monitoreo de Contratos}
+\begin{itemize}[leftmargin=1.2cm]
+    \item \textbf{Verificación Mensual de Facturación:} El PM coteja las facturas detalladas de los proveedores cloud contra los registros de auditoría de uso de cómputo antes de aprobar el pago.
+    \item \textbf{Penalizaciones por Incumplimiento de SLA:} Si la disponibilidad del proveedor cloud cae por debajo del 99.5\% en un mes calendario, se activará el reclamo formal de créditos de servicio según las cláusulas de indemnización pactadas.
+    \item \textbf{Gestión de Cambios en Contratos:} Cualquier ampliación de capacidad o servicio adicional requerirá una solicitud formal aprobada por el Comité de Control de Cambios (CCB).
+\end{itemize}
+
+\section{Cierre y Liquidación de Adquisiciones}
+Al completarse los servicios contratados o alcanzar el final del ciclo del proyecto:
+\begin{enumerate}[leftmargin=1.2cm]
+    \item Verificación técnica formal de que todos los entregables (informes, credenciales de configuración, repositorios) han sido transferidos al equipo interno.
+    \item Realización de la auditoría final de pagos y liquidación de retenciones de garantía.
+    \item Firma del Acta de Finiquito y Cierre de Adquisición entre el Project Manager y el Representante Legal del proveedor.
+\end{enumerate}
+
+\vspace{1.5cm}
+\noindent
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}cc}
+\begin{minipage}{7.5cm}
+    \centering
+    \rule{7cm}{0.4pt}\\[0.25cm]
+    \textbf{Firma del Gestor de Adquisiciones}\\[0.1cm]
+    {\small Procurement Lead \& Commercial Manager}
+\end{minipage}
+&
+\begin{minipage}{7.5cm}
+    \centering
+    \rule{7cm}{0.4pt}\\[0.25cm]
+    \textbf{Firma del Director de Finanzas (CFO)}\\[0.1cm]
+    {\small Chief Financial Officer \& Executive Sponsor}
+\end{minipage}
+\end{tabular*}
+
+\end{document}

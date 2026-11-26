@@ -13,6 +13,7 @@ import {
   ScenarioOut,
 } from "../types/api";
 import { formatCompactUsd, formatUsd } from "../utils/format";
+import { ThemeColors } from "../theme";
 
 function renderCleanCopilotText(text: string): React.ReactNode {
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
@@ -182,11 +183,11 @@ export const AdvancedAnalyticsPage: React.FC = () => {
                   <div style={{ width: "100%", height: 260 }}>
                     <ResponsiveContainer>
                       <BarChart data={mc.histogram}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                        <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                         <XAxis dataKey="bin_label" tick={{ fontSize: 11 }} />
                         <YAxis tick={{ fontSize: 11 }} />
                         <Tooltip />
-                        <Bar dataKey="frequency" name="Frecuencia" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="frequency" name="Frecuencia" fill={ThemeColors.charts.planned} radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -198,11 +199,11 @@ export const AdvancedAnalyticsPage: React.FC = () => {
                     <div style={{ width: "100%", height: 260 }}>
                       <ResponsiveContainer>
                         <BarChart data={scenarios.sensitivity} layout="vertical">
-                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                          <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} horizontal={false} />
                           <XAxis type="number" tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                           <YAxis type="category" dataKey="factor" width={185} tick={{ fontSize: 11 }} />
                           <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
-                          <Bar dataKey="swing" name="Amplitud de Variación ($USD)" fill="#ea580c" radius={[0, 4, 4, 0]} />
+                          <Bar dataKey="swing" name="Amplitud de Variación ($USD)" fill={ThemeColors.status.warning.main} radius={[0, 4, 4, 0]} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -259,12 +260,12 @@ export const AdvancedAnalyticsPage: React.FC = () => {
                 <div style={{ width: "100%", height: 260 }}>
                   <ResponsiveContainer>
                     <BarChart data={opt.allocations}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                       <XAxis dataKey="project_id" tick={{ fontSize: 11 }} />
                       <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                       <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
                       <Legend />
-                      <Bar dataKey="allocated_budget" name="Asignación Recomendada ($USD)" fill="#16a34a" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="allocated_budget" name="Asignación Recomendada ($USD)" fill={ThemeColors.status.success.main} radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -281,7 +282,7 @@ export const AdvancedAnalyticsPage: React.FC = () => {
       {tab === "copilot" && (
         <div className="card">
           <h3 className="card-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Sparkles size={16} color="#2563eb" /> Prometheus AI Copilot (Consultas sobre el Data Warehouse)
+            <Sparkles size={16} color={ThemeColors.brand.primaryMuted} /> Prometheus AI Copilot (Consultas sobre el Data Warehouse)
           </h3>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
