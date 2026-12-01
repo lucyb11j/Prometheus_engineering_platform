@@ -3,7 +3,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backend.core.database import get_db
-from backend.core.security import require_roles
+from backend.core.security import assert_project_access, get_allowed_projects, require_roles
 from backend.models.platform_models import PlatformUser
 from backend.schemas.analytics import (
     DomainAnalyticsOut,
@@ -127,9 +127,10 @@ def project_dashboard(
     project_type: str | None = Query(default=None),
     country: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    _: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
+    current_user: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
 ):
-    """Listado de proyectos con EVM completo (EV/CPI/SPI/EAC/TCPI) desde curated.v_project_dashboard."""
+    """Listado de proyectos con EVM completo (EV/CPI/SPI/EAC/TCPI) y Row-Level Security (FR-002)."""
+    allowed = get_allowed_projects(current_user)
     rows = db.execute(
         text("""
             SELECT *
@@ -141,6 +142,8 @@ def project_dashboard(
         """),
         {"status_filter": status_filter, "project_type": project_type, "country": country},
     ).mappings().all()
+    if allowed is not None:
+        rows = [r for r in rows if str(r["project_id"]) in allowed]
     items = [ProjectDashboardOut(**dict(r)) for r in rows]
     return ApiResponse(data=items, message=f"{len(items)} projects returned")
 
@@ -149,9 +152,10 @@ def project_dashboard(
 def project_detail(
     project_id: str,
     db: Session = Depends(get_db),
-    _: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
+    current_user: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
 ):
-    """Ficha 360° de proyecto: Curva S, costos mensuales, proveedores, riesgos y personal."""
+    """Ficha 360° de proyecto con validación Row-Level Security (FR-002)."""
+    assert_project_access(current_user, project_id)
     proj_row = db.execute(
         text("""
             SELECT
@@ -268,29 +272,59 @@ def _paginated_view(
     limit: int,
     offset: int,
     project_id: str | None = None,
+    allowed_projects: list[str] | None = None,
 ) -> PaginatedRowsOut:
     if view_name not in _ALLOWED_PAGINATED_VIEWS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Unsupported analytics view: {view_name}",
         )
-    params: dict = {"limit": limit, "offset": offset, "project_id": project_id}
+    if project_id and allowed_projects is not None and project_id not in allowed_projects:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Row-Level Security: no access to project '{project_id}'",
+        )
+    params: dict = {
+        "limit": limit,
+        "offset": offset,
+        "project_id": project_id,
+        "has_rls": allowed_projects is not None,
+        "allowed_projects": allowed_projects or [""],
+    }
     if view_name == "v_cost_dashboard":
         total = db.execute(
-            text("SELECT COUNT(*) FROM curated.v_cost_dashboard WHERE (:project_id IS NULL OR project_id = :project_id)"),
+            text("""
+                SELECT COUNT(*) FROM curated.v_cost_dashboard
+                WHERE (:project_id IS NULL OR project_id = :project_id)
+                  AND (NOT :has_rls OR project_id = ANY(:allowed_projects))
+            """),
             params,
         ).scalar() or 0
         rows = db.execute(
-            text("SELECT * FROM curated.v_cost_dashboard WHERE (:project_id IS NULL OR project_id = :project_id) LIMIT :limit OFFSET :offset"),
+            text("""
+                SELECT * FROM curated.v_cost_dashboard
+                WHERE (:project_id IS NULL OR project_id = :project_id)
+                  AND (NOT :has_rls OR project_id = ANY(:allowed_projects))
+                LIMIT :limit OFFSET :offset
+            """),
             params,
         ).mappings().all()
     else:
         total = db.execute(
-            text("SELECT COUNT(*) FROM curated.v_risk_dashboard WHERE (:project_id IS NULL OR project_id = :project_id)"),
+            text("""
+                SELECT COUNT(*) FROM curated.v_risk_dashboard
+                WHERE (:project_id IS NULL OR project_id = :project_id)
+                  AND (NOT :has_rls OR project_id = ANY(:allowed_projects))
+            """),
             params,
         ).scalar() or 0
         rows = db.execute(
-            text("SELECT * FROM curated.v_risk_dashboard WHERE (:project_id IS NULL OR project_id = :project_id) LIMIT :limit OFFSET :offset"),
+            text("""
+                SELECT * FROM curated.v_risk_dashboard
+                WHERE (:project_id IS NULL OR project_id = :project_id)
+                  AND (NOT :has_rls OR project_id = ANY(:allowed_projects))
+                LIMIT :limit OFFSET :offset
+            """),
             params,
         ).mappings().all()
     return PaginatedRowsOut(total=int(total), limit=limit, offset=offset, items=[dict(r) for r in rows])
@@ -302,10 +336,10 @@ def cost_analytics(
     limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
-    _: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
+    current_user: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
 ):
-    """Control de costos por proyecto y proveedor (curated.v_cost_dashboard)."""
-    page = _paginated_view(db, "v_cost_dashboard", limit, offset, project_id)
+    """Control de costos por proyecto y proveedor con Row-Level Security (FR-002)."""
+    page = _paginated_view(db, "v_cost_dashboard", limit, offset, project_id, get_allowed_projects(current_user))
     return ApiResponse(data=page, message="Cost analytics loaded")
 
 
@@ -315,11 +349,120 @@ def risk_analytics(
     limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
-    _: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
+    current_user: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
 ):
-    """Matriz de riesgos cuantitativa (curated.v_risk_dashboard)."""
-    page = _paginated_view(db, "v_risk_dashboard", limit, offset, project_id)
+    """Matriz de riesgos cuantitativa con Row-Level Security (FR-002)."""
+    page = _paginated_view(db, "v_risk_dashboard", limit, offset, project_id, get_allowed_projects(current_user))
     return ApiResponse(data=page, message="Risk analytics loaded")
+
+
+@router.get("/cashflow", response_model=ApiResponse[dict])
+def cashflow_and_margin(
+    project_id: str | None = Query(default=None),
+    target_margin_pct: float = Query(default=18.0, ge=0.0, le=60.0),
+    db: Session = Depends(get_db),
+    current_user: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
+):
+    """FR-030: Margen operativo y flujo de caja (Cash-Flow mensual y acumulado) sobre ingresos devengados."""
+    allowed = get_allowed_projects(current_user)
+    if project_id:
+        assert_project_access(current_user, project_id)
+    markup = 1.0 + (target_margin_pct / 100.0)
+    rows = db.execute(
+        text("""
+            SELECT
+                TO_CHAR(c.full_date, 'YYYY-MM') AS period,
+                ROUND(SUM(c.planned_cost)::numeric, 2)::float AS planned_cost,
+                ROUND(SUM(c.actual_cost)::numeric, 2)::float AS actual_outflow,
+                ROUND(SUM(c.planned_cost * COALESCE(p.avg_spi, 1.0))::numeric, 2)::float AS earned_value
+            FROM curated.v_cost_dashboard c
+            LEFT JOIN curated.v_project_dashboard p ON p.project_id = c.project_id
+            WHERE (:project_id IS NULL OR c.project_id = :project_id)
+              AND (NOT :has_rls OR c.project_id = ANY(:allowed_projects))
+            GROUP BY 1
+            ORDER BY 1 ASC
+        """),
+        {
+            "project_id": project_id,
+            "has_rls": allowed is not None,
+            "allowed_projects": allowed or [""],
+        },
+    ).mappings().all()
+
+    series = []
+    cum_cf = 0.0
+    total_rev = 0.0
+    total_out = 0.0
+    for r in rows:
+        earned_rev = round(float(r["earned_value"]) * markup, 2)
+        outflow = round(float(r["actual_outflow"]), 2)
+        net_cf = round(earned_rev - outflow, 2)
+        cum_cf = round(cum_cf + net_cf, 2)
+        total_rev += earned_rev
+        total_out += outflow
+        series.append(
+            {
+                "period": r["period"],
+                "planned_inflow": round(float(r["planned_cost"]) * markup, 2),
+                "earned_revenue": earned_rev,
+                "actual_outflow": outflow,
+                "net_cashflow": net_cf,
+                "cumulative_cashflow": cum_cf,
+            }
+        )
+    margin_pct = round(((total_rev - total_out) / total_rev) * 100.0, 2) if total_rev > 0 else 0.0
+    return ApiResponse(
+        data={
+            "summary": {
+                "target_margin_pct": target_margin_pct,
+                "total_earned_revenue": round(total_rev, 2),
+                "total_actual_outflow": round(total_out, 2),
+                "net_operating_cashflow": round(total_rev - total_out, 2),
+                "operating_margin_pct": margin_pct,
+            },
+            "series": series,
+        },
+        message="Cash-flow and operating margin calculated",
+    )
+
+
+@router.get("/wbs-costs", response_model=ApiResponse[list[dict]])
+def wbs_cost_breakdown(
+    project_id: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
+):
+    """FR-035: Desglose de costos reales vs planificados por paquete WBS/categoría de trabajo."""
+    allowed = get_allowed_projects(current_user)
+    if project_id:
+        assert_project_access(current_user, project_id)
+    rows = db.execute(
+        text("""
+            SELECT
+                project_id,
+                project_name,
+                COALESCE(vendor_category, 'General Works') AS wbs_package,
+                COUNT(*)::int AS transactions,
+                ROUND(SUM(planned_cost)::numeric, 2)::float AS planned_cost,
+                ROUND(SUM(actual_cost)::numeric, 2)::float AS actual_cost,
+                ROUND(SUM(actual_cost - planned_cost)::numeric, 2)::float AS cost_variance,
+                CASE WHEN SUM(planned_cost) > 0
+                    THEN ROUND(((SUM(actual_cost) - SUM(planned_cost)) / SUM(planned_cost) * 100)::numeric, 2)::float
+                    ELSE 0.0
+                END AS overrun_pct
+            FROM curated.v_cost_dashboard
+            WHERE (:project_id IS NULL OR project_id = :project_id)
+              AND (NOT :has_rls OR project_id = ANY(:allowed_projects))
+            GROUP BY project_id, project_name, COALESCE(vendor_category, 'General Works')
+            ORDER BY actual_cost DESC
+        """),
+        {
+            "project_id": project_id,
+            "has_rls": allowed is not None,
+            "allowed_projects": allowed or [""],
+        },
+    ).mappings().all()
+    return ApiResponse(data=[dict(r) for r in rows], message=f"{len(rows)} WBS cost packages returned")
 
 
 @router.get("/maintenance", response_model=ApiResponse[DomainAnalyticsOut])
@@ -354,7 +497,9 @@ def maintenance_analytics(
                 ROUND((GREATEST((observation_days * 24.0 * GREATEST(equipment_count, 1)) - total_downtime_hours, 0) / GREATEST(corrective_events, 1))::numeric, 1)::float AS mtbf_hours,
                 ROUND((GREATEST(0, LEAST(100, (1.0 - (total_downtime_hours / GREATEST(observation_days * 24.0 * GREATEST(equipment_count, 1), 1))) * 100.0)))::numeric, 2)::float AS availability_pct,
                 ROUND(((preventive_events::float / GREATEST(total_events, 1)) * 100.0)::numeric, 1)::float AS preventive_ratio_pct,
-                ROUND((corrective_events::float / GREATEST(equipment_count, 1))::numeric, 2)::float AS failure_rate_per_asset
+                ROUND((corrective_events::float / GREATEST(equipment_count, 1))::numeric, 2)::float AS failure_rate_per_asset,
+                ROUND(GREATEST((observation_days * 10.0 * GREATEST(equipment_count, 1)) - total_downtime_hours, 0)::numeric, 1)::float AS estimated_horometer_hours,
+                ROUND((GREATEST((observation_days * 10.0 * GREATEST(equipment_count, 1)) - total_downtime_hours, 0) * 24.5)::numeric, 1)::float AS estimated_fuel_liters
             FROM base
         """)
     ).mappings().first()

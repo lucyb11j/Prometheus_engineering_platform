@@ -18,8 +18,8 @@
 | Methodology   | Agile Scrum                                   |
 | Version       | 1.0                                           |
 | Status        | Approved                                      |
-| Product Owner | TBD                                           |
-| Date          | YYYY-MM-DD                                    |
+| Product Owner | Analytics Engineering Lead                                           |
+| Date          | 2026-12-01                                    |
 
 ---
 

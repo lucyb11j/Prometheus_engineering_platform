@@ -1,0 +1,11 @@
+{
+  "name": "Prometheus Analytics Platform (PAP)",
+  "short_name": "Prometheus PAP",
+  "description": "Control Tower Predictivo de Infraestructura, EVM, Machine Learning y Gemelo Digital SCADA",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#1d4ed8",
+  "orientation": "any",
+  "categories": ["business", "productivity", "utilities"]
+}

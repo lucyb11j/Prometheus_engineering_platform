@@ -5,6 +5,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from backend.core.config import settings
+from backend.core.crypto import decrypt_value, encrypt_value
 from backend.core.security import (
     create_access_token,
     create_refresh_token,
@@ -14,8 +15,9 @@ from backend.core.security import (
     revoke_token_payload,
     verify_password,
 )
+from backend.core.totp import build_otpauth_uri, generate_totp_secret, verify_totp_code
 from backend.models.platform_models import PlatformUser, UserActivityAudit
-from backend.schemas.auth import TokenData, UserCreate, UserUpdate
+from backend.schemas.auth import MfaSetupOut, TokenData, UserCreate, UserUpdate
 
 
 def record_user_audit(db: Session, username: str, action: str, details: str | None = None) -> None:
@@ -42,7 +44,12 @@ def ensure_default_admin(db: Session) -> None:
     record_user_audit(db, admin.username, "BOOTSTRAP_ADMIN", "Initial admin account seeded")
 
 
-def authenticate_user(db: Session, username: str, password: str) -> TokenData:
+def authenticate_user(
+    db: Session,
+    username: str,
+    password: str,
+    mfa_code: str | None = None,
+) -> TokenData:
     user = db.query(PlatformUser).filter(PlatformUser.username == username).first()
     if user is None or not verify_password(password, user.password_hash):
         record_user_audit(db, username, "LOGIN_FAILED", "Invalid credentials")
@@ -56,10 +63,23 @@ def authenticate_user(db: Session, username: str, password: str) -> TokenData:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="User account is disabled",
         )
+    if user.mfa_enabled:
+        if not mfa_code:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="MFA code required",
+            )
+        plain_secret = decrypt_value(user.mfa_secret_enc or "")
+        if not plain_secret or not verify_totp_code(plain_secret, mfa_code):
+            record_user_audit(db, username, "MFA_FAILED", "Invalid TOTP code")
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid MFA code",
+            )
 
     user.last_login_at = datetime.now(timezone.utc)
     db.commit()
-    record_user_audit(db, user.username, "LOGIN_SUCCESS", f"Role={user.role}")
+    record_user_audit(db, user.username, "LOGIN_SUCCESS", f"Role={user.role} MFA={user.mfa_enabled}")
 
     token = create_access_token(subject=user.username, role=user.role, user_id=user.user_id)
     refresh = create_refresh_token(subject=user.username, role=user.role, user_id=user.user_id)
@@ -142,6 +162,7 @@ def create_user(db: Session, payload: UserCreate, actor: str) -> PlatformUser:
         full_name=payload.full_name,
         role=payload.role,
         password_hash=hash_password(payload.password),
+        allowed_projects=payload.allowed_projects,
         is_active=True,
     )
     db.add(user)
@@ -180,6 +201,8 @@ def update_user(db: Session, user_id: int, payload: UserUpdate, actor: str) -> P
         user.is_active = payload.is_active
     if payload.password is not None:
         user.password_hash = hash_password(payload.password)
+    if payload.allowed_projects is not None:
+        user.allowed_projects = payload.allowed_projects
 
     db.commit()
     db.refresh(user)
@@ -217,4 +240,49 @@ def change_user_password(
     user.password_hash = hash_password(new_password)
     db.commit()
     record_user_audit(db, user.username, "PASSWORD_CHANGED", "User updated own password")
+
+
+def setup_user_mfa(db: Session, user: PlatformUser) -> MfaSetupOut:
+    """FR-001: Genera secreto TOTP cifrado con Fernet y URI otpauth:// para el usuario."""
+    secret = generate_totp_secret()
+    user.mfa_secret_enc = encrypt_value(secret)
+    user.mfa_enabled = False
+    db.commit()
+    record_user_audit(db, user.username, "MFA_SETUP_INITIATED", "Generated TOTP secret")
+    return MfaSetupOut(
+        secret=secret,
+        otpauth_uri=build_otpauth_uri(secret, user.username),
+        mfa_enabled=False,
+    )
+
+
+def enable_user_mfa(db: Session, user: PlatformUser, code: str) -> None:
+    """FR-001: Verifica el código TOTP de 6 dígitos y activa MFA en la cuenta."""
+    if not user.mfa_secret_enc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="MFA setup not initiated",
+        )
+    plain_secret = decrypt_value(user.mfa_secret_enc)
+    if not verify_totp_code(plain_secret, code):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid TOTP verification code",
+        )
+    user.mfa_enabled = True
+    db.commit()
+    record_user_audit(db, user.username, "MFA_ENABLED", "TOTP MFA verified and enabled")
+
+
+def disable_user_mfa(db: Session, user: PlatformUser, code: str) -> None:
+    """FR-001: Desactiva MFA tras validar un código TOTP vigente."""
+    if not user.mfa_enabled or not user.mfa_secret_enc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="MFA is not enabled")
+    plain_secret = decrypt_value(user.mfa_secret_enc)
+    if not verify_totp_code(plain_secret, code):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid TOTP code")
+    user.mfa_enabled = False
+    user.mfa_secret_enc = None
+    db.commit()
+    record_user_audit(db, user.username, "MFA_DISABLED", "TOTP MFA disabled by user")
 

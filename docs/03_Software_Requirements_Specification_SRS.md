@@ -21,7 +21,7 @@
 | Version       | 1.0                                           |
 | Status        | Draft                                         |
 | Prepared By   | Analytics Engineering Team                    |
-| Date          | YYYY-MM-DD                                    |
+| Date          | 2026-12-01                                    |
 
 ---
 
@@ -29,7 +29,7 @@
 
 | Version | Date       | Description     |
 | ------- | ---------- | --------------- |
-| 1.0     | YYYY-MM-DD | Initial Version |
+| 1.0     | 2026-12-01 | Initial Version |
 
 ---
 

@@ -17,10 +17,10 @@
 | Document Type | Product Requirements Document (PRD)           |
 | Version       | 1.0                                           |
 | Status        | Draft                                         |
-| Product Owner | TBD                                           |
+| Product Owner | Analytics Engineering Lead                                           |
 | Sponsor       | COO                                           |
 | Prepared By   | Analytics Engineering Team                    |
-| Date          | YYYY-MM-DD                                    |
+| Date          | 2026-12-01                                    |
 
 ---
 

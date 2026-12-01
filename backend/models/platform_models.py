@@ -26,6 +26,9 @@ class PlatformUser(Base):
     role: Mapped[str] = mapped_column(String(32), nullable=False, default="Analyst")
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    mfa_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    mfa_secret_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    allowed_projects: Mapped[list[str] | None] = mapped_column(_JSON_TYPE, nullable=True, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
@@ -96,3 +99,20 @@ class RevokedToken(Base):
     token_type: Mapped[str] = mapped_column(String(16), nullable=False, default="access")
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     revoked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
+
+
+class AlertNotification(Base):
+    """Bitácora y despacho de alertas push/webhook por transgresión de umbrales (FR-060)."""
+
+    __tablename__ = "alert_notifications"
+    __table_args__ = {"schema": "app"}
+
+    notification_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    channel: Mapped[str] = mapped_column(String(32), nullable=False, default="in_app")
+    category: Mapped[str] = mapped_column(String(32), nullable=False, default="EVM")
+    severity: Mapped[str] = mapped_column(String(20), nullable=False, default="High")
+    entity_id: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    delivery_status: Mapped[str] = mapped_column(String(32), nullable=False, default="STORED")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)

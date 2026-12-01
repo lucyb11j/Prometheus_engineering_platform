@@ -179,3 +179,26 @@ def require_roles(*allowed_roles: str) -> Callable:
 
     return _role_checker
 
+
+def get_allowed_projects(user) -> list[str] | None:
+    """
+    FR-002 (Row-Level Security): Retorna lista de project_id asignados al usuario.
+    Retorna None si el usuario tiene visibilidad global (Admin o sin restricción configurada).
+    """
+    if user is None or getattr(user, "role", None) == "Admin":
+        return None
+    assigned = getattr(user, "allowed_projects", None)
+    if not assigned:
+        return None
+    return [str(pid) for pid in assigned if pid]
+
+
+def assert_project_access(user, project_id: str) -> None:
+    """Bloquea con 403 el acceso a un proyecto fuera del alcance RLS del usuario."""
+    allowed = get_allowed_projects(user)
+    if allowed is not None and project_id not in allowed:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Row-Level Security: no access to project '{project_id}'",
+        )
+

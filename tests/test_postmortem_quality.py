@@ -9,8 +9,9 @@ import pytest
 from backend.core.config import Settings
 from backend.core.crypto import decrypt_sensitive_config, encrypt_sensitive_config
 from backend.core.database import SessionLocal, init_platform_schema
+from backend.core.totp import get_totp_code
 from backend.main import app
-from backend.models.platform_models import EtlJobRecord
+from backend.models.platform_models import EtlJobRecord, PlatformUser
 from backend.services.etl_service import reconcile_orphan_jobs
 from etl.config.database import DatabaseConfig
 from ml.forecasting import forecast_portfolio_schedule, predict_equipment_failures
@@ -222,3 +223,170 @@ def test_reconcile_orphan_etl_jobs():
         db.query(EtlJobRecord).filter(EtlJobRecord.job_id == fake_id).delete()
         db.commit()
         db.close()
+
+
+def test_fr001_mfa_totp_lifecycle():
+    """FR-001: Verifica enrolamiento, validación en login y desactivación de MFA TOTP (RFC 6238)."""
+    init_platform_schema()
+    uname = f"mfa_test_{uuid.uuid4().hex[:8]}"
+    with TestClient(app) as client:
+        admin_login = client.post("/api/v1/auth/login", json={"username": "admin", "password": "Admin123!"})
+        assert admin_login.status_code == 200
+        admin_hdr = {"Authorization": f"Bearer {admin_login.json()['data']['access_token']}"}
+
+        created = client.post(
+            "/api/v1/users",
+            headers=admin_hdr,
+            json={
+                "username": uname,
+                "email": f"{uname}@prometheus.local",
+                "full_name": "MFA Test User",
+                "role": "Analyst",
+                "password": "UserPass123!",
+            },
+        )
+        assert created.status_code == 201
+        try:
+            u_login = client.post("/api/v1/auth/login", json={"username": uname, "password": "UserPass123!"})
+            assert u_login.status_code == 200
+            u_hdr = {"Authorization": f"Bearer {u_login.json()['data']['access_token']}"}
+
+            setup = client.post("/api/v1/auth/mfa/setup", headers=u_hdr)
+            assert setup.status_code == 200
+            secret = setup.json()["data"]["secret"]
+            assert setup.json()["data"]["otpauth_uri"].startswith("otpauth://totp/")
+
+            code = get_totp_code(secret)
+            verify = client.post("/api/v1/auth/mfa/verify", headers=u_hdr, json={"code": code})
+            assert verify.status_code == 200
+            assert verify.json()["data"]["mfa_enabled"] is True
+
+            # Login sin mfa_code debe fallar con 401
+            no_mfa = client.post("/api/v1/auth/login", json={"username": uname, "password": "UserPass123!"})
+            assert no_mfa.status_code == 401
+
+            # Login con código TOTP válido debe aprobarse
+            with_mfa = client.post(
+                "/api/v1/auth/login",
+                json={"username": uname, "password": "UserPass123!", "mfa_code": get_totp_code(secret)},
+            )
+            assert with_mfa.status_code == 200
+
+            # Desactivar MFA
+            disable = client.post(
+                "/api/v1/auth/mfa/disable",
+                headers=u_hdr,
+                json={"code": get_totp_code(secret)},
+            )
+            assert disable.status_code == 200
+            assert disable.json()["data"]["mfa_enabled"] is False
+        finally:
+            db = SessionLocal()
+            try:
+                db.query(PlatformUser).filter(PlatformUser.username == uname).delete()
+                db.commit()
+            finally:
+                db.close()
+
+
+def test_fr002_row_level_security_project_isolation():
+    """FR-002: Verifica aislamiento de proyectos (RLS) por allowed_projects en analytics y CSV."""
+    init_platform_schema()
+    uname = f"rls_test_{uuid.uuid4().hex[:8]}"
+    with TestClient(app) as client:
+        admin_login = client.post("/api/v1/auth/login", json={"username": "admin", "password": "Admin123!"})
+        assert admin_login.status_code == 200
+        admin_hdr = {"Authorization": f"Bearer {admin_login.json()['data']['access_token']}"}
+
+        # Obtener 2 project_ids reales del portafolio
+        all_prjs = client.get("/api/v1/analytics/projects", headers=admin_hdr).json()["data"]
+        assert len(all_prjs) >= 2
+        allowed_id = all_prjs[0]["project_id"]
+        forbidden_id = all_prjs[1]["project_id"]
+
+        created = client.post(
+            "/api/v1/users",
+            headers=admin_hdr,
+            json={
+                "username": uname,
+                "email": f"{uname}@prometheus.local",
+                "full_name": "RLS Scoped Analyst",
+                "role": "Analyst",
+                "password": "UserPass123!",
+                "allowed_projects": [allowed_id],
+            },
+        )
+        assert created.status_code == 201
+        try:
+            u_login = client.post("/api/v1/auth/login", json={"username": uname, "password": "UserPass123!"})
+            assert u_login.status_code == 200
+            u_hdr = {"Authorization": f"Bearer {u_login.json()['data']['access_token']}"}
+
+            scoped = client.get("/api/v1/analytics/projects", headers=u_hdr)
+            assert scoped.status_code == 200
+            scoped_ids = [p["project_id"] for p in scoped.json()["data"]]
+            assert scoped_ids == [allowed_id]
+
+            denied = client.get(f"/api/v1/analytics/projects/{forbidden_id}", headers=u_hdr)
+            assert denied.status_code == 403
+
+            csv_scoped = client.get("/api/v1/reports/executive/csv", headers=u_hdr)
+            assert csv_scoped.status_code == 200
+            assert allowed_id in csv_scoped.text
+            assert forbidden_id not in csv_scoped.text
+        finally:
+            db = SessionLocal()
+            try:
+                db.query(PlatformUser).filter(PlatformUser.username == uname).delete()
+                db.commit()
+            finally:
+                db.close()
+
+
+def test_fr030_fr035_fr040_fr060_fr070_new_endpoints():
+    """FR-030/035/040/060/070: Verifica Cash-Flow, WBS Costs, Horómetro/Combustible, Alertas y CSVs."""
+    init_platform_schema()
+    with TestClient(app) as client:
+        login = client.post("/api/v1/auth/login", json={"username": "admin", "password": "Admin123!"})
+        assert login.status_code == 200
+        hdr = {"Authorization": f"Bearer {login.json()['data']['access_token']}"}
+
+        # FR-030: Cash-flow & Operating Margin
+        cf = client.get("/api/v1/analytics/cashflow", headers=hdr)
+        assert cf.status_code == 200
+        cf_data = cf.json()["data"]
+        assert "operating_margin_pct" in cf_data["summary"]
+        assert "net_operating_cashflow" in cf_data["summary"]
+        assert isinstance(cf_data["series"], list)
+
+        # FR-035: WBS Cost Breakdown
+        wbs = client.get("/api/v1/analytics/wbs-costs", headers=hdr)
+        assert wbs.status_code == 200
+        assert isinstance(wbs.json()["data"], list)
+        if wbs.json()["data"]:
+            assert "wbs_package" in wbs.json()["data"][0]
+
+        # FR-040: Horometer & Fuel in Maintenance summary
+        maint = client.get("/api/v1/analytics/maintenance", headers=hdr)
+        assert maint.status_code == 200
+        ms = maint.json()["data"]["summary"]
+        assert ms["estimated_horometer_hours"] >= 0
+        assert ms["estimated_fuel_liters"] >= 0
+
+        # FR-060: Push Alerts & Webhooks evaluation + listing
+        eval_resp = client.post("/api/v1/alerts/evaluate", headers=hdr)
+        assert eval_resp.status_code == 200
+        assert "dispatched_count" in eval_resp.json()["data"]
+
+        list_resp = client.get("/api/v1/alerts", headers=hdr)
+        assert list_resp.status_code == 200
+        assert isinstance(list_resp.json()["data"], list)
+
+        # FR-070: Filtered CSV exports
+        costs_csv = client.get("/api/v1/reports/costs/csv", headers=hdr)
+        assert costs_csv.status_code == 200
+        assert "text/csv" in costs_csv.headers["content-type"]
+
+        risks_csv = client.get("/api/v1/reports/risks/csv", headers=hdr)
+        assert risks_csv.status_code == 200
+        assert "text/csv" in risks_csv.headers["content-type"]

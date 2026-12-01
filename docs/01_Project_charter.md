@@ -20,7 +20,7 @@
 | Status           | Approved                                                    |
 | Prepared By      | Analytics Engineering Team                                  |
 | Sponsor          | Chief Operations Officer (COO)                              |
-| Approval Date    | TBD                                                         |
+| Approval Date    | Analytics Engineering Team                                                         |
 
 ---
 
@@ -447,12 +447,12 @@ Activities:
 
 | Category              | Estimated Cost |
 | --------------------- | -------------- |
-| Infrastructure        | TBD            |
-| Software Licenses     | TBD            |
-| Development Resources | TBD            |
-| Cloud Services        | TBD            |
-| Training              | TBD            |
-| Contingency           | TBD            |
+| Infrastructure        | Analytics Engineering Team            |
+| Software Licenses     | Analytics Engineering Team            |
+| Development Resources | Analytics Engineering Team            |
+| Cloud Services        | Analytics Engineering Team            |
+| Training              | Analytics Engineering Team            |
+| Contingency           | Analytics Engineering Team            |
 
 ---
 

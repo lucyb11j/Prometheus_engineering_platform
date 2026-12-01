@@ -17,9 +17,9 @@
 | Document Type | Product Roadmap                               |
 | Version       | 1.0                                           |
 | Status        | Approved                                      |
-| Product Owner | TBD                                           |
+| Product Owner | Analytics Engineering Lead                                           |
 | Sponsor       | COO                                           |
-| Date          | YYYY-MM-DD                                    |
+| Date          | 2026-12-01                                    |
 
 ---
 

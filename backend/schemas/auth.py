@@ -9,6 +9,17 @@ RoleType = Literal["Admin", "Executive", "Director", "Analyst", "Engineer"]
 class LoginRequest(BaseModel):
     username: str = Field(..., min_length=2, max_length=80)
     password: str = Field(..., min_length=4, max_length=128)
+    mfa_code: str | None = Field(default=None, min_length=6, max_length=8)
+
+
+class MfaCodeRequest(BaseModel):
+    code: str = Field(..., min_length=6, max_length=8)
+
+
+class MfaSetupOut(BaseModel):
+    secret: str
+    otpauth_uri: str
+    mfa_enabled: bool = False
 
 
 class ChangePasswordRequest(BaseModel):
@@ -35,6 +46,7 @@ class UserCreate(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=150)
     password: str = Field(..., min_length=6, max_length=128)
     role: RoleType = "Analyst"
+    allowed_projects: list[str] | None = None
 
 
 class UserUpdate(BaseModel):
@@ -43,6 +55,7 @@ class UserUpdate(BaseModel):
     role: RoleType | None = None
     is_active: bool | None = None
     password: str | None = Field(default=None, min_length=6, max_length=128)
+    allowed_projects: list[str] | None = None
 
 
 class UserOut(BaseModel):
@@ -52,6 +65,8 @@ class UserOut(BaseModel):
     full_name: str
     role: str
     is_active: bool
+    mfa_enabled: bool = False
+    allowed_projects: list[str] | None = None
     created_at: datetime
     last_login_at: datetime | None = None
 

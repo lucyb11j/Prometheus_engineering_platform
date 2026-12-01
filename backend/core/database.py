@@ -21,12 +21,17 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
 def init_platform_schema(target_engine: Engine | None = None) -> None:
-    """Crea el esquema `app` (en PostgreSQL) y las tablas operativas de plataforma."""
+    """Crea el esquema `app` (en PostgreSQL), tablas y columnas evolutivas idempotentes."""
     active_engine = target_engine or engine
     if active_engine.dialect.name == "postgresql":
         with active_engine.begin() as conn:
             conn.execute(text("CREATE SCHEMA IF NOT EXISTS app"))
     Base.metadata.create_all(bind=active_engine)
+    if active_engine.dialect.name == "postgresql":
+        with active_engine.begin() as conn:
+            conn.execute(text("ALTER TABLE app.users ADD COLUMN IF NOT EXISTS mfa_enabled BOOLEAN NOT NULL DEFAULT FALSE"))
+            conn.execute(text("ALTER TABLE app.users ADD COLUMN IF NOT EXISTS mfa_secret_enc TEXT"))
+            conn.execute(text("ALTER TABLE app.users ADD COLUMN IF NOT EXISTS allowed_projects JSONB"))
 
 
 def get_db() -> Generator[Session, None, None]:

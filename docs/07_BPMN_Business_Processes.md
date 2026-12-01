@@ -19,7 +19,7 @@
 | Version       | 1.0                                           |
 | Status        | Approved                                      |
 | Author        | Analytics Engineering Team                    |
-| Date          | YYYY-MM-DD                                    |
+| Date          | 2026-12-01                                    |
 
 ---
 
