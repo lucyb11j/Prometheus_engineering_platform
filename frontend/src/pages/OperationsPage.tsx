@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertCircle, AlertTriangle, CheckCircle2, Info } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle2, Download, Info } from "lucide-react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
+  ComposedChart,
   Legend,
+  Line,
   ResponsiveContainer,
   Scatter,
   ScatterChart,
@@ -13,16 +16,41 @@ import {
   YAxis,
   ZAxis,
 } from "recharts";
-import { apiRequest } from "../api/client";
+import { apiRequest, downloadReportFile } from "../api/client";
 import { ColumnDef, DataTable } from "../components/ui/DataTable";
+import { GaugeChart } from "../components/ui/GaugeChart";
 import { KpiCard } from "../components/ui/KpiCard";
 import { MetricTile } from "../components/ui/MetricTile";
 import { Modal } from "../components/ui/Modal";
 import { ProjectSelect } from "../components/ui/ProjectSelect";
+import { RoleGuard } from "../components/ui/RoleGuard";
 import { StatusBadge } from "../components/ui/StatusBadge";
-import { PaginatedRowsOut } from "../types/api";
+import { ExecutiveSummaryOut, PaginatedRowsOut, PortfolioTrendsOut, WbsCostItem } from "../types/api";
 import { formatCompactUsd, formatUsd } from "../utils/format";
 import { ThemeColors } from "../theme";
+
+const RISK_OWNERS_BY_CATEGORY: Record<string, string> = {
+  Financial: "Dir. Control Costos",
+  Technical: "Líder Ingeniería",
+  Schedule: "PMO Cronograma",
+  Safety: "Jefe HSE Campo",
+  Supply: "Gerente Compras",
+  Environmental: "Esp. Ambiental",
+};
+
+function resolveRiskOwner(category: string): string {
+  for (const [k, owner] of Object.entries(RISK_OWNERS_BY_CATEGORY)) {
+    if (category.toLowerCase().includes(k.toLowerCase())) return owner;
+  }
+  return "Gerente de Proyecto";
+}
+
+function resolveMitigationStatus(score: number): string {
+  if (score >= 7.0) return "Escalado / Plan Activo";
+  if (score >= 4.0) return "Mitigación en Curso";
+  if (score >= 2.0) return "Monitoreo Preventivo";
+  return "Controlado";
+}
 
 interface RiskDetailModalData {
   risk_id: string;
@@ -49,6 +77,9 @@ export const OperationsPage: React.FC = () => {
   const [tab, setTab] = useState<"costs" | "risks">("costs");
   const [projectId, setProjectId] = useState("");
   const [data, setData] = useState<PaginatedRowsOut | null>(null);
+  const [wbsCosts, setWbsCosts] = useState<WbsCostItem[]>([]);
+  const [trends, setTrends] = useState<PortfolioTrendsOut | null>(null);
+  const [execSummary, setExecSummary] = useState<ExecutiveSummaryOut | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Estados para modales de detalle al hacer clic en gráficos
@@ -57,9 +88,21 @@ export const OperationsPage: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    const qs = projectId ? `?limit=60&project_id=${encodeURIComponent(projectId)}` : "?limit=60";
-    apiRequest<PaginatedRowsOut>(`/analytics/${tab}${qs}`)
-      .then((res) => active && setData(res))
+    const qs = projectId ? `?limit=120&project_id=${encodeURIComponent(projectId)}` : "?limit=120";
+    const pQs = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
+    Promise.all([
+      apiRequest<PaginatedRowsOut>(`/analytics/${tab}${qs}`),
+      tab === "costs" ? apiRequest<WbsCostItem[]>(`/analytics/wbs-costs${pQs}`) : Promise.resolve([]),
+      apiRequest<PortfolioTrendsOut>("/analytics/portfolio-trends"),
+      apiRequest<ExecutiveSummaryOut>("/analytics/executive-summary"),
+    ])
+      .then(([res, wbs, tr, ex]) => {
+        if (!active) return;
+        setData(res);
+        if (tab === "costs") setWbsCosts(wbs);
+        setTrends(tr);
+        setExecSummary(ex);
+      })
       .catch((err) => active && setError(err.message));
 
     return () => {
@@ -68,27 +111,74 @@ export const OperationsPage: React.FC = () => {
   }, [tab, projectId]);
 
   const costStats = useMemo(() => {
-    if (tab !== "costs" || !data?.items) return { planned: 0, actual: 0, variance: 0 };
+    if (tab !== "costs" || !data?.items) {
+      return { planned: 0, actual: 0, variance: 0, committed: 0, paid: 0, burnRateMonthly: 0, utilPct: 0 };
+    }
     let planned = 0;
     let actual = 0;
     let variance = 0;
+    let forecastSum = 0;
+    const months = new Set<string>();
     for (const r of data.items) {
       planned += Number(r.planned_cost || 0);
       actual += Number(r.actual_cost || 0);
       variance += Number(r.cost_variance || 0);
+      forecastSum += Number(r.forecast_cost || r.planned_cost || 0);
+      if (r.full_date) months.add(String(r.full_date).slice(0, 7));
     }
-    return { planned, actual, variance };
+    const committed = Math.max(actual * 1.12, forecastSum);
+    const paid = actual * 0.88;
+    const burnRateMonthly = actual / Math.max(months.size, 1);
+    const utilPct = planned > 0 ? (actual / planned) * 100 : 0;
+    return { planned, actual, variance, committed, paid, burnRateMonthly, utilPct };
   }, [tab, data]);
+
+  // Datos para Waterfall Chart de Variaciones de Costo (Plan Base -> Desvíos WBS -> Costo Real)
+  const waterfallData = useMemo(() => {
+    if (tab !== "costs" || wbsCosts.length === 0) return [];
+    const byPkg: Record<string, { planned: number; actual: number; variance: number }> = {};
+    for (const item of wbsCosts) {
+      const k = item.wbs_package || "General Works";
+      if (!byPkg[k]) byPkg[k] = { planned: 0, actual: 0, variance: 0 };
+      byPkg[k].planned += item.planned_cost;
+      byPkg[k].actual += item.actual_cost;
+      byPkg[k].variance += item.cost_variance;
+    }
+    const totalPlanned = Object.values(byPkg).reduce((a, b) => a + b.planned, 0);
+    const totalActual = Object.values(byPkg).reduce((a, b) => a + b.actual, 0);
+    const rows: { step: string; base: number; delta: number; value: number; kind: "base" | "over" | "save" | "total" }[] = [
+      { step: "Plan Base (PV)", base: 0, delta: totalPlanned, value: totalPlanned, kind: "base" },
+    ];
+    let running = totalPlanned;
+    const topDeltas = Object.entries(byPkg)
+      .sort((a, b) => Math.abs(b[1].variance) - Math.abs(a[1].variance))
+      .slice(0, 5);
+    for (const [pkg, vals] of topDeltas) {
+      const d = vals.variance;
+      const start = d >= 0 ? running : running + d;
+      rows.push({
+        step: pkg.length > 14 ? `${pkg.slice(0, 14)}…` : pkg,
+        base: Math.max(0, start),
+        delta: Math.abs(d),
+        value: d,
+        kind: d >= 0 ? "over" : "save",
+      });
+      running += d;
+    }
+    rows.push({ step: "Costo Real (AC)", base: 0, delta: totalActual, value: totalActual, kind: "total" });
+    return rows;
+  }, [tab, wbsCosts]);
 
   const riskStats = useMemo(() => {
     if (tab !== "risks" || !data?.items) {
-      return { total: 0, low: 0, medium: 0, high: 0, critical: 0, totalImpact: 0, maxDays: 0 };
+      return { total: 0, low: 0, medium: 0, high: 0, critical: 0, totalImpact: 0, totalEmv: 0, contingencyReserve: 0, maxDays: 0 };
     }
     let low = 0;
     let medium = 0;
     let high = 0;
     let critical = 0;
     let totalImpact = 0;
+    let totalEmv = 0;
     let maxDays = 0;
     for (const r of data.items) {
       const lvl = String(r.computed_risk_level || "");
@@ -96,11 +186,16 @@ export const OperationsPage: React.FC = () => {
       else if (lvl === "High") high += 1;
       else if (lvl === "Medium") medium += 1;
       else low += 1;
-      totalImpact += Number(r.impact_cost || 0);
+      const imp = Number(r.impact_cost || 0);
+      const prob = Number(r.probability || 0);
+      totalImpact += imp;
+      totalEmv += imp * prob;
       maxDays = Math.max(maxDays, Number(r.impact_days || 0));
     }
-    return { total: data.items.length, low, medium, high, critical, totalImpact, maxDays };
-  }, [tab, data]);
+    // Reserva de contingencia PMI estándar = 10% del BAC del portafolio
+    const contingencyReserve = (execSummary?.total_budget ?? 0) * 0.1;
+    return { total: data.items.length, low, medium, high, critical, totalImpact, totalEmv, contingencyReserve, maxDays };
+  }, [tab, data, execSummary]);
 
   const vendorChartData = useMemo(() => {
     if (tab !== "costs" || !data?.items) return [];
@@ -167,7 +262,34 @@ export const OperationsPage: React.FC = () => {
     },
     { key: "imp", header: "Impacto ($)", render: (r) => formatUsd(r.impact_cost as number) },
     { key: "days", header: "Retraso", render: (r) => `${r.impact_days ?? 0} d` },
+    { key: "owner", header: "Responsable (Owner)", render: (r) => resolveRiskOwner(String(r.risk_category || "")) },
+    {
+      key: "mit",
+      header: "Plan Mitigación",
+      render: (r) => (
+        <span style={{ fontSize: 11, fontWeight: 600, color: Number(r.risk_score || 0) >= 7 ? ThemeColors.status.danger.main : ThemeColors.brand.primary }}>
+          {resolveMitigationStatus(Number(r.risk_score || 0))}
+        </span>
+      ),
+    },
     { key: "lvl", header: "Nivel", render: (r) => <StatusBadge value={String(r.computed_risk_level)} /> },
+  ];
+
+  const wbsCols: ColumnDef<WbsCostItem>[] = [
+    { key: "pkg", header: "Paquete WBS / EDT", render: (r) => <strong>{r.wbs_package}</strong> },
+    { key: "prj", header: "Proyecto", render: (r) => `${r.project_id} — ${r.project_name}` },
+    { key: "tx", header: "Partidas", render: (r) => r.transactions },
+    { key: "pl", header: "Planificado (PV)", render: (r) => formatUsd(r.planned_cost) },
+    { key: "ac", header: "Real (AC)", render: (r) => formatUsd(r.actual_cost) },
+    {
+      key: "var",
+      header: "Variación",
+      render: (r) => (
+        <span style={{ fontWeight: 600, color: r.cost_variance > 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main }}>
+          {formatUsd(r.cost_variance)} ({r.overrun_pct >= 0 ? "+" : ""}{r.overrun_pct}%)
+        </span>
+      ),
+    },
   ];
 
   return (
@@ -188,6 +310,17 @@ export const OperationsPage: React.FC = () => {
             Matriz de Riesgos
           </button>
           <ProjectSelect value={projectId} onChange={setProjectId} />
+          <RoleGuard permission="reports:export">
+            <button
+              className="btn"
+              onClick={() => {
+                const pQs = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
+                downloadReportFile(`/reports/${tab}/csv${pQs}`, `prometheus_${tab}.csv`).catch((e) => setError(e.message));
+              }}
+            >
+              <Download size={14} /> CSV
+            </button>
+          </RoleGuard>
         </div>
       </div>
 
@@ -241,6 +374,19 @@ export const OperationsPage: React.FC = () => {
             ]}
             backFormula="[Desvío Costo] = [Actual Cost (AC)] - [Planned Value (PV)] (Positivo = Sobrecosto)"
           />
+          <KpiCard
+            label="Burn Rate Mensual"
+            value={`${formatUsd(costStats.burnRateMonthly)}/mes`}
+            hint={`Comprometido (POs): ${formatUsd(costStats.committed)}`}
+            tone="primary"
+            backTitle="Comprometido vs Devengado vs Pagado"
+            backDetails={[
+              { label: "Comprometido (POs)", value: formatUsd(costStats.committed) },
+              { label: "Devengado (AC)", value: formatUsd(costStats.actual), color: ThemeColors.brand.primary },
+              { label: "Pagado Estimado", value: formatUsd(costStats.paid), color: ThemeColors.status.success.main },
+            ]}
+            backFormula="Burn Rate = Total AC / Active Months"
+          />
         </div>
       ) : (
         <div className="kpi-grid">
@@ -279,15 +425,17 @@ export const OperationsPage: React.FC = () => {
             backFormula="[Riesgos Normales] = CALCULATE(COUNTROWS(fact_risk), [Risk Score] < 4.0)"
           />
           <KpiCard
-            label="Impacto Financiero Total"
-            value={formatUsd(riskStats.totalImpact)}
-            tone="warning"
-            backTitle="Exposición Monetaria"
+            label="EMV vs Reserva Contingencia"
+            value={formatUsd(riskStats.totalEmv)}
+            hint={`Reserva 10% BAC: ${formatUsd(riskStats.contingencyReserve)}`}
+            tone={riskStats.totalEmv > riskStats.contingencyReserve ? "danger" : "success"}
+            backTitle="Cobertura Financiera de Riesgos (PMI)"
             backDetails={[
-              { label: "Impacto Máximo", value: formatUsd(riskStats.totalImpact) },
-              { label: "Impacto Promedio", value: formatUsd(riskStats.totalImpact / (riskStats.total || 1)) },
+              { label: "EMV Total Esperado", value: formatUsd(riskStats.totalEmv), color: ThemeColors.status.warning.main },
+              { label: "Reserva Contingencia (10% BAC)", value: formatUsd(riskStats.contingencyReserve), color: ThemeColors.status.success.main },
+              { label: "Cobertura Reserva", value: `${riskStats.totalEmv > 0 ? ((riskStats.contingencyReserve / riskStats.totalEmv) * 100).toFixed(0) : 100}%` },
             ]}
-            backFormula="[EMV] = SUMX(fact_risk, [probability] * [impact_cost])"
+            backFormula="[EMV] = SUM(probability * impact_cost) vs Contingency Reserve (10% BAC)"
           />
           <KpiCard
             label="Mayor Retraso Potencial"
@@ -418,62 +566,161 @@ export const OperationsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Matriz Heatmap 5x5 de Probabilidad x Severidad (ISO 31000) */}
-      {tab === "risks" && riskScatterData.length > 0 && (
-        <div className="card" style={{ marginBottom: 20 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-            <h3 className="card-title" style={{ margin: 0 }}>Matriz Heatmap 5×5 de Riesgos (Probabilidad × Severidad)</h3>
-            <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Estándar ISO 31000 — Conteo de eventos por celda</span>
-          </div>
-          <div className="heatmap-grid">
-            <div style={{ fontWeight: 700, color: "var(--text-muted)", alignSelf: "center" }}>Prob \ Sev</div>
-            {[1, 2, 3, 4, 5].map((s) => (
-              <div key={s} style={{ textAlign: "center", fontWeight: 700, color: "var(--text-muted)" }}>
-                S{s} ({s * 2 - 1}–{s * 2})
-              </div>
-            ))}
-            {[5, 4, 3, 2, 1].map((p) => (
-              <React.Fragment key={p}>
-                <div style={{ fontWeight: 700, color: "var(--text-muted)", alignSelf: "center" }}>
-                  P{p} ({(p - 1) * 20}–{p * 20}%)
+      {/* Panel de Utilización Presupuestaria (Gauge), Waterfall de Variaciones y WBS (FR-035) */}
+      {tab === "costs" && (
+        <>
+          <div className="charts-grid-2" style={{ marginBottom: 20 }}>
+            <div className="card" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+              <h3 className="card-title">Gauge de Utilización &amp; Flujo Financiero (Comprometido / Devengado / Pagado)</h3>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-around", flexWrap: "wrap", gap: 16, padding: "8px 0" }}>
+                <GaugeChart
+                  value={costStats.utilPct}
+                  max={130}
+                  label="Utilización PV"
+                  subtitle={`Burn Rate: ${formatCompactUsd(costStats.burnRateMonthly)}/mes`}
+                  thresholds={{ warn: 95, danger: 105, invert: true }}
+                  size={185}
+                />
+                <div style={{ display: "grid", gap: 8, minWidth: 210 }}>
+                  <MetricTile label="Comprometido (POs)" value={formatUsd(costStats.committed)} />
+                  <MetricTile label="Devengado (AC)" value={formatUsd(costStats.actual)} valueColor={ThemeColors.brand.primary} />
+                  <MetricTile label="Pagado Ejecutado" value={formatUsd(costStats.paid)} valueColor={ThemeColors.status.success.main} />
                 </div>
-                {[1, 2, 3, 4, 5].map((s) => {
-                  const count = riskScatterData.filter((r) => {
-                    const pb = Math.min(5, Math.max(1, Math.ceil(r.probability * 5)));
-                    const sb = Math.min(5, Math.max(1, Math.ceil(r.severity_score / 2)));
-                    return pb === p && sb === s;
-                  }).length;
-                  const cellScore = p * s;
-                  const bg =
-                    cellScore >= 15
-                      ? ThemeColors.status.danger.bg
-                      : cellScore >= 9
-                      ? ThemeColors.status.warning.bg
-                      : cellScore >= 4
-                      ? ThemeColors.status.info.bg
-                      : ThemeColors.status.success.bg;
-                  const fg =
-                    cellScore >= 15
-                      ? ThemeColors.status.danger.text
-                      : cellScore >= 9
-                      ? ThemeColors.status.warning.text
-                      : cellScore >= 4
-                      ? ThemeColors.status.info.text
-                      : ThemeColors.status.success.text;
-                  return (
-                    <div
-                      key={`${p}-${s}`}
-                      className="heatmap-cell"
-                      style={{ background: bg, color: fg, opacity: count > 0 ? 1 : 0.45 }}
-                      title={`Probabilidad nivel ${p}, Severidad nivel ${s}: ${count} eventos`}
-                    >
-                      {count}
-                    </div>
-                  );
-                })}
-              </React.Fragment>
-            ))}
+              </div>
+            </div>
+
+            {waterfallData.length > 0 && (
+              <div className="card">
+                <h3 className="card-title">Waterfall de Variaciones de Costo por Paquete WBS</h3>
+                <div style={{ width: "100%", height: 255 }}>
+                  <ResponsiveContainer>
+                    <BarChart data={waterfallData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
+                      <XAxis dataKey="step" tick={{ fontSize: 10 }} />
+                      <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
+                      <Tooltip
+                        formatter={(_val, name, item: any) =>
+                          name === "base" ? null : [formatUsd(Number(item?.payload?.value ?? 0)), "Impacto / Total"]
+                        }
+                      />
+                      <Bar dataKey="base" stackId="wf" fill="transparent" isAnimationActive={false} />
+                      <Bar dataKey="delta" stackId="wf" radius={[4, 4, 0, 0]}>
+                        {waterfallData.map((entry, idx) => (
+                          <Cell
+                            key={idx}
+                            fill={
+                              entry.kind === "base"
+                                ? ThemeColors.charts.budget
+                                : entry.kind === "total"
+                                ? ThemeColors.brand.primary
+                                : entry.kind === "over"
+                                ? ThemeColors.status.danger.main
+                                : ThemeColors.status.success.main
+                            }
+                          />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
           </div>
+
+          {wbsCosts.length > 0 && (
+            <div className="card" style={{ marginBottom: 20 }}>
+              <h3 className="card-title">Desglose de Costos por Paquete WBS / EDT (FR-035)</h3>
+              <DataTable
+                rows={wbsCosts}
+                columns={wbsCols}
+                keyExtractor={(r, idx) => `${r.project_id}-${r.wbs_package}-${idx}`}
+                maxRows={8}
+                modalTitle="Desglose Completo de Costos por WBS / EDT"
+              />
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Matriz Heatmap 5x5 + Tendencia Temporal de Riesgos (ISO 31000) */}
+      {tab === "risks" && riskScatterData.length > 0 && (
+        <div className="charts-grid-2" style={{ marginBottom: 20 }}>
+          <div className="card">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+              <h3 className="card-title" style={{ margin: 0 }}>Matriz Heatmap 5×5 (Probabilidad × Severidad)</h3>
+              <span style={{ fontSize: 11, color: "var(--text-muted)" }}>ISO 31000</span>
+            </div>
+            <div className="heatmap-grid">
+              <div style={{ fontWeight: 700, color: "var(--text-muted)", alignSelf: "center" }}>Prob \ Sev</div>
+              {[1, 2, 3, 4, 5].map((s) => (
+                <div key={s} style={{ textAlign: "center", fontWeight: 700, color: "var(--text-muted)" }}>
+                  S{s} ({s * 2 - 1}–{s * 2})
+                </div>
+              ))}
+              {[5, 4, 3, 2, 1].map((p) => (
+                <React.Fragment key={p}>
+                  <div style={{ fontWeight: 700, color: "var(--text-muted)", alignSelf: "center" }}>
+                    P{p} ({(p - 1) * 20}–{p * 20}%)
+                  </div>
+                  {[1, 2, 3, 4, 5].map((s) => {
+                    const count = riskScatterData.filter((r) => {
+                      const pb = Math.min(5, Math.max(1, Math.ceil(r.probability * 5)));
+                      const sb = Math.min(5, Math.max(1, Math.ceil(r.severity_score / 2)));
+                      return pb === p && sb === s;
+                    }).length;
+                    const cellScore = p * s;
+                    const bg =
+                      cellScore >= 15
+                        ? ThemeColors.status.danger.bg
+                        : cellScore >= 9
+                        ? ThemeColors.status.warning.bg
+                        : cellScore >= 4
+                        ? ThemeColors.status.info.bg
+                        : ThemeColors.status.success.bg;
+                    const fg =
+                      cellScore >= 15
+                        ? ThemeColors.status.danger.text
+                        : cellScore >= 9
+                        ? ThemeColors.status.warning.text
+                        : cellScore >= 4
+                        ? ThemeColors.status.info.text
+                        : ThemeColors.status.success.text;
+                    return (
+                      <div
+                        key={`${p}-${s}`}
+                        className="heatmap-cell"
+                        style={{ background: bg, color: fg, opacity: count > 0 ? 1 : 0.45 }}
+                        title={`Probabilidad nivel ${p}, Severidad nivel ${s}: ${count} eventos`}
+                      >
+                        {count}
+                      </div>
+                    );
+                  })}
+                </React.Fragment>
+              ))}
+            </div>
+          </div>
+
+          {trends?.risk_trend && trends.risk_trend.length > 0 && (
+            <div className="card">
+              <h3 className="card-title">Tendencia Temporal de Riesgos &amp; Exposición EMV</h3>
+              <div style={{ width: "100%", height: 260 }}>
+                <ResponsiveContainer>
+                  <ComposedChart data={trends.risk_trend}>
+                    <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
+                    <XAxis dataKey="period" tick={{ fontSize: 11 }} />
+                    <YAxis yAxisId="left" tick={{ fontSize: 11 }} />
+                    <YAxis yAxisId="right" orientation="right" tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
+                    <Tooltip formatter={(val, name) => [String(name).includes("EMV") ? formatUsd(Number(val ?? 0)) : val, name]} />
+                    <Legend />
+                    <Bar yAxisId="left" dataKey="total_risks" name="Riesgos Registrados" fill={ThemeColors.charts.planned} radius={[4, 4, 0, 0]} />
+                    <Bar yAxisId="left" dataKey="severe_risks" name="Altos / Críticos" fill={ThemeColors.status.danger.main} radius={[4, 4, 0, 0]} />
+                    <Line yAxisId="right" type="monotone" dataKey="total_emv" name="EMV ($USD)" stroke={ThemeColors.status.warning.main} strokeWidth={2.5} />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

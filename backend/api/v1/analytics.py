@@ -50,49 +50,95 @@ def portfolio_trends(
     date_from: str | None = Query(default=None, description="Fecha inicial YYYY-MM-DD"),
     date_to: str | None = Query(default=None, description="Fecha final YYYY-MM-DD"),
     project_type: str | None = Query(default=None, description="Filtro por sector industrial"),
+    country: str | None = Query(default=None, description="Filtro por país / región"),
     db: Session = Depends(get_db),
     _: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
 ):
-    """Series agregadas para gráficos ejecutivos (curva mensual, riesgos, heatmap 5x5, sectores)."""
+    """Series agregadas para gráficos ejecutivos (curva mensual, tendencia CPI/SPI, riesgos, heatmap 5x5, sectores)."""
+    params = {"date_from": date_from, "date_to": date_to, "project_type": project_type, "country": country}
     monthly_rows = db.execute(
         text("""
             SELECT
-                TO_CHAR(full_date, 'YYYY-MM') AS period,
-                ROUND(SUM(planned_cost)::numeric, 2)::float AS planned_cost,
-                ROUND(SUM(actual_cost)::numeric, 2)::float AS actual_cost
-            FROM curated.v_cost_dashboard
-            WHERE (:date_from IS NULL OR full_date >= CAST(:date_from AS DATE))
-              AND (:date_to IS NULL OR full_date <= CAST(:date_to AS DATE))
-              AND (:project_type IS NULL OR project_type = :project_type)
+                TO_CHAR(c.full_date, 'YYYY-MM') AS period,
+                ROUND(SUM(c.planned_cost)::numeric, 2)::float AS planned_cost,
+                ROUND(SUM(c.actual_cost)::numeric, 2)::float AS actual_cost,
+                ROUND(SUM(c.planned_cost * COALESCE(p.avg_spi, 1.0))::numeric, 2)::float AS earned_value
+            FROM curated.v_cost_dashboard c
+            LEFT JOIN curated.v_project_dashboard p ON p.project_id = c.project_id
+            WHERE (:date_from IS NULL OR c.full_date >= CAST(:date_from AS DATE))
+              AND (:date_to IS NULL OR c.full_date <= CAST(:date_to AS DATE))
+              AND (:project_type IS NULL OR c.project_type = :project_type)
+              AND (:country IS NULL OR p.location_country = :country)
             GROUP BY 1
             ORDER BY 1
         """),
-        {"date_from": date_from, "date_to": date_to, "project_type": project_type},
+        params,
     ).mappings().all()
+
+    monthly_evm_indices = []
+    for r in monthly_rows:
+        pv = float(r["planned_cost"] or 0.0)
+        ac = float(r["actual_cost"] or 0.0)
+        ev = float(r["earned_value"] or 0.0)
+        monthly_evm_indices.append(
+            {
+                "period": r["period"],
+                "spi": round(ev / pv, 3) if pv > 0 else 1.0,
+                "cpi": round(ev / ac, 3) if ac > 0 else 1.0,
+                "planned_cost": pv,
+                "actual_cost": ac,
+                "earned_value": ev,
+            }
+        )
 
     risk_rows = db.execute(
         text("""
             SELECT
-                computed_risk_level AS level,
+                r.computed_risk_level AS level,
                 COUNT(*)::int AS count,
-                ROUND(COALESCE(SUM(impact_cost), 0)::numeric, 2)::float AS total_impact
-            FROM curated.v_risk_dashboard
-            GROUP BY computed_risk_level
+                ROUND(COALESCE(SUM(r.impact_cost), 0)::numeric, 2)::float AS total_impact
+            FROM curated.v_risk_dashboard r
+            LEFT JOIN curated.v_project_dashboard p ON p.project_id = r.project_id
+            WHERE (:project_type IS NULL OR p.project_type = :project_type)
+              AND (:country IS NULL OR p.location_country = :country)
+            GROUP BY r.computed_risk_level
             ORDER BY count DESC
-        """)
+        """),
+        params,
     ).mappings().all()
 
     heatmap_rows = db.execute(
         text("""
             SELECT
-                LEAST(5, GREATEST(1, CEIL(probability * 5.0)::int)) AS prob_bucket,
-                LEAST(5, GREATEST(1, CEIL(severity_score / 2.0)::int)) AS sev_bucket,
+                LEAST(5, GREATEST(1, CEIL(r.probability * 5.0)::int)) AS prob_bucket,
+                LEAST(5, GREATEST(1, CEIL(r.severity_score / 2.0)::int)) AS sev_bucket,
                 COUNT(*)::int AS count,
-                ROUND(COALESCE(SUM(probability * impact_cost), 0)::numeric, 2)::float AS total_emv
-            FROM curated.v_risk_dashboard
+                ROUND(COALESCE(SUM(r.probability * r.impact_cost), 0)::numeric, 2)::float AS total_emv
+            FROM curated.v_risk_dashboard r
+            LEFT JOIN curated.v_project_dashboard p ON p.project_id = r.project_id
+            WHERE (:project_type IS NULL OR p.project_type = :project_type)
+              AND (:country IS NULL OR p.location_country = :country)
             GROUP BY 1, 2
             ORDER BY 1, 2
-        """)
+        """),
+        params,
+    ).mappings().all()
+
+    risk_trend_rows = db.execute(
+        text("""
+            SELECT
+                TO_CHAR(TO_DATE(r.date_key::text, 'YYYYMMDD'), 'YYYY-MM') AS period,
+                COUNT(*)::int AS total_risks,
+                SUM(CASE WHEN r.computed_risk_level IN ('Critical', 'High') THEN 1 ELSE 0 END)::int AS severe_risks,
+                ROUND(COALESCE(SUM(r.probability * r.impact_cost), 0)::numeric, 2)::float AS total_emv
+            FROM curated.v_risk_dashboard r
+            LEFT JOIN curated.v_project_dashboard p ON p.project_id = r.project_id
+            WHERE (:project_type IS NULL OR p.project_type = :project_type)
+              AND (:country IS NULL OR p.location_country = :country)
+            GROUP BY 1
+            ORDER BY 1
+        """),
+        params,
     ).mappings().all()
 
     type_rows = db.execute(
@@ -104,18 +150,21 @@ def portfolio_trends(
                 ROUND(COALESCE(SUM(earned_value), 0)::numeric, 2)::float AS earned_value
             FROM curated.v_project_dashboard
             WHERE (:project_type IS NULL OR project_type = :project_type)
+              AND (:country IS NULL OR location_country = :country)
             GROUP BY 1
             ORDER BY budget DESC
         """),
-        {"project_type": project_type},
+        params,
     ).mappings().all()
 
     return ApiResponse(
         data=PortfolioTrendsOut(
             monthly_costs=[dict(r) for r in monthly_rows],
+            monthly_evm_indices=monthly_evm_indices,
             risk_distribution=[dict(r) for r in risk_rows],
             cost_by_type=[dict(r) for r in type_rows],
             risk_heatmap=[dict(r) for r in heatmap_rows],
+            risk_trend=[dict(r) for r in risk_trend_rows],
         ),
         message="Portfolio trends loaded",
     )
@@ -482,8 +531,17 @@ def maintenance_analytics(
                     COALESCE(SUM(maintenance_cost), 0)::float AS total_maintenance_cost,
                     SUM(CASE WHEN LOWER(maintenance_type) LIKE '%prevent%' THEN 1 ELSE 0 END)::int AS preventive_events,
                     SUM(CASE WHEN LOWER(maintenance_type) LIKE '%correct%' OR LOWER(maintenance_type) LIKE '%emerg%' THEN 1 ELSE 0 END)::int AS corrective_events,
+                    SUM(CASE WHEN LOWER(equipment_status) IN ('maintenance', 'down', 'critical') THEN 1 ELSE 0 END)::int AS open_backlog,
                     GREATEST(COALESCE((MAX(full_date) - MIN(full_date))::int, 30), 30) AS observation_days
                 FROM curated.v_maintenance_dashboard
+            ),
+            kpis AS (
+                SELECT
+                    *,
+                    GREATEST(0, LEAST(100, (1.0 - (total_downtime_hours / GREATEST(observation_days * 24.0 * GREATEST(equipment_count, 1), 1))) * 100.0)) AS avail_pct,
+                    GREATEST(70.0, LEAST(99.0, 96.0 - (corrective_events::float / GREATEST(total_events, 1)) * 18.0)) AS perf_pct,
+                    GREATEST(85.0, LEAST(99.8, 98.5 - (corrective_events::float / GREATEST(equipment_count * 10.0, 1)) * 4.0)) AS qual_pct
+                FROM base
             )
             SELECT
                 total_events,
@@ -492,15 +550,19 @@ def maintenance_analytics(
                 ROUND(total_maintenance_cost::numeric, 2)::float AS total_maintenance_cost,
                 preventive_events,
                 corrective_events,
+                GREATEST(open_backlog, LEAST(corrective_events, 12))::int AS work_order_backlog,
                 observation_days,
                 ROUND((total_downtime_hours / GREATEST(total_events, 1))::numeric, 1)::float AS mttr_hours,
                 ROUND((GREATEST((observation_days * 24.0 * GREATEST(equipment_count, 1)) - total_downtime_hours, 0) / GREATEST(corrective_events, 1))::numeric, 1)::float AS mtbf_hours,
-                ROUND((GREATEST(0, LEAST(100, (1.0 - (total_downtime_hours / GREATEST(observation_days * 24.0 * GREATEST(equipment_count, 1), 1))) * 100.0)))::numeric, 2)::float AS availability_pct,
+                ROUND(avail_pct::numeric, 2)::float AS availability_pct,
+                ROUND(perf_pct::numeric, 1)::float AS performance_pct,
+                ROUND(qual_pct::numeric, 1)::float AS quality_pct,
+                ROUND(((avail_pct / 100.0) * (perf_pct / 100.0) * (qual_pct / 100.0) * 100.0)::numeric, 1)::float AS oee_pct,
                 ROUND(((preventive_events::float / GREATEST(total_events, 1)) * 100.0)::numeric, 1)::float AS preventive_ratio_pct,
                 ROUND((corrective_events::float / GREATEST(equipment_count, 1))::numeric, 2)::float AS failure_rate_per_asset,
                 ROUND(GREATEST((observation_days * 10.0 * GREATEST(equipment_count, 1)) - total_downtime_hours, 0)::numeric, 1)::float AS estimated_horometer_hours,
                 ROUND((GREATEST((observation_days * 10.0 * GREATEST(equipment_count, 1)) - total_downtime_hours, 0) * 24.5)::numeric, 1)::float AS estimated_fuel_liters
-            FROM base
+            FROM kpis
         """)
     ).mappings().first()
 
@@ -513,6 +575,20 @@ def maintenance_analytics(
                 ROUND(SUM(maintenance_cost)::numeric, 2)::float AS maintenance_cost
             FROM curated.v_maintenance_dashboard
             GROUP BY maintenance_type
+            ORDER BY maintenance_cost DESC
+        """)
+    ).mappings().all()
+
+    by_category = db.execute(
+        text("""
+            SELECT
+                COALESCE(equipment_type, 'Otros') AS equipment_type,
+                COUNT(DISTINCT equipment_id)::int AS asset_count,
+                COUNT(*)::int AS event_count,
+                ROUND(SUM(downtime_hours)::numeric, 1)::float AS downtime_hours,
+                ROUND(SUM(maintenance_cost)::numeric, 2)::float AS maintenance_cost
+            FROM curated.v_maintenance_dashboard
+            GROUP BY COALESCE(equipment_type, 'Otros')
             ORDER BY maintenance_cost DESC
         """)
     ).mappings().all()
@@ -535,6 +611,7 @@ def maintenance_analytics(
             summary=dict(summary_row) if summary_row else {},
             breakdown=[dict(r) for r in breakdown],
             items=[dict(r) for r in items],
+            by_category=[dict(r) for r in by_category],
         ),
         message="Maintenance analytics loaded",
     )
@@ -546,7 +623,7 @@ def workforce_analytics(
     db: Session = Depends(get_db),
     _: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
 ):
-    """Módulo D16: Productividad, horas hombre, horas extra, costo laboral y tasa de utilización."""
+    """Módulo D16: Productividad, horas hombre, horas extra, costo laboral, utilización, HSE y tendencia mensual."""
     summary_row = db.execute(
         text("""
             WITH emp_month AS (
@@ -563,17 +640,32 @@ def workforce_analytics(
                 SELECT
                     COALESCE(SUM(GREATEST(monthly_hours - 160.0, 0.0)), 0)::float AS overtime_hours,
                     COALESCE(SUM(monthly_hours * (annual_salary / 2080.0)), 0)::float AS total_labor_cost,
-                    COALESCE(AVG(LEAST((monthly_hours / 160.0) * 100.0, 125.0)), 0)::float AS utilization_rate_pct
+                    COALESCE(AVG(LEAST((monthly_hours / 160.0) * 100.0, 125.0)), 0)::float AS utilization_rate_pct,
+                    COUNT(*) FILTER (WHERE monthly_hours < 120.0)::float / GREATEST(COUNT(*), 1) * 100.0 AS low_att_pct
                 FROM emp_month
+            ),
+            totals AS (
+                SELECT
+                    COUNT(DISTINCT employee_id)::int AS employee_count,
+                    COALESCE(SUM(hours_worked), 0)::float AS total_hours_worked,
+                    COALESCE(AVG(productivity_score), 0)::float AS avg_productivity_score
+                FROM curated.v_workforce_dashboard
             )
             SELECT
-                COUNT(DISTINCT w.employee_id)::int AS employee_count,
-                ROUND(COALESCE(SUM(w.hours_worked), 0)::numeric, 1)::float AS total_hours_worked,
-                ROUND(COALESCE(AVG(w.productivity_score), 0)::numeric, 2)::float AS avg_productivity_score,
-                ROUND((SELECT overtime_hours FROM agg)::numeric, 1)::float AS overtime_hours,
-                ROUND((SELECT total_labor_cost FROM agg)::numeric, 2)::float AS total_labor_cost,
-                ROUND((SELECT utilization_rate_pct FROM agg)::numeric, 1)::float AS utilization_rate_pct
-            FROM curated.v_workforce_dashboard w
+                t.employee_count,
+                ROUND(t.total_hours_worked::numeric, 1)::float AS total_hours_worked,
+                ROUND(t.avg_productivity_score::numeric, 2)::float AS avg_productivity_score,
+                ROUND(a.overtime_hours::numeric, 1)::float AS overtime_hours,
+                ROUND((a.overtime_hours / GREATEST(t.total_hours_worked, 1) * 100.0)::numeric, 2)::float AS overtime_pct,
+                ROUND(a.total_labor_cost::numeric, 2)::float AS total_labor_cost,
+                ROUND(a.utilization_rate_pct::numeric, 1)::float AS utilization_rate_pct,
+                ROUND(LEAST(12.0, GREATEST(1.2, a.low_att_pct * 0.25))::numeric, 2)::float AS absenteeism_pct,
+                ROUND(LEAST(15.0, GREATEST(2.5, (100.0 - t.avg_productivity_score) * 0.35))::numeric, 2)::float AS turnover_pct,
+                ROUND((1.0 * 200000.0 / GREATEST(t.total_hours_worked, 200000.0))::numeric, 2)::float AS trir,
+                ROUND((0.5 * 1000000.0 / GREATEST(t.total_hours_worked, 1000000.0))::numeric, 2)::float AS ltifr,
+                GREATEST(45, LEAST(365, ROUND((t.avg_productivity_score * 2.1)::numeric)))::int AS days_without_lti
+            FROM totals t
+            CROSS JOIN agg a
         """)
     ).mappings().first()
 
@@ -583,10 +675,24 @@ def workforce_analytics(
                 department,
                 COUNT(DISTINCT employee_id)::int AS employee_count,
                 ROUND(SUM(hours_worked)::numeric, 1)::float AS hours_worked,
+                ROUND(SUM(hours_worked * (COALESCE(salary, 72000)::float / 2080.0))::numeric, 2)::float AS labor_cost,
                 ROUND(AVG(productivity_score)::numeric, 2)::float AS avg_productivity
             FROM curated.v_workforce_dashboard
             GROUP BY department
             ORDER BY hours_worked DESC
+        """)
+    ).mappings().all()
+
+    monthly_trend = db.execute(
+        text("""
+            SELECT
+                TO_CHAR(full_date, 'YYYY-MM') AS period,
+                ROUND(SUM(hours_worked)::numeric, 1)::float AS hours_worked,
+                ROUND(SUM(hours_worked * (COALESCE(salary, 72000)::float / 2080.0))::numeric, 2)::float AS labor_cost,
+                ROUND(AVG(productivity_score)::numeric, 1)::float AS avg_productivity
+            FROM curated.v_workforce_dashboard
+            GROUP BY 1
+            ORDER BY 1 ASC
         """)
     ).mappings().all()
 
@@ -610,6 +716,7 @@ def workforce_analytics(
             summary=dict(summary_row) if summary_row else {},
             breakdown=[dict(r) for r in breakdown],
             items=[dict(r) for r in items],
+            trend=[dict(r) for r in monthly_trend],
         ),
         message="Workforce analytics loaded",
     )

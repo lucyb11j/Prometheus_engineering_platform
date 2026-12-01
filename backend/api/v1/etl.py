@@ -1,10 +1,13 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backend.core.database import get_db
 from backend.core.security import require_roles
-from backend.models.platform_models import PlatformUser
+from backend.models.platform_models import EtlSchedule, PlatformUser
 from backend.schemas.common import ApiResponse
 from backend.schemas.etl import (
     DataQualityLogOut,
@@ -86,4 +89,198 @@ def etl_sync_state(
         """)
     ).mappings().all()
     return ApiResponse(data=[dict(r) for r in rows], message="Sync state loaded")
+
+
+class ScheduleCreateIn(BaseModel):
+    name: str = Field(..., min_length=3, max_length=120)
+    cron_expression: str = Field(default="0 5 * * *", min_length=5, max_length=64)
+    mode: str = Field(default="api", max_length=32)
+    sla_deadline: str = Field(default="06:00", max_length=16)
+
+
+@router.get("/observability", response_model=ApiResponse[dict])
+def etl_observability(
+    db: Session = Depends(get_db),
+    _: PlatformUser = Depends(require_roles("Admin", "Engineer", "Director", "Analyst")),
+):
+    """Observabilidad ETL completa: Tasa de rechazo (<1.5% SLA), frescura vs 06:00 AM, cuarentena, linaje y cron."""
+    # 1. Tasa de rechazo global
+    exec_agg = db.execute(
+        text("""
+            SELECT
+                COALESCE(SUM(records_processed), 0)::bigint AS total_processed,
+                COALESCE(SUM(records_rejected), 0)::bigint AS total_rejected
+            FROM audit.etl_execution_log
+        """)
+    ).mappings().first()
+    total_proc = int(exec_agg["total_processed"]) if exec_agg else 0
+    total_rej = int(exec_agg["total_rejected"]) if exec_agg else 0
+
+    quarantined_rows = []
+    quarantine_count = 0
+    try:
+        quarantine_count = int(db.execute(text("SELECT COUNT(*) FROM audit.rejected_records")).scalar() or 0)
+        q_rows = db.execute(
+            text("""
+                SELECT rejection_id, execution_id::text, source_table, record_id, rejection_reason, rejected_at::text
+                FROM audit.rejected_records
+                ORDER BY rejected_at DESC
+                LIMIT 30
+            """)
+        ).mappings().all()
+        quarantined_rows = [dict(r) for r in q_rows]
+    except Exception:
+        db.rollback()
+
+    effective_rejected = max(total_rej, quarantine_count)
+    denom = max(total_proc + effective_rejected, 1)
+    rejection_rate_pct = round((effective_rejected / denom) * 100.0, 3)
+
+    # 2. Frescura de datos por sistema origen vs SLA 06:00 AM
+    now_utc = datetime.now(timezone.utc)
+    sync_rows = db.execute(
+        text("""
+            SELECT
+                source_system,
+                last_sync_status,
+                COALESCE(records_synced, 0)::int AS records_synced,
+                last_sync_timestamp
+            FROM audit.sync_state
+            ORDER BY last_sync_timestamp DESC NULLS LAST
+        """)
+    ).mappings().all()
+
+    freshness = []
+    for s in sync_rows:
+        ts = s["last_sync_timestamp"]
+        if ts is not None:
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=timezone.utc)
+            age_hours = round(max((now_utc - ts).total_seconds() / 3600.0, 0.0), 1)
+            sla_ok = age_hours <= 24.0
+        else:
+            age_hours = None
+            sla_ok = False
+        freshness.append(
+            {
+                "source_system": s["source_system"],
+                "last_sync_status": s["last_sync_status"],
+                "records_synced": s["records_synced"],
+                "last_sync_timestamp": ts.isoformat() if ts else None,
+                "age_hours": age_hours,
+                "sla_target": "06:00 AM (<24h)",
+                "within_sla": sla_ok,
+            }
+        )
+
+    # 3. Linaje Medallion (conteo de tablas por capa)
+    lineage_counts = db.execute(
+        text("""
+            SELECT table_schema AS layer, COUNT(*)::int AS objects_count
+            FROM information_schema.tables
+            WHERE table_schema IN ('raw', 'trusted', 'curated', 'audit')
+            GROUP BY table_schema
+        """)
+    ).mappings().all()
+    layer_map = {r["layer"]: r["objects_count"] for r in lineage_counts}
+    lineage_layers = [
+        {"layer": "raw", "label": "1. Bronze (Raw)", "objects": layer_map.get("raw", 0), "description": "Ingesta cruda ERP, Primavera P6, SCADA, HR"},
+        {"layer": "trusted", "label": "2. Silver (Trusted)", "objects": layer_map.get("trusted", 0), "description": "Limpieza, deduplicación y reglas de calidad"},
+        {"layer": "curated", "label": "3. Gold (Curated / Star)", "objects": layer_map.get("curated", 0), "description": "Dimensiones SCD2, Hechos y Marts EVM (dbt)"},
+        {"layer": "audit", "label": "4. Governance (Audit)", "objects": layer_map.get("audit", 0), "description": "Linaje, SLA, cuarentena y logs de ejecución"},
+    ]
+
+    # 4. Programación de Schedules (Cron)
+    schedules = db.query(EtlSchedule).order_by(EtlSchedule.schedule_id.asc()).all()
+    if not schedules:
+        defaults = [
+            EtlSchedule(name="Ingesta Diaria Medallion (SLA 06:00)", cron_expression="0 5 * * *", mode="api", is_enabled=True, sla_deadline="06:00", created_by="system"),
+            EtlSchedule(name="Reentrenamiento Semanal ML + Drift", cron_expression="0 3 * * 1", mode="ml_train", is_enabled=True, sla_deadline="06:00", created_by="system"),
+        ]
+        db.add_all(defaults)
+        db.commit()
+        schedules = db.query(EtlSchedule).order_by(EtlSchedule.schedule_id.asc()).all()
+
+    schedule_list = [
+        {
+            "schedule_id": sc.schedule_id,
+            "name": sc.name,
+            "cron_expression": sc.cron_expression,
+            "mode": sc.mode,
+            "is_enabled": sc.is_enabled,
+            "sla_deadline": sc.sla_deadline,
+            "created_by": sc.created_by,
+        }
+        for sc in schedules
+    ]
+
+    return ApiResponse(
+        data={
+            "rejection_summary": {
+                "total_processed": total_proc,
+                "total_rejected": effective_rejected,
+                "rejection_rate_pct": rejection_rate_pct,
+                "sla_threshold_pct": 1.5,
+                "within_sla": rejection_rate_pct <= 1.5,
+            },
+            "freshness": freshness,
+            "quarantined_records": quarantined_rows,
+            "quarantine_count": quarantine_count,
+            "lineage_layers": lineage_layers,
+            "dbt_docs_command": "cd dbt_project && dbt docs generate && dbt docs serve --port 8081",
+            "schedules": schedule_list,
+        },
+        message="ETL observability loaded",
+    )
+
+
+@router.post("/schedules", response_model=ApiResponse[dict], status_code=status.HTTP_201_CREATED)
+def create_etl_schedule(
+    payload: ScheduleCreateIn,
+    db: Session = Depends(get_db),
+    current_user: PlatformUser = Depends(require_roles("Admin", "Engineer")),
+):
+    """Crea una nueva programación Cron para el orquestador ETL."""
+    if db.query(EtlSchedule).filter(EtlSchedule.name == payload.name).first():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Schedule name already exists")
+    sc = EtlSchedule(
+        name=payload.name,
+        cron_expression=payload.cron_expression,
+        mode=payload.mode,
+        sla_deadline=payload.sla_deadline,
+        is_enabled=True,
+        created_by=current_user.username,
+    )
+    db.add(sc)
+    db.commit()
+    db.refresh(sc)
+    return ApiResponse(
+        data={
+            "schedule_id": sc.schedule_id,
+            "name": sc.name,
+            "cron_expression": sc.cron_expression,
+            "mode": sc.mode,
+            "is_enabled": sc.is_enabled,
+            "sla_deadline": sc.sla_deadline,
+        },
+        message="ETL schedule created",
+    )
+
+
+@router.patch("/schedules/{schedule_id}/toggle", response_model=ApiResponse[dict])
+def toggle_etl_schedule(
+    schedule_id: int,
+    db: Session = Depends(get_db),
+    _: PlatformUser = Depends(require_roles("Admin", "Engineer")),
+):
+    """Activa o pausa una programación Cron de ETL."""
+    sc = db.query(EtlSchedule).filter(EtlSchedule.schedule_id == schedule_id).first()
+    if not sc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Schedule not found")
+    sc.is_enabled = not sc.is_enabled
+    db.commit()
+    return ApiResponse(
+        data={"schedule_id": sc.schedule_id, "is_enabled": sc.is_enabled},
+        message="ETL schedule toggled",
+    )
 

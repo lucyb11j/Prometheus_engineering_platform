@@ -1,16 +1,24 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from pydantic import BaseModel
+
 from backend.core.database import get_db
 from backend.core.security import require_roles
 from backend.models.platform_models import PlatformUser
 from backend.schemas.common import ApiResponse
 from backend.schemas.digital_twin import IoTTelemetryIn
 from ml.digital_twin import (
+    acknowledge_scada_alert,
     build_digital_twin_snapshot,
     get_asset_twin_telemetry,
     ingest_live_iot_reading,
 )
+
+
+class AlertAckIn(BaseModel):
+    status: str = "ACKNOWLEDGED"
+    note: str | None = None
 
 router = APIRouter(prefix="/digital-twin", tags=["Digital Twin Ecosystem (Release 7)"])
 
@@ -68,4 +76,18 @@ def post_iot_telemetry(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return ApiResponse(data=res, message="Live IoT telemetry ingested into Digital Twin")
+
+
+@router.post("/alerts/{alert_id}/acknowledge", response_model=ApiResponse[dict])
+def ack_alert(
+    alert_id: str,
+    payload: AlertAckIn | None = None,
+    db: Session = Depends(get_db),
+    current_user: PlatformUser = Depends(require_roles("Admin", "Director", "Engineer")),
+):
+    """Reconoce o cierra operativamente una alerta SCADA del Gemelo Digital."""
+    st = payload.status if payload else "ACKNOWLEDGED"
+    note = payload.note if payload else None
+    res = acknowledge_scada_alert(db, alert_id=alert_id, username=current_user.username, status=st, note=note)
+    return ApiResponse(data=res, message=f"Alert {alert_id} marked as {st}")
 

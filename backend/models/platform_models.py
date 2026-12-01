@@ -116,3 +116,32 @@ class AlertNotification(Base):
     message: Mapped[str] = mapped_column(Text, nullable=False)
     delivery_status: Mapped[str] = mapped_column(String(32), nullable=False, default="STORED")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
+
+
+class AlertAcknowledgement(Base):
+    """Registro de reconocimiento y cierre operativo de alertas SCADA (Gemelo Digital)."""
+
+    __tablename__ = "alert_acknowledgements"
+    __table_args__ = {"schema": "app"}
+
+    alert_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    acknowledged_by: Mapped[str] = mapped_column(String(80), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="ACKNOWLEDGED")
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    acknowledged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
+
+
+class EtlSchedule(Base):
+    """Programación de ejecuciones ETL recurrentes mediante expresiones Cron."""
+
+    __tablename__ = "etl_schedules"
+    __table_args__ = {"schema": "app"}
+
+    schedule_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
+    cron_expression: Mapped[str] = mapped_column(String(64), nullable=False, default="0 5 * * *")
+    mode: Mapped[str] = mapped_column(String(32), nullable=False, default="api")
+    is_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    sla_deadline: Mapped[str] = mapped_column(String(16), nullable=False, default="06:00")
+    created_by: Mapped[str] = mapped_column(String(80), nullable=False, default="admin")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)

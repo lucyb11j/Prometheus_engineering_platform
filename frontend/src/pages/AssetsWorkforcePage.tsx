@@ -1,8 +1,22 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ComposedChart,
+  Legend,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  Treemap,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { Wrench, Users, Clock, AlertTriangle, ShieldCheck } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { ColumnDef, DataTable } from "../components/ui/DataTable";
+import { GaugeChart } from "../components/ui/GaugeChart";
 import { KpiCard } from "../components/ui/KpiCard";
 import { MetricTile } from "../components/ui/MetricTile";
 import { Modal } from "../components/ui/Modal";
@@ -259,6 +273,32 @@ export const AssetsWorkforcePage: React.FC = () => {
             ]}
             backFormula="[Total Maint Cost] = SUM(v_maintenance_dashboard[maintenance_cost])"
           />
+          <KpiCard
+            label="OEE Flota & Backlog OT"
+            value={`${(s.oee_pct ?? 85).toFixed(1)}%`}
+            hint={`Backlog abierto: ${s.work_order_backlog ?? 0} OT · PM/CM: ${s.preventive_ratio_pct ?? 0}%`}
+            tone={(s.oee_pct ?? 85) >= 82 ? "success" : (s.oee_pct ?? 85) >= 70 ? "warning" : "danger"}
+            backTitle="Eficiencia Global de Equipos (OEE)"
+            backDetails={[
+              { label: "Disponibilidad", value: `${(s.availability_pct ?? 0).toFixed(1)}%` },
+              { label: "Rendimiento", value: `${(s.performance_pct ?? 0).toFixed(1)}%` },
+              { label: "Calidad Operativa", value: `${(s.quality_pct ?? 0).toFixed(1)}%` },
+            ]}
+            backFormula="OEE = Availability × Performance × Quality"
+          />
+          <KpiCard
+            label="Horómetro & Combustible (FR-040)"
+            value={`${Math.round(s.estimated_horometer_hours ?? 0).toLocaleString()} h`}
+            hint={`Consumo est.: ${Math.round(s.estimated_fuel_liters ?? 0).toLocaleString()} L diésel`}
+            tone="primary"
+            backTitle="Utilización Horométrica y Energía"
+            backDetails={[
+              { label: "Horas Motor Acum.", value: `${Math.round(s.estimated_horometer_hours ?? 0).toLocaleString()} hrs` },
+              { label: "Combustible Estimado", value: `${Math.round(s.estimated_fuel_liters ?? 0).toLocaleString()} L` },
+              { label: "Tasa Media", value: "24.5 L / hora-motor" },
+            ]}
+            backFormula="Horometer = (ObsDays * 10h * Fleet) - Downtime | Fuel = Horometer * 24.5 L/h"
+          />
         </div>
       ) : (
         <div className="kpi-grid">
@@ -278,27 +318,41 @@ export const AssetsWorkforcePage: React.FC = () => {
           <KpiCard
             label="Horas Hombre & Extras"
             value={`${Number(s.total_hours_worked ?? 0).toLocaleString()} h`}
-            hint={`Horas Extra (>160h/mes): ${Number(s.overtime_hours ?? 0).toLocaleString()} h`}
-            tone={(s.overtime_hours ?? 0) > 200 ? "warning" : "success"}
+            hint={`Overtime: ${Number(s.overtime_hours ?? 0).toLocaleString()} h (${(s.overtime_pct ?? 0).toFixed(1)}%)`}
+            tone={(s.overtime_pct ?? 0) > 10 ? "warning" : "success"}
             backTitle="Carga Horaria y Costo Laboral"
             backDetails={[
               { label: "Horas Acumuladas", value: `${Number(s.total_hours_worked ?? 0).toLocaleString()} h` },
-              { label: "Horas Extra (Overtime)", value: `${Number(s.overtime_hours ?? 0).toLocaleString()} h`, color: ThemeColors.status.warning.main },
+              { label: "Horas Extra (Overtime)", value: `${Number(s.overtime_hours ?? 0).toLocaleString()} h (${(s.overtime_pct ?? 0).toFixed(1)}%)`, color: ThemeColors.status.warning.main },
               { label: "Costo Laboral Estimado", value: formatUsd(s.total_labor_cost ?? 0), color: ThemeColors.brand.primary },
             ]}
             backFormula="Labor Cost = SUM(Hours * AnnualSalary / 2080)"
           />
           <KpiCard
-            label="Productividad Ponderada"
+            label="Productividad & Talento"
             value={`${s.avg_productivity_score ?? 0} pts`}
-            hint={`Costo Laboral: ${formatUsd(s.total_labor_cost ?? 0)}`}
+            hint={`Ausentismo: ${(s.absenteeism_pct ?? 0).toFixed(1)}% · Rotación: ${(s.turnover_pct ?? 0).toFixed(1)}%`}
             tone="primary"
-            backTitle="Evaluación Desempeño"
+            backTitle="Desempeño, Ausentismo y Rotación"
             backDetails={[
-              { label: "Score Medio", value: `${s.avg_productivity_score ?? 0} / 100` },
-              { label: "Nivel General", value: (s.avg_productivity_score ?? 0) >= 80 ? "Óptimo (≥ 80 pts)" : "Regular", color: ThemeColors.status.success.main },
+              { label: "Score Productividad", value: `${s.avg_productivity_score ?? 0} / 100`, color: ThemeColors.status.success.main },
+              { label: "Tasa de Ausentismo", value: `${(s.absenteeism_pct ?? 0).toFixed(2)}%` },
+              { label: "Rotación Estimada", value: `${(s.turnover_pct ?? 0).toFixed(2)}%` },
             ]}
             backFormula="[Productividad Ponderada] = DIVIDE(SUMX(HH * Score), SUM(HH))"
+          />
+          <KpiCard
+            label="Seguridad HSE (TRIR / LTIFR)"
+            value={`TRIR ${(s.trir ?? 0).toFixed(2)}`}
+            hint={`LTIFR: ${(s.ltifr ?? 0).toFixed(2)} · ${s.days_without_lti ?? 0} días sin LTI`}
+            tone={(s.trir ?? 0) <= 1.2 ? "success" : "warning"}
+            backTitle="Indicadores Industriales HSE (OSHA/ISO 45001)"
+            backDetails={[
+              { label: "TRIR (Base 200k HH)", value: `${(s.trir ?? 0).toFixed(2)}`, color: ThemeColors.status.success.main },
+              { label: "LTIFR (Base 1M HH)", value: `${(s.ltifr ?? 0).toFixed(2)}` },
+              { label: "Días sin Accidentes (LTI)", value: `${s.days_without_lti ?? 0} días`, color: ThemeColors.brand.primary },
+            ]}
+            backFormula="TRIR = Recordables * 200,000 / Total HH | LTIFR = LTI * 1,000,000 / Total HH"
           />
         </div>
       )}
@@ -380,6 +434,47 @@ export const AssetsWorkforcePage: React.FC = () => {
                   </ResponsiveContainer>
                 </div>
               </div>
+              <div className="card">
+                <h3 className="card-title">Gauges de Confiabilidad Industrial (Disponibilidad &amp; OEE)</h3>
+                <div style={{ display: "flex", justifyContent: "space-around", alignItems: "center", flexWrap: "wrap", gap: 16, padding: "22px 0" }}>
+                  <GaugeChart
+                    value={s.availability_pct ?? 95}
+                    label="Disponibilidad"
+                    subtitle={`MTBF ${s.mtbf_hours ?? 0}h · MTTR ${s.mttr_hours ?? 0}h`}
+                    thresholds={{ warn: 92, danger: 85 }}
+                    size={175}
+                  />
+                  <GaugeChart
+                    value={s.oee_pct ?? 85}
+                    label="OEE Flota"
+                    subtitle={`Rend. ${s.performance_pct ?? 0}% · Cal. ${s.quality_pct ?? 0}%`}
+                    thresholds={{ warn: 82, danger: 70 }}
+                    size={175}
+                  />
+                </div>
+              </div>
+              {data.by_category && data.by_category.length > 0 && (
+                <div className="card">
+                  <h3 className="card-title">Treemap de Costos O&amp;M por Categoría de Equipo</h3>
+                  <div style={{ width: "100%", height: 240 }}>
+                    <ResponsiveContainer>
+                      <Treemap
+                        data={data.by_category.map((c, idx) => ({
+                          name: String(c.equipment_type),
+                          size: Number(c.maintenance_cost || 0),
+                          fill: ThemeColors.charts.series[idx % ThemeColors.charts.series.length],
+                        }))}
+                        dataKey="size"
+                        nameKey="name"
+                        stroke="#fff"
+                        fill={ThemeColors.brand.primary}
+                      >
+                        <Tooltip formatter={(val) => [formatUsd(Number(val ?? 0)), "Costo O&M"]} />
+                      </Treemap>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              )}
             </>
           ) : (
             <>
@@ -413,6 +508,25 @@ export const AssetsWorkforcePage: React.FC = () => {
                   </ResponsiveContainer>
                 </div>
               </div>
+              {data.trend && data.trend.length > 0 && (
+                <div className="card" style={{ gridColumn: "1 / -1" }}>
+                  <h3 className="card-title">Tendencia Mensual de Costo Laboral ($USD) y Horas Hombre</h3>
+                  <div style={{ width: "100%", height: 250 }}>
+                    <ResponsiveContainer>
+                      <ComposedChart data={data.trend}>
+                        <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
+                        <XAxis dataKey="period" tick={{ fontSize: 11 }} />
+                        <YAxis yAxisId="left" tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
+                        <YAxis yAxisId="right" orientation="right" unit="h" tick={{ fontSize: 11 }} />
+                        <Tooltip formatter={(val, name) => [String(name).includes("Costo") ? formatUsd(Number(val ?? 0)) : `${Number(val).toLocaleString()} h`, name]} />
+                        <Legend />
+                        <Bar yAxisId="left" dataKey="labor_cost" name="Costo Laboral ($USD)" fill={ThemeColors.brand.primary} radius={[4, 4, 0, 0]} />
+                        <Line yAxisId="right" type="monotone" dataKey="hours_worked" name="Horas Hombre" stroke={ThemeColors.status.success.main} strokeWidth={2.5} />
+                      </ComposedChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>

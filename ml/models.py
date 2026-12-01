@@ -4,7 +4,14 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
-from sklearn.metrics import accuracy_score, f1_score, mean_absolute_error, r2_score, root_mean_squared_error
+from sklearn.metrics import (
+    accuracy_score,
+    f1_score,
+    mean_absolute_error,
+    r2_score,
+    roc_auc_score,
+    root_mean_squared_error,
+)
 from sklearn.model_selection import KFold, StratifiedKFold, cross_val_predict
 
 from ml.registry import load_model_artifact, save_model_artifact
@@ -88,24 +95,37 @@ def train_cost_overrun_model(
         eval_r2 = float(r2_score(y, cv_preds))
         eval_mae = float(mean_absolute_error(y, cv_preds))
         eval_rmse = float(root_mean_squared_error(y, cv_preds))
+        denom = np.where(np.abs(y) < 1.0, 1.0, np.abs(y))
+        eval_mape = float(np.mean(np.abs((y - cv_preds) / denom)) * 100.0)
         validation_mode = f"{n_splits}-fold-cv"
     else:
         eval_r2 = float(r2_score(y, in_sample_preds)) if len(y) >= 2 else 1.0
         eval_mae = float(mean_absolute_error(y, in_sample_preds))
         eval_rmse = float(root_mean_squared_error(y, in_sample_preds))
+        denom = np.where(np.abs(y) < 1.0, 1.0, np.abs(y))
+        eval_mape = float(np.mean(np.abs((y - in_sample_preds) / denom)) * 100.0)
         validation_mode = "in-sample-small-n"
+
+    baseline_stats = {
+        col: {
+            "mean": round(float(np.mean(X[:, idx])), 4),
+            "std": round(float(np.std(X[:, idx]) or 1.0), 4),
+        }
+        for idx, col in enumerate(COST_FEATURE_COLUMNS)
+    }
 
     metrics = {
         "r2_score": round(eval_r2, 4),
         "mae_pct": round(eval_mae, 3),
         "rmse_pct": round(eval_rmse, 3),
+        "mape_pct": round(eval_mape, 2),
         "train_r2": round(float(r2_score(y, in_sample_preds)) if len(y) >= 2 else 1.0, 4),
         "validation_mode": validation_mode,
         "leakage_free": True,
     }
     return save_model_artifact(
         model_name="cost_overrun_rf",
-        model_obj={"model": model, "features": COST_FEATURE_COLUMNS},
+        model_obj={"model": model, "features": COST_FEATURE_COLUMNS, "baseline_stats": baseline_stats},
         algorithm="RandomForestRegressor",
         metrics=metrics,
         feature_importances=_feature_importance_dict(model, COST_FEATURE_COLUMNS),
@@ -135,6 +155,7 @@ def train_schedule_delay_model(
     unique_classes, counts = np.unique(y, return_counts=True)
     min_class_count = int(counts.min()) if len(counts) > 0 else 0
 
+    eval_roc_auc: float | None = None
     if len(unique_classes) >= 2 and min_class_count >= 2:
         n_splits = min(5, min_class_count)
         cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=42)
@@ -144,17 +165,36 @@ def train_schedule_delay_model(
             y,
             cv=cv,
         )
+        cv_probs = cross_val_predict(
+            RandomForestClassifier(n_estimators=80, max_depth=5, random_state=42),
+            X,
+            y,
+            cv=cv,
+            method="predict_proba",
+        )[:, 1]
         eval_acc = float(accuracy_score(y, cv_preds))
         eval_f1 = float(f1_score(y, cv_preds, zero_division=0))
+        eval_roc_auc = float(roc_auc_score(y, cv_probs))
         validation_mode = f"{n_splits}-fold-stratified-cv"
     else:
         eval_acc = float(accuracy_score(y, in_sample_preds))
         eval_f1 = float(f1_score(y, in_sample_preds, zero_division=0))
+        if len(unique_classes) >= 2 and hasattr(model, "predict_proba"):
+            eval_roc_auc = float(roc_auc_score(y, model.predict_proba(X)[:, 1]))
         validation_mode = "in-sample-small-n"
 
-    metrics = {
+    baseline_stats = {
+        col: {
+            "mean": round(float(np.mean(X[:, idx])), 4),
+            "std": round(float(np.std(X[:, idx]) or 1.0), 4),
+        }
+        for idx, col in enumerate(DELAY_FEATURE_COLUMNS)
+    }
+
+    metrics: dict[str, Any] = {
         "accuracy": round(eval_acc, 4),
         "f1_score": round(eval_f1, 4),
+        "roc_auc": round(eval_roc_auc, 4) if eval_roc_auc is not None else 0.5,
         "train_accuracy": round(float(accuracy_score(y, in_sample_preds)), 4),
         "positive_delay_rate": round(float(np.mean(y)), 4),
         "validation_mode": validation_mode,
@@ -162,13 +202,57 @@ def train_schedule_delay_model(
     }
     return save_model_artifact(
         model_name="schedule_delay_rf",
-        model_obj={"model": model, "features": DELAY_FEATURE_COLUMNS},
+        model_obj={"model": model, "features": DELAY_FEATURE_COLUMNS, "baseline_stats": baseline_stats},
         algorithm="RandomForestClassifier",
         metrics=metrics,
         feature_importances=_feature_importance_dict(model, DELAY_FEATURE_COLUMNS),
         sample_count=len(y),
         artifacts_dir=artifacts_dir,
     )
+
+
+def compute_model_drift(
+    projects_df: pd.DataFrame,
+    artifacts_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Evalúa Data Drift (desviación estandarizada de media por feature vs baseline de entrenamiento)."""
+    if projects_df.empty:
+        return {"overall_status": "HEALTHY", "avg_drift_score": 0.0, "features": []}
+
+    raw_cost = load_model_artifact("cost_overrun_rf", artifacts_dir)
+    if not isinstance(raw_cost, dict) or "baseline_stats" not in raw_cost:
+        train_cost_overrun_model(projects_df, artifacts_dir)
+        raw_cost = load_model_artifact("cost_overrun_rf", artifacts_dir)
+
+    baseline = raw_cost.get("baseline_stats", {}) if isinstance(raw_cost, dict) else {}
+    cols = list(raw_cost.get("features", COST_FEATURE_COLUMNS)) if isinstance(raw_cost, dict) else COST_FEATURE_COLUMNS
+    X = _extract_feature_matrix(projects_df, cols)
+
+    feature_drifts: list[dict[str, Any]] = []
+    for idx, col in enumerate(cols):
+        cur_mean = float(np.mean(X[:, idx]))
+        base = baseline.get(col, {"mean": cur_mean, "std": 1.0})
+        base_mean = float(base.get("mean", cur_mean))
+        base_std = max(float(base.get("std", 1.0)), 1e-6)
+        z_shift = abs(cur_mean - base_mean) / base_std
+        status = "CRITICAL" if z_shift >= 1.5 else ("WARNING" if z_shift >= 0.75 else "HEALTHY")
+        feature_drifts.append(
+            {
+                "feature": col,
+                "baseline_mean": round(base_mean, 3),
+                "current_mean": round(cur_mean, 3),
+                "drift_score": round(z_shift, 3),
+                "status": status,
+            }
+        )
+
+    avg_drift = round(float(np.mean([f["drift_score"] for f in feature_drifts])), 3) if feature_drifts else 0.0
+    overall = "DRIFT_CRITICAL" if avg_drift >= 1.5 else ("DRIFT_WARNING" if avg_drift >= 0.75 else "HEALTHY")
+    return {
+        "overall_status": overall,
+        "avg_drift_score": avg_drift,
+        "features": feature_drifts,
+    }
 
 
 def _unwrap_artifact(artifact: Any, default_features: list[str]) -> tuple[Any, list[str]]:

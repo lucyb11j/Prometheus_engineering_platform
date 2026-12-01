@@ -60,9 +60,11 @@ class PaginatedRowsOut(BaseModel):
 
 class PortfolioTrendsOut(BaseModel):
     monthly_costs: list[dict[str, Any]]
+    monthly_evm_indices: list[dict[str, Any]] = []
     risk_distribution: list[dict[str, Any]]
     cost_by_type: list[dict[str, Any]]
     risk_heatmap: list[dict[str, Any]] = []
+    risk_trend: list[dict[str, Any]] = []
 
 
 class ProjectDetailOut(BaseModel):
@@ -78,3 +80,5 @@ class DomainAnalyticsOut(BaseModel):
     summary: dict[str, Any]
     breakdown: list[dict[str, Any]]
     items: list[dict[str, Any]]
+    trend: list[dict[str, Any]] = []
+    by_category: list[dict[str, Any]] = []

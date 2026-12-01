@@ -86,6 +86,7 @@ export const ForecastingPage: React.FC = () => {
       period: h.period,
       actual_cost: h.actual_cost,
       predicted_cost: null as number | null,
+      lower_bound: null as number | null,
       upper_bound: null as number | null,
     }));
     const pred = projDetail.forecast.map((f) => ({
@@ -97,6 +98,13 @@ export const ForecastingPage: React.FC = () => {
     }));
     return [...hist, ...pred];
   }, [projDetail]);
+
+  const minRulAsset = useMemo(() => {
+    if (!portfolio?.equipment_failures?.length) return null;
+    return portfolio.equipment_failures.reduce((min, cur) =>
+      (cur.estimated_rul_days ?? 999) < (min.estimated_rul_days ?? 999) ? cur : min
+    );
+  }, [portfolio]);
 
   const costCols: ColumnDef<PortfolioForecastOut["cost_forecasts"][number]>[] = [
     { key: "id", header: "Proyecto", render: (r) => <strong>{r.project_id} — {r.project_name}</strong> },
@@ -120,7 +128,15 @@ export const ForecastingPage: React.FC = () => {
     { key: "type", header: "Tipo", render: (r) => r.equipment_type },
     { key: "corr", header: "Correctivos / Total", render: (r) => `${r.corrective_count} / ${r.event_count}` },
     { key: "mttr", header: "MTTR / MTBF", render: (r) => `${r.mttr_hours ?? "-"}h / ${r.mtbf_hours ?? "-"}h` },
-    { key: "rul", header: "RUL Est.", render: (r) => <strong>{r.estimated_rul_days ?? "-"} d</strong> },
+    {
+      key: "rul",
+      header: "RUL Est. (FR-055)",
+      render: (r) => (
+        <strong>
+          {r.estimated_rul_days ?? "-"} d ({((r.estimated_rul_days ?? 0) * 10).toLocaleString()} h)
+        </strong>
+      ),
+    },
     { key: "prob", header: "Prob. Falla", render: (r) => `${(r.failure_probability * 100).toFixed(1)}%` },
     { key: "tier", header: "Riesgo", render: (r) => <StatusBadge value={r.failure_risk_tier} /> },
     { key: "act", header: "Acción Recomendada", render: (r) => r.recommended_action },
@@ -199,9 +215,20 @@ export const ForecastingPage: React.FC = () => {
       {s && (
         <div className="kpi-grid">
           <KpiCard label="EAC Total Proyectado" value={formatUsd(s.total_predicted_eac)} hint={`Presupuesto: ${formatUsd(s.total_budget)}`} />
-          <KpiCard label="Sobrecosto Proyectado" value={formatUsd(s.projected_portfolio_overrun)} />
-          <KpiCard label="Proyectos con Retraso" value={String(s.delayed_projects_count)} />
-          <KpiCard label="Anomalías SCADA" value={String(mlStatus?.scada_anomalies.length ?? 0)} />
+          <KpiCard label="Sobrecosto Proyectado" value={formatUsd(s.projected_portfolio_overrun)} tone={s.projected_portfolio_overrun > 0 ? "danger" : "success"} />
+          <KpiCard label="Proyectos con Retraso" value={String(s.delayed_projects_count)} tone={s.delayed_projects_count > 0 ? "warning" : "success"} />
+          <KpiCard
+            label="RUL Mínimo Activo Crítico"
+            value={minRulAsset ? `${minRulAsset.estimated_rul_days ?? "-"} días` : "N/A"}
+            hint={minRulAsset ? `${minRulAsset.equipment_name} (${((minRulAsset.estimated_rul_days ?? 0) * 10)} h)` : "Sin alertas"}
+            tone={(minRulAsset?.estimated_rul_days ?? 90) < 30 ? "danger" : "warning"}
+          />
+          <KpiCard
+            label="Estado Drift MLOps"
+            value={mlStatus?.drift_report?.overall_status || "HEALTHY"}
+            hint={`Drift Score: ${mlStatus?.drift_report?.avg_drift_score ?? 0} · ${mlStatus?.scada_anomalies.length ?? 0} anomalías`}
+            tone={mlStatus?.drift_report?.overall_status === "HEALTHY" ? "success" : "warning"}
+          />
           <KpiCard label="Exposición EMV Riesgos" value={formatUsd(s.total_risk_emv)} />
         </div>
       )}
@@ -249,10 +276,10 @@ export const ForecastingPage: React.FC = () => {
                   <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
                   <Legend />
-                  <Area type="monotone" dataKey="upper_bound" name="Límite Superior 95%" stroke={ThemeColors.brand.purple} fill={ThemeColors.surface.muted} />
-                  <Line type="monotone" dataKey="lower_bound" name="Límite Inferior 95%" stroke={ThemeColors.text.subtle} strokeDasharray="3 3" dot={false} />
+                  <Area type="monotone" dataKey="upper_bound" name="Banda P90 (Superior)" stroke={ThemeColors.brand.purple} fill={ThemeColors.brand.purple} fillOpacity={0.14} />
+                  <Area type="monotone" dataKey="lower_bound" name="Banda P10 (Inferior)" stroke={ThemeColors.text.subtle} fill="#ffffff" fillOpacity={0.85} strokeDasharray="3 3" />
                   <Line type="monotone" dataKey="actual_cost" name="Gasto Real" stroke={ThemeColors.brand.primary} strokeWidth={2.5} />
-                  <Line type="monotone" dataKey="predicted_cost" name="Pronóstico ML" stroke={ThemeColors.brand.purple} strokeDasharray="5 5" strokeWidth={2.5} />
+                  <Line type="monotone" dataKey="predicted_cost" name="Pronóstico P50 (ML)" stroke={ThemeColors.brand.purple} strokeDasharray="5 5" strokeWidth={2.5} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
@@ -278,7 +305,7 @@ export const ForecastingPage: React.FC = () => {
             <div style={{ display: "grid", gap: 20 }}>
               <div className="charts-grid-2">
                 <div>
-                  <h3 className="card-title">Model Registry & Monitoreo</h3>
+                  <h3 className="card-title">Model Registry &amp; Métricas Out-of-Sample (CV / RMSE / MAPE / F1 / ROC-AUC)</h3>
                   <DataTable rows={mlStatus.models} columns={modelCols} keyExtractor={(r) => r.model_name} />
                 </div>
                 {featureImportanceData.length > 0 && (
@@ -298,6 +325,26 @@ export const ForecastingPage: React.FC = () => {
                   </div>
                 )}
               </div>
+
+              {mlStatus.drift_report && mlStatus.drift_report.features.length > 0 && (
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                    <h3 className="card-title" style={{ margin: 0 }}>Monitoreo MLOps — Data Drift &amp; Model Drift por Feature</h3>
+                    <StatusBadge value={mlStatus.drift_report.overall_status === "HEALTHY" ? "ONLINE" : "AT RISK"} />
+                  </div>
+                  <DataTable
+                    rows={mlStatus.drift_report.features}
+                    columns={[
+                      { key: "f", header: "Feature", render: (r) => <strong>{r.feature}</strong> },
+                      { key: "bm", header: "Media Baseline", render: (r) => r.baseline_mean.toLocaleString() },
+                      { key: "cm", header: "Media Actual", render: (r) => r.current_mean.toLocaleString() },
+                      { key: "ds", header: "Z-Shift (Drift)", render: (r) => `${r.drift_score} σ` },
+                      { key: "st", header: "Estado Drift", render: (r) => <StatusBadge value={r.status === "HEALTHY" ? "ONLINE" : r.status} /> },
+                    ]}
+                    keyExtractor={(r) => r.feature}
+                  />
+                </div>
+              )}
               <div>
                 <h3 className="card-title">Anomalías Detectadas en Telemetría SCADA (IsolationForest D27)</h3>
                 <DataTable rows={mlStatus.scada_anomalies} columns={anomalyCols} keyExtractor={(r, i) => `${r.equipment_id}-${i}`} emptyText="No se detectaron lecturas anómalas" />

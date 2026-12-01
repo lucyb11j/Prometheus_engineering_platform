@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, Radio, Thermometer, X } from "lucide-react";
+import { Activity, CheckCircle2, Globe, Radio, RefreshCw, Thermometer, X } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -7,6 +7,7 @@ import {
   Legend,
   Line,
   LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -44,6 +45,8 @@ export const DigitalTwinPage: React.FC = () => {
   const [assetSearch, setAssetSearch] = useState("");
   const [assetTypeFilter, setAssetTypeFilter] = useState("");
   const [assetMinDowntime, setAssetMinDowntime] = useState(0);
+  const [autoRefreshSec, setAutoRefreshSec] = useState<number>(0);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string>("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,6 +56,7 @@ export const DigitalTwinPage: React.FC = () => {
     )
       .then((res) => {
         setOverview(res);
+        setLastSyncedAt(new Date().toLocaleTimeString());
         if (!selectedEquip && res.assets.length > 0) {
           const withTelemetry = res.assets.find((a) => a.reading_count > 0);
           setSelectedEquip((withTelemetry || res.assets[0]).equipment_id);
@@ -64,6 +68,36 @@ export const DigitalTwinPage: React.FC = () => {
   useEffect(() => {
     loadOverview();
   }, [loadOverview]);
+
+  useEffect(() => {
+    if (autoRefreshSec <= 0) return;
+    const id = window.setInterval(() => {
+      loadOverview();
+      if (selectedEquip) {
+        apiRequest<AssetTwinDetailOut>(`/digital-twin/assets/${encodeURIComponent(selectedEquip)}?limit=80`)
+          .then((res) => setAssetDetail(res))
+          .catch(() => {});
+      }
+    }, autoRefreshSec * 1000);
+    return () => window.clearInterval(id);
+  }, [autoRefreshSec, loadOverview, selectedEquip]);
+
+  const handleAcknowledgeAlert = async (alertId: string, ackStatus: "ACKNOWLEDGED" | "CLOSED") => {
+    setError(null);
+    try {
+      await apiRequest(`/digital-twin/alerts/${encodeURIComponent(alertId)}/acknowledge`, {
+        method: "POST",
+        body: JSON.stringify({ status: ackStatus }),
+      });
+      setMessage(`Alerta ${alertId} marcada como ${ackStatus}.`);
+      if (selectedEquip) {
+        const updated = await apiRequest<AssetTwinDetailOut>(`/digital-twin/assets/${encodeURIComponent(selectedEquip)}?limit=80`);
+        setAssetDetail(updated);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error reconociendo alerta");
+    }
+  };
 
   useEffect(() => {
     if (!selectedEquip) return;
@@ -127,6 +161,16 @@ export const DigitalTwinPage: React.FC = () => {
     { key: "temp", header: "Temp Simulada", render: (r) => (r.simulated_temp != null ? `${r.simulated_temp} °C` : "-") },
     { key: "vib", header: "Vibración", render: (r) => (r.avg_vibration != null ? r.avg_vibration : "-") },
     { key: "al", header: "Alertas", render: (r) => `${r.alert_count} (${r.critical_alerts} crít.)` },
+    {
+      key: "conn",
+      header: "Conectividad / Latencia",
+      render: (r) => (
+        <span style={{ fontSize: 12 }}>
+          <StatusBadge value={r.connectivity_status || "ONLINE"} />{" "}
+          {r.latency_ms != null ? <span style={{ color: "var(--text-muted)" }}>{r.latency_ms} ms</span> : ""}
+        </span>
+      ),
+    },
     { key: "hl", header: "Salud Gemelo", render: (r) => <ProgressBar value={r.twin_health_score} /> },
     { key: "st", header: "Estado", render: (r) => <StatusBadge value={r.twin_state} /> },
     {
@@ -164,11 +208,28 @@ export const DigitalTwinPage: React.FC = () => {
           </p>
         </div>
 
-        <RoleGuard permission="sources:write">
-          <button className="btn btn-primary" onClick={() => setShowIotModal(true)}>
-            <Radio size={14} /> Enviar Lectura IoT
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <select
+            className="select"
+            style={{ maxWidth: 165 }}
+            value={autoRefreshSec}
+            onChange={(e) => setAutoRefreshSec(Number(e.target.value))}
+            title="Auto-refresh telemetría"
+          >
+            <option value={0}>Auto-refresh: Off</option>
+            <option value={10}>Live: cada 10s</option>
+            <option value={30}>Live: cada 30s</option>
+            <option value={60}>Live: cada 60s</option>
+          </select>
+          <button className="btn" onClick={loadOverview} title="Sincronizar ahora">
+            <RefreshCw size={14} /> {lastSyncedAt ? lastSyncedAt : "Refrescar"}
           </button>
-        </RoleGuard>
+          <RoleGuard permission="sources:write">
+            <button className="btn btn-primary" onClick={() => setShowIotModal(true)}>
+              <Radio size={14} /> Enviar Lectura IoT
+            </button>
+          </RoleGuard>
+        </div>
       </div>
 
       {message && <div className="card" style={{ borderColor: "var(--success)", color: "var(--success)", marginBottom: 12 }}>{message}</div>}
@@ -183,6 +244,12 @@ export const DigitalTwinPage: React.FC = () => {
             tone={s.avg_twin_health >= 80 ? "success" : s.avg_twin_health >= 65 ? "warning" : "danger"}
           />
           <KpiCard label="Activos Críticos" value={String(s.critical_assets)} tone={s.critical_assets > 0 ? "danger" : "success"} />
+          <KpiCard
+            label="Sensores Online & Latencia"
+            value={`${s.online_sensors ?? s.total_assets} / ${s.total_assets}`}
+            hint={`Latencia media: ${s.avg_latency_ms ?? 0} ms`}
+            tone="success"
+          />
           <KpiCard label="Alertas SCADA Activas" value={String(s.active_scada_alerts)} tone="warning" />
           <KpiCard label="Sitios Conectados" value={String(s.connected_sites)} tone="primary" />
         </div>
@@ -230,6 +297,22 @@ export const DigitalTwinPage: React.FC = () => {
                 <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip />
                 <Legend />
+                {sensorTypes.length > 0 && assetDetail?.thresholds?.[sensorTypes[0]] && (
+                  <>
+                    <ReferenceLine
+                      y={assetDetail.thresholds[sensorTypes[0]].warning}
+                      stroke={ThemeColors.status.warning.main}
+                      strokeDasharray="4 4"
+                      label={{ value: `Warn ${assetDetail.thresholds[sensorTypes[0]].warning}`, fontSize: 10, fill: ThemeColors.status.warning.main }}
+                    />
+                    <ReferenceLine
+                      y={assetDetail.thresholds[sensorTypes[0]].critical}
+                      stroke={ThemeColors.status.danger.main}
+                      strokeDasharray="3 3"
+                      label={{ value: `Crit ${assetDetail.thresholds[sensorTypes[0]].critical}`, fontSize: 10, fill: ThemeColors.status.danger.main }}
+                    />
+                  </>
+                )}
                 {sensorTypes.length > 0 ? (
                   sensorTypes.map((st, idx) => (
                     <Line
@@ -270,6 +353,57 @@ export const DigitalTwinPage: React.FC = () => {
         )}
       </div>
 
+      {/* Mapa Geográfico Real de Sitios (lat/lon proyectados en SVG) */}
+      {overview && overview.sites.length > 0 && (
+        <div className="card" style={{ marginBottom: 18 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+            <h3 className="card-title" style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <Globe size={16} color={ThemeColors.brand.primary} /> Mapa Geográfico de Sitios Operativos (Lat/Lon)
+            </h3>
+            <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
+              Verde ≥ 85% · Ámbar 70–84% · Rojo &lt; 70%
+            </span>
+          </div>
+          <div style={{ width: "100%", overflowX: "auto" }}>
+            <svg viewBox="0 0 720 240" style={{ width: "100%", height: 220, background: ThemeColors.surface.muted, borderRadius: 8, border: `1px solid ${ThemeColors.status.neutral.border}` }}>
+              {/* Grilla geográfica (meridianos y paralelos) */}
+              {[-60, -30, 0, 30, 60].map((lat) => {
+                const y = ((90 - lat) / 180) * 240;
+                return <line key={`lat-${lat}`} x1={0} y1={y} x2={720} y2={y} stroke={ThemeColors.charts.grid} strokeDasharray="3 4" />;
+              })}
+              {[-120, -60, 0, 60, 120].map((lon) => {
+                const x = ((lon + 180) / 360) * 720;
+                return <line key={`lon-${lon}`} x1={x} y1={0} x2={x} y2={240} stroke={ThemeColors.charts.grid} strokeDasharray="3 4" />;
+              })}
+              {/* Marcadores de sitios reales */}
+              {overview.sites.map((site) => {
+                const lat = site.latitude ?? 0;
+                const lon = site.longitude ?? 0;
+                const x = Math.max(24, Math.min(696, ((lon + 180) / 360) * 720));
+                const y = Math.max(20, Math.min(220, ((90 - lat) / 180) * 240));
+                const fill =
+                  site.site_status === "Healthy"
+                    ? ThemeColors.status.success.main
+                    : site.site_status === "At Risk"
+                    ? ThemeColors.status.warning.main
+                    : ThemeColors.status.danger.main;
+                return (
+                  <g key={site.location_id}>
+                    <circle cx={x} cy={y} r={13} fill={fill} opacity={0.18} />
+                    <circle cx={x} cy={y} r={6} fill={fill} stroke="#fff" strokeWidth={1.8}>
+                      <title>{`${site.site_name} (${site.city}, ${site.country}) | Lat ${lat}, Lon ${lon} | Salud ${site.site_health_score}%`}</title>
+                    </circle>
+                    <text x={x + 9} y={y + 4} fontSize={10} fontWeight={600} fill={ThemeColors.text.primary}>
+                      {site.city} ({site.site_health_score}%)
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+        </div>
+      )}
+
       {overview && (
         <div style={{ display: "grid", gap: 20 }}>
           {assetDetail && assetDetail.alerts.length > 0 && (
@@ -285,6 +419,27 @@ export const DigitalTwinPage: React.FC = () => {
                   { key: "v", header: "Valor / Umbral", render: (a) => `${a.current_value} / ${a.threshold} ${a.unit}` },
                   { key: "ts", header: "Timestamp", render: (a) => a.alert_timestamp },
                   { key: "sev", header: "Severidad", render: (a) => <StatusBadge value={a.severity} /> },
+                  {
+                    key: "ack",
+                    header: "Gestión Alerta",
+                    render: (a) =>
+                      a.acknowledged ? (
+                        <span style={{ fontSize: 11, color: ThemeColors.status.success.main, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}>
+                          <CheckCircle2 size={13} /> {a.ack_status} ({a.acknowledged_by})
+                        </span>
+                      ) : (
+                        <RoleGuard permission="sources:write" fallback={<span style={{ fontSize: 11, color: "var(--text-muted)" }}>Abierta</span>}>
+                          <div style={{ display: "flex", gap: 4 }}>
+                            <button className="btn" style={{ padding: "2px 8px", fontSize: 11 }} onClick={() => handleAcknowledgeAlert(a.alert_id, "ACKNOWLEDGED")}>
+                              Reconocer
+                            </button>
+                            <button className="btn" style={{ padding: "2px 8px", fontSize: 11 }} onClick={() => handleAcknowledgeAlert(a.alert_id, "CLOSED")}>
+                              Cerrar
+                            </button>
+                          </div>
+                        </RoleGuard>
+                      ),
+                  },
                 ]}
                 keyExtractor={(a) => a.alert_id}
                 maxRows={6}

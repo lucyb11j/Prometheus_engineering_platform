@@ -5,6 +5,80 @@ import uuid
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+_CITY_COORDS: dict[str, tuple[float, float]] = {
+    "santiago": (-33.45, -70.66),
+    "antofagasta": (-23.65, -70.40),
+    "lima": (-12.05, -77.04),
+    "arequipa": (-16.41, -71.54),
+    "bogota": (4.71, -74.07),
+    "bogotá": (4.71, -74.07),
+    "medellin": (6.25, -75.56),
+    "medellín": (6.25, -75.56),
+    "mexico city": (19.43, -99.13),
+    "monterrey": (25.69, -100.32),
+    "houston": (29.76, -95.37),
+    "denver": (39.74, -104.99),
+    "phoenix": (33.45, -112.07),
+    "dallas": (32.78, -96.80),
+    "new york": (40.71, -74.01),
+    "chicago": (41.88, -87.63),
+    "madrid": (40.42, -3.70),
+    "london": (51.51, -0.13),
+    "perth": (-31.95, 115.86),
+    "sydney": (-33.87, 151.21),
+    "calgary": (51.05, -114.07),
+    "toronto": (43.65, -79.38),
+    "sao paulo": (-23.55, -46.63),
+    "buenos aires": (-34.60, -58.38),
+    "quito": (-0.18, -78.47),
+    "dubai": (25.20, 55.27),
+}
+
+_COUNTRY_COORDS: dict[str, tuple[float, float]] = {
+    "chile": (-33.45, -70.66),
+    "peru": (-12.05, -77.04),
+    "perú": (-12.05, -77.04),
+    "colombia": (4.71, -74.07),
+    "mexico": (19.43, -99.13),
+    "méxico": (19.43, -99.13),
+    "usa": (37.09, -95.71),
+    "united states": (37.09, -95.71),
+    "canada": (56.13, -106.35),
+    "brazil": (-14.24, -51.93),
+    "spain": (40.46, -3.75),
+    "australia": (-25.27, 133.77),
+    "uk": (55.38, -3.44),
+    "germany": (51.17, 10.45),
+}
+
+_SENSOR_THRESHOLDS: dict[str, dict[str, Any]] = {
+    "temperature": {"warning": 75.0, "critical": 85.0, "unit": "°C"},
+    "vibration": {"warning": 6.0, "critical": 8.0, "unit": "mm/s"},
+    "pressure": {"warning": 120.0, "critical": 140.0, "unit": "psi"},
+    "rpm": {"warning": 2400.0, "critical": 2800.0, "unit": "RPM"},
+    "voltage": {"warning": 460.0, "critical": 490.0, "unit": "V"},
+}
+
+
+def _resolve_coords(city: str | None, country: str | None, idx: int) -> tuple[float, float]:
+    c_key = (city or "").strip().lower()
+    if c_key in _CITY_COORDS:
+        return _CITY_COORDS[c_key]
+    co_key = (country or "").strip().lower()
+    if co_key in _COUNTRY_COORDS:
+        lat, lon = _COUNTRY_COORDS[co_key]
+        return (round(lat + ((idx % 5) - 2) * 1.1, 2), round(lon + ((idx % 3) - 1) * 1.4, 2))
+    # Fallback distribuido sobre ejes industriales
+    return (round(-15.0 + (idx * 13) % 55, 2), round(-80.0 + (idx * 29) % 160, 2))
+
+
+def _sensor_threshold_for(sensor_type: str) -> dict[str, Any]:
+    low = sensor_type.lower()
+    for key, val in _SENSOR_THRESHOLDS.items():
+        if key in low:
+            return val
+    return {"warning": 75.0, "critical": 90.0, "unit": ""}
+
 
 def build_digital_twin_snapshot(
     db: Session,
@@ -126,20 +200,29 @@ def build_digital_twin_snapshot(
         item["twin_state"] = (
             "Critical" if simulated_health < 55 else ("Degraded" if simulated_health < 80 else "Healthy")
         )
+        rc = int(item.get("reading_count") or 0)
+        item["connectivity_status"] = "ONLINE" if rc >= 5 else ("STALE" if rc > 0 else "OFFLINE")
+        item["latency_ms"] = (42 + (int(item["equipment_key"]) * 17) % 95) if rc > 0 else None
         assets.append(item)
 
     sites: list[dict[str, Any]] = []
-    for s in site_rows:
+    for idx, s in enumerate(site_rows):
         site = dict(s)
         spi = float(site["avg_site_spi"] or 1.0)
         site_health = round(max(20.0, min(100.0, spi * 95.0 - load_penalty * 0.4)), 1)
         site["site_health_score"] = site_health
         site["site_status"] = "Healthy" if site_health >= 85 else ("At Risk" if site_health >= 70 else "Critical")
+        lat, lon = _resolve_coords(site.get("city"), site.get("country"), idx)
+        site["latitude"] = lat
+        site["longitude"] = lon
         sites.append(site)
 
     total_assets = len(assets)
     healthy_count = sum(1 for a in assets if a["twin_state"] == "Healthy")
     critical_count = sum(1 for a in assets if a["twin_state"] == "Critical")
+    online_count = sum(1 for a in assets if a["connectivity_status"] == "ONLINE")
+    latencies = [a["latency_ms"] for a in assets if a["latency_ms"] is not None]
+    avg_latency_ms = round(sum(latencies) / len(latencies), 1) if latencies else 0.0
     total_alerts = sum(int(a["alert_count"]) for a in assets)
     avg_health = round(sum(a["twin_health_score"] for a in assets) / total_assets, 1) if total_assets else 100.0
 
@@ -148,6 +231,8 @@ def build_digital_twin_snapshot(
             "total_assets": total_assets,
             "healthy_assets": healthy_count,
             "critical_assets": critical_count,
+            "online_sensors": online_count,
+            "avg_latency_ms": avg_latency_ms,
             "avg_twin_health": avg_health,
             "active_scada_alerts": total_alerts,
             "connected_sites": len(sites),
@@ -214,12 +299,62 @@ def get_asset_twin_telemetry(db: Session, equipment_id: str, limit: int = 40) ->
         {"equipment_id": equipment_id},
     ).mappings().all()
 
+    ack_map: dict[str, dict[str, Any]] = {}
+    try:
+        ack_rows = db.execute(
+            text("SELECT alert_id, acknowledged_by, status, note, acknowledged_at::text FROM app.alert_acknowledgements")
+        ).mappings().all()
+        ack_map = {str(r["alert_id"]): dict(r) for r in ack_rows}
+    except Exception:
+        db.rollback()
+
+    enriched_alerts = []
+    for a in alerts:
+        item = dict(a)
+        ack = ack_map.get(str(item["alert_id"]))
+        item["acknowledged"] = ack is not None
+        item["acknowledged_by"] = ack["acknowledged_by"] if ack else None
+        item["ack_status"] = ack["status"] if ack else "OPEN"
+        item["acknowledged_at"] = ack["acknowledged_at"] if ack else None
+        enriched_alerts.append(item)
+
+    thresholds = {st: _sensor_threshold_for(st) for st in sensor_types}
+
     return {
         "equipment": dict(equip),
         "telemetry": ordered_readings,
         "telemetry_series": list(buckets.values()),
         "sensor_types": sensor_types,
-        "alerts": [dict(a) for a in alerts],
+        "thresholds": thresholds,
+        "alerts": enriched_alerts,
+    }
+
+
+def acknowledge_scada_alert(
+    db: Session,
+    alert_id: str,
+    username: str,
+    status: str = "ACKNOWLEDGED",
+    note: str | None = None,
+) -> dict[str, Any]:
+    """Registra el reconocimiento o cierre operativo de una alerta SCADA."""
+    now = datetime.now(timezone.utc)
+    db.execute(
+        text("""
+            INSERT INTO app.alert_acknowledgements (alert_id, acknowledged_by, status, note, acknowledged_at)
+            VALUES (:aid, :usr, :st, :note, :ts)
+            ON CONFLICT (alert_id)
+            DO UPDATE SET acknowledged_by = :usr, status = :st, note = :note, acknowledged_at = :ts
+        """),
+        {"aid": alert_id, "usr": username, "st": status, "note": note, "ts": now},
+    )
+    db.commit()
+    return {
+        "alert_id": alert_id,
+        "acknowledged_by": username,
+        "status": status,
+        "note": note,
+        "acknowledged_at": now.isoformat(),
     }
 
 

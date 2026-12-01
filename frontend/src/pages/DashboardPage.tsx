@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Download, Eye, FileSpreadsheet, TrendingUp, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Download, Eye, FileSpreadsheet, Filter, TrendingUp, AlertTriangle, CheckCircle2 } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -7,9 +7,13 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  ComposedChart,
   Legend,
+  Line,
+  LineChart,
   Pie,
   PieChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -24,42 +28,64 @@ import { Modal } from "../components/ui/Modal";
 import { ProgressBar } from "../components/ui/ProgressBar";
 import { RoleGuard } from "../components/ui/RoleGuard";
 import { StatusBadge } from "../components/ui/StatusBadge";
-import { ExecutiveSummaryOut, PortfolioTrendsOut, ProjectDashboardOut } from "../types/api";
+import { CashFlowOut, ExecutiveSummaryOut, PortfolioTrendsOut, ProjectDashboardOut } from "../types/api";
 import { formatCompactUsd, formatUsd } from "../utils/format";
 import { AppIcons, ThemeColors, RISK_COLORS, getCpiColor, getSpiColor } from "../theme";
 
 export const DashboardPage: React.FC = () => {
   const [summary, setSummary] = useState<ExecutiveSummaryOut | null>(null);
   const [trends, setTrends] = useState<PortfolioTrendsOut | null>(null);
+  const [cashflow, setCashflow] = useState<CashFlowOut | null>(null);
   const [projects, setProjects] = useState<ProjectDashboardOut[]>([]);
+  const [allCountries, setAllCountries] = useState<string[]>([]);
+  const [allTypes, setAllTypes] = useState<string[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [selectedBarProject, setSelectedBarProject] = useState<ProjectDashboardOut | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("");
+  const [countryFilter, setCountryFilter] = useState<string>("");
+  const [typeFilter, setTypeFilter] = useState<string>("");
+  const [dateFrom, setDateFrom] = useState<string>("");
+  const [dateTo, setDateTo] = useState<string>("");
   const [searchText, setSearchText] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
+    const trendQs = new URLSearchParams();
+    if (dateFrom) trendQs.set("date_from", dateFrom);
+    if (dateTo) trendQs.set("date_to", dateTo);
+    if (typeFilter) trendQs.set("project_type", typeFilter);
+    if (countryFilter) trendQs.set("country", countryFilter);
+
+    const projQs = new URLSearchParams();
+    if (statusFilter) projQs.set("status", statusFilter);
+    if (typeFilter) projQs.set("project_type", typeFilter);
+    if (countryFilter) projQs.set("country", countryFilter);
+
     Promise.all([
       apiRequest<ExecutiveSummaryOut>("/analytics/executive-summary"),
-      apiRequest<PortfolioTrendsOut>("/analytics/portfolio-trends"),
-      apiRequest<ProjectDashboardOut[]>(
-        statusFilter ? `/analytics/projects?status=${encodeURIComponent(statusFilter)}` : "/analytics/projects"
-      ),
+      apiRequest<PortfolioTrendsOut>(`/analytics/portfolio-trends${trendQs.toString() ? `?${trendQs}` : ""}`),
+      apiRequest<ProjectDashboardOut[]>(`/analytics/projects${projQs.toString() ? `?${projQs}` : ""}`),
+      apiRequest<CashFlowOut>("/analytics/cashflow"),
     ])
-      .then(([s, t, p]) => {
+      .then(([s, t, p, cf]) => {
         if (!active) return;
         setSummary(s);
         setTrends(t);
         setProjects(p);
+        setCashflow(cf);
+        if (!countryFilter && !typeFilter && !statusFilter) {
+          setAllCountries(Array.from(new Set(p.map((x) => x.location_country).filter(Boolean) as string[])).sort());
+          setAllTypes(Array.from(new Set(p.map((x) => x.project_type).filter(Boolean) as string[])).sort());
+        }
       })
       .catch((err) => active && setError(err.message));
 
     return () => {
       active = false;
     };
-  }, [statusFilter]);
+  }, [statusFilter, countryFilter, typeFilter, dateFrom, dateTo]);
 
   const filteredProjects = useMemo(() => {
     if (!searchText.trim()) return projects;
@@ -113,7 +139,13 @@ export const DashboardPage: React.FC = () => {
     setExporting(fmt);
     try {
       const ext = fmt === "excel" ? "xlsx" : fmt;
-      await downloadReportFile(`/reports/executive/${fmt}`, `prometheus_executive_report.${ext}`);
+      const qs = new URLSearchParams();
+      if (fmt === "csv") {
+        if (statusFilter) qs.set("status", statusFilter);
+        if (typeFilter) qs.set("project_type", typeFilter);
+      }
+      const suffix = qs.toString() ? `?${qs}` : "";
+      await downloadReportFile(`/reports/executive/${fmt}${suffix}`, `prometheus_executive_report.${ext}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al exportar");
     } finally {
@@ -213,6 +245,42 @@ export const DashboardPage: React.FC = () => {
         </div>
       )}
 
+      {/* Barra de Filtros Globales (Fechas, Región/País, Sector Industrial) */}
+      <div className="card" style={{ marginBottom: 16, padding: "10px 14px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <span style={{ fontSize: 12, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 5, color: "var(--text-muted)" }}>
+          <Filter size={14} /> Filtros Globales:
+        </span>
+        <select className="select" style={{ maxWidth: 165 }} value={countryFilter} onChange={(e) => setCountryFilter(e.target.value)}>
+          <option value="">Todos los países</option>
+          {allCountries.map((c) => (
+            <option key={c} value={c}>{c}</option>
+          ))}
+        </select>
+        <select className="select" style={{ maxWidth: 175 }} value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+          <option value="">Todos los sectores</option>
+          {allTypes.map((t) => (
+            <option key={t} value={t}>{t}</option>
+          ))}
+        </select>
+        <input type="date" className="input" style={{ maxWidth: 150 }} value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} title="Fecha desde" />
+        <input type="date" className="input" style={{ maxWidth: 150 }} value={dateTo} onChange={(e) => setDateTo(e.target.value)} title="Fecha hasta" />
+        {(countryFilter || typeFilter || dateFrom || dateTo || statusFilter) && (
+          <button
+            className="btn"
+            style={{ fontSize: 12 }}
+            onClick={() => {
+              setCountryFilter("");
+              setTypeFilter("");
+              setDateFrom("");
+              setDateTo("");
+              setStatusFilter("");
+            }}
+          >
+            Limpiar filtros
+          </button>
+        )}
+      </div>
+
       {summary && (
         <div className="kpi-grid">
           <KpiCard
@@ -280,6 +348,21 @@ export const DashboardPage: React.FC = () => {
             ]}
             backFormula="Risk Score = Probability * Severity"
           />
+          {cashflow && (
+            <KpiCard
+              label="Margen Operativo & Cash-Flow"
+              value={`${cashflow.summary.operating_margin_pct.toFixed(1)}%`}
+              hint={`Flujo Neto: ${formatUsd(cashflow.summary.net_operating_cashflow)}`}
+              tone={cashflow.summary.operating_margin_pct >= 12 ? "success" : cashflow.summary.operating_margin_pct >= 5 ? "warning" : "danger"}
+              backTitle="Rentabilidad y Liquidez (FR-030)"
+              backDetails={[
+                { label: "Ingresos Devengados", value: formatUsd(cashflow.summary.total_earned_revenue), color: ThemeColors.status.success.main },
+                { label: "Egresos Reales", value: formatUsd(cashflow.summary.total_actual_outflow), color: ThemeColors.brand.primary },
+                { label: "Flujo Operativo Neto", value: formatUsd(cashflow.summary.net_operating_cashflow) },
+              ]}
+              backFormula="Operating Margin = (EarnedRevenue - ActualOutflow) / EarnedRevenue"
+            />
+          )}
         </div>
       )}
 
@@ -435,6 +518,47 @@ export const DashboardPage: React.FC = () => {
                   <Tooltip formatter={(val, name) => [`${val} riesgos`, `Nivel ${name}`]} />
                   <Legend />
                 </PieChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        )}
+
+        {trends?.monthly_evm_indices && trends.monthly_evm_indices.length > 0 && (
+          <div className="card">
+            <h3 className="card-title">Tendencia Histórica de Eficiencia EVM (CPI &amp; SPI)</h3>
+            <div style={{ width: "100%", height: 255 }}>
+              <ResponsiveContainer>
+                <LineChart data={trends.monthly_evm_indices}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
+                  <XAxis dataKey="period" tick={{ fontSize: 11 }} />
+                  <YAxis domain={[0.6, 1.3]} tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Legend />
+                  <ReferenceLine y={1.0} stroke={ThemeColors.status.success.main} strokeDasharray="4 4" label={{ value: "Meta 1.0", fontSize: 10, fill: ThemeColors.status.success.main }} />
+                  <ReferenceLine y={0.85} stroke={ThemeColors.status.danger.main} strokeDasharray="3 3" label={{ value: "Crítico 0.85", fontSize: 10, fill: ThemeColors.status.danger.main }} />
+                  <Line type="monotone" dataKey="spi" name="SPI (Plazo)" stroke={ThemeColors.brand.primary} strokeWidth={2.5} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="cpi" name="CPI (Costo)" stroke={ThemeColors.brand.purple} strokeWidth={2.5} dot={{ r: 3 }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        )}
+
+        {cashflow && cashflow.series.length > 0 && (
+          <div className="card">
+            <h3 className="card-title">Cash-Flow Operativo Mensual y Acumulado (FR-030)</h3>
+            <div style={{ width: "100%", height: 255 }}>
+              <ResponsiveContainer>
+                <ComposedChart data={cashflow.series}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
+                  <XAxis dataKey="period" tick={{ fontSize: 11 }} />
+                  <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
+                  <Tooltip formatter={(val, name) => [formatUsd(Number(val ?? 0)), name]} />
+                  <Legend />
+                  <Bar dataKey="earned_revenue" name="Ingreso Devengado" fill={ThemeColors.status.success.main} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="actual_outflow" name="Egreso Real" fill={ThemeColors.status.warning.main} radius={[4, 4, 0, 0]} />
+                  <Line type="monotone" dataKey="cumulative_cashflow" name="Cash-Flow Acumulado" stroke={ThemeColors.brand.primary} strokeWidth={2.5} dot={false} />
+                </ComposedChart>
               </ResponsiveContainer>
             </div>
           </div>

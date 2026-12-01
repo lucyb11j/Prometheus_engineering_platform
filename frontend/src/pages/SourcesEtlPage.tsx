@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Eye, Play, PlugZap, Plus, X } from "lucide-react";
+import { ArrowRight, Clock, Eye, GitBranch, Play, PlugZap, Plus, ShieldAlert, X } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { apiRequest } from "../api/client";
 import { ColumnDef, DataTable } from "../components/ui/DataTable";
@@ -11,6 +11,7 @@ import {
   DataQualityLogOut,
   DataSourceOut,
   EtlExecutionOut,
+  EtlObservabilityOut,
   SourcePreviewResult,
   SyncStateOut,
 } from "../types/api";
@@ -21,6 +22,7 @@ export const SourcesEtlPage: React.FC = () => {
   const [syncState, setSyncState] = useState<SyncStateOut[]>([]);
   const [history, setHistory] = useState<EtlExecutionOut[]>([]);
   const [quality, setQuality] = useState<DataQualityLogOut[]>([]);
+  const [obs, setObs] = useState<EtlObservabilityOut | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<SourcePreviewResult | null>(null);
@@ -30,6 +32,8 @@ export const SourcesEtlPage: React.FC = () => {
   const [sourceType, setSourceType] = useState("csv");
   const [configPath, setConfigPath] = useState("");
   const [targetTable, setTargetTable] = useState("");
+  const [schedName, setSchedName] = useState("");
+  const [schedCron, setSchedCron] = useState("0 5 * * *");
 
   const refresh = useCallback(() => {
     Promise.all([
@@ -37,15 +41,43 @@ export const SourcesEtlPage: React.FC = () => {
       apiRequest<SyncStateOut[]>("/etl/sync-state"),
       apiRequest<EtlExecutionOut[]>("/etl/history?limit=25"),
       apiRequest<DataQualityLogOut[]>("/etl/quality?limit=25"),
+      apiRequest<EtlObservabilityOut>("/etl/observability"),
     ])
-      .then(([s, sy, h, q]) => {
+      .then(([s, sy, h, q, ob]) => {
         setSources(s);
         setSyncState(sy);
         setHistory(h);
         setQuality(q);
+        setObs(ob);
       })
       .catch((err) => setError(err.message));
   }, []);
+
+  const handleCreateSchedule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    try {
+      await apiRequest("/etl/schedules", {
+        method: "POST",
+        body: JSON.stringify({ name: schedName, cron_expression: schedCron, mode: "api", sla_deadline: "06:00" }),
+      });
+      setSchedName("");
+      setSchedCron("0 5 * * *");
+      setMessage("Schedule Cron registrado correctamente.");
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error creando schedule");
+    }
+  };
+
+  const handleToggleSchedule = async (scheduleId: number) => {
+    try {
+      await apiRequest(`/etl/schedules/${scheduleId}/toggle`, { method: "PATCH" });
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error actualizando schedule");
+    }
+  };
 
   useEffect(() => {
     refresh();
@@ -208,7 +240,57 @@ export const SourcesEtlPage: React.FC = () => {
           value={`${quality.filter((q) => q.status === "PASS").length} / ${quality.length} PASS`}
           tone={quality.some((q) => q.status !== "PASS") ? "warning" : "success"}
         />
+        {obs && (
+          <>
+            <KpiCard
+              label="Tasa de Rechazo (SLA < 1.5%)"
+              value={`${obs.rejection_summary.rejection_rate_pct.toFixed(2)}%`}
+              hint={`${obs.rejection_summary.total_rejected} rechazados / ${obs.quarantine_count} en cuarentena`}
+              tone={obs.rejection_summary.within_sla ? "success" : "danger"}
+            />
+            <KpiCard
+              label="Frescura Datos (SLA 06:00 AM)"
+              value={`${obs.freshness.filter((f) => f.within_sla).length} / ${obs.freshness.length} en SLA`}
+              hint={`${obs.schedules.filter((sc) => sc.is_enabled).length} schedules Cron activos`}
+              tone={obs.freshness.every((f) => f.within_sla) ? "success" : "warning"}
+            />
+          </>
+        )}
       </div>
+
+      {/* Linaje Medallion Visual & dbt Docs */}
+      {obs && obs.lineage_layers.length > 0 && (
+        <div className="card" style={{ marginBottom: 18 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, flexWrap: "wrap", gap: 8 }}>
+            <h3 className="card-title" style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <GitBranch size={16} color={ThemeColors.brand.primary} /> Linaje de Datos Medallion &amp; dbt Docs
+            </h3>
+            <code style={{ fontSize: 11, background: ThemeColors.surface.muted, padding: "4px 8px", borderRadius: 6 }}>
+              {obs.dbt_docs_command}
+            </code>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            {obs.lineage_layers.map((layer, idx) => (
+              <React.Fragment key={layer.layer}>
+                <div
+                  style={{
+                    flex: "1 1 180px",
+                    padding: "10px 12px",
+                    borderRadius: 8,
+                    background: ThemeColors.surface.muted,
+                    border: `1px solid ${ThemeColors.status.neutral.border}`,
+                  }}
+                >
+                  <div style={{ fontSize: 12, fontWeight: 700, color: ThemeColors.brand.primary }}>{layer.label}</div>
+                  <div style={{ fontSize: 18, fontWeight: 700, margin: "2px 0" }}>{layer.objects} objetos</div>
+                  <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{layer.description}</div>
+                </div>
+                {idx < obs.lineage_layers.length - 1 && <ArrowRight size={16} color={ThemeColors.text.muted} />}
+              </React.Fragment>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Primera vista: Gráfico de volumen sincronizado + Fuentes Registradas */}
       <div className="charts-grid-2">
@@ -262,6 +344,97 @@ export const SourcesEtlPage: React.FC = () => {
           />
         </div>
       </div>
+
+      {/* Frescura vs SLA 06:00 AM, Cuarentena (audit.rejected_records) y Schedules Cron */}
+      {obs && (
+        <div className="charts-grid-2" style={{ marginTop: 18 }}>
+          <div className="card">
+            <h3 className="card-title" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <Clock size={15} color={ThemeColors.brand.primary} /> Frescura de Datos por Tabla / Sistema (SLA 06:00 AM)
+            </h3>
+            <DataTable
+              rows={obs.freshness}
+              columns={[
+                { key: "sys", header: "Sistema Origen", render: (r) => <strong>{r.source_system}</strong> },
+                { key: "rec", header: "Registros", render: (r) => r.records_synced.toLocaleString() },
+                { key: "age", header: "Antigüedad", render: (r) => (r.age_hours != null ? `${r.age_hours} h` : "N/A") },
+                { key: "sla", header: "SLA 06:00", render: (r) => <StatusBadge value={r.within_sla ? "ONLINE" : "AT RISK"} /> },
+              ]}
+              keyExtractor={(r) => r.source_system}
+              maxRows={6}
+            />
+          </div>
+
+          <div className="card">
+            <h3 className="card-title" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <ShieldAlert size={15} color={ThemeColors.status.warning.main} /> Registros en Cuarentena (audit.rejected_records)
+            </h3>
+            <DataTable
+              rows={obs.quarantined_records}
+              columns={[
+                { key: "tbl", header: "Tabla", render: (r) => <strong>{r.source_table}</strong> },
+                { key: "rid", header: "ID Registro", render: (r) => r.record_id || "-" },
+                { key: "rsn", header: "Motivo Rechazo", render: (r) => r.rejection_reason },
+                { key: "dt", header: "Fecha", render: (r) => String(r.rejected_at).slice(0, 16) },
+              ]}
+              keyExtractor={(r) => r.rejection_id}
+              maxRows={6}
+              emptyText="0 registros en cuarentena (100% limpios dentro del SLA)"
+            />
+          </div>
+
+          <div className="card" style={{ gridColumn: "1 / -1" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, flexWrap: "wrap", gap: 10 }}>
+              <h3 className="card-title" style={{ margin: 0 }}>Programación de Schedules ETL (Cron)</h3>
+              <RoleGuard permission="etl:run">
+                <form onSubmit={handleCreateSchedule} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <input
+                    className="input"
+                    style={{ maxWidth: 220 }}
+                    placeholder="Nombre del schedule..."
+                    value={schedName}
+                    onChange={(e) => setSchedName(e.target.value)}
+                    required
+                  />
+                  <input
+                    className="input"
+                    style={{ maxWidth: 130 }}
+                    placeholder="0 5 * * *"
+                    value={schedCron}
+                    onChange={(e) => setSchedCron(e.target.value)}
+                    required
+                  />
+                  <button className="btn btn-primary" type="submit">
+                    <Plus size={14} /> Programar Cron
+                  </button>
+                </form>
+              </RoleGuard>
+            </div>
+            <DataTable
+              rows={obs.schedules}
+              columns={[
+                { key: "nm", header: "Schedule", render: (r) => <strong>{r.name}</strong> },
+                { key: "cr", header: "Expresión Cron", render: (r) => <code>{r.cron_expression}</code> },
+                { key: "md", header: "Modo", render: (r) => r.mode },
+                { key: "sla", header: "SLA Objetivo", render: (r) => r.sla_deadline },
+                { key: "st", header: "Estado", render: (r) => <StatusBadge value={r.is_enabled ? "ONLINE" : "INACTIVE"} /> },
+                {
+                  key: "act",
+                  header: "Acción",
+                  render: (r) => (
+                    <RoleGuard permission="etl:run" fallback={<span style={{ color: "var(--text-muted)" }}>-</span>}>
+                      <button className="btn" style={{ padding: "2px 10px", fontSize: 11 }} onClick={() => handleToggleSchedule(r.schedule_id)}>
+                        {r.is_enabled ? "Pausar" : "Activar"}
+                      </button>
+                    </RoleGuard>
+                  ),
+                },
+              ]}
+              keyExtractor={(r) => r.schedule_id}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Modal desplegable superior para registrar nueva fuente sin ensuciar la vista principal */}
       {showRegisterModal && (

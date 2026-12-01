@@ -11,7 +11,7 @@ from backend.core.crypto import decrypt_sensitive_config, encrypt_sensitive_conf
 from backend.core.database import SessionLocal, init_platform_schema
 from backend.core.totp import get_totp_code
 from backend.main import app
-from backend.models.platform_models import EtlJobRecord, PlatformUser
+from backend.models.platform_models import AlertAcknowledgement, EtlJobRecord, EtlSchedule, PlatformUser
 from backend.services.etl_service import reconcile_orphan_jobs
 from etl.config.database import DatabaseConfig
 from ml.forecasting import forecast_portfolio_schedule, predict_equipment_failures
@@ -390,3 +390,98 @@ def test_fr030_fr035_fr040_fr060_fr070_new_endpoints():
         risks_csv = client.get("/api/v1/reports/risks/csv", headers=hdr)
         assert risks_csv.status_code == 200
         assert "text/csv" in risks_csv.headers["content-type"]
+
+
+def test_section4_dashboard_kpis_drift_digital_twin_and_etl_observability():
+    """Sección 4: Verifica nuevos KPIs ejecutivos, OEE/HSE, Drift MLOps, Gemelo Digital (geo/ack) y Observabilidad ETL."""
+    init_platform_schema()
+    with TestClient(app) as client:
+        login = client.post("/api/v1/auth/login", json={"username": "admin", "password": "Admin123!"})
+        assert login.status_code == 200
+        hdr = {"Authorization": f"Bearer {login.json()['data']['access_token']}"}
+
+        # 1 & 2: Tendencia CPI/SPI y tendencia temporal de riesgos
+        trends = client.get("/api/v1/analytics/portfolio-trends", headers=hdr)
+        assert trends.status_code == 200
+        tdata = trends.json()["data"]
+        assert isinstance(tdata["monthly_evm_indices"], list)
+        assert isinstance(tdata["risk_trend"], list)
+
+        # 3: Mantenimiento OEE, Backlog y Treemap por categoría
+        maint = client.get("/api/v1/analytics/maintenance", headers=hdr)
+        assert maint.status_code == 200
+        mdata = maint.json()["data"]
+        assert 0.0 <= mdata["summary"]["oee_pct"] <= 100.0
+        assert "work_order_backlog" in mdata["summary"]
+        assert isinstance(mdata["by_category"], list)
+
+        # 4: Workforce HSE (TRIR/LTIFR), ausentismo/rotación y tendencia mensual
+        wf = client.get("/api/v1/analytics/workforce", headers=hdr)
+        assert wf.status_code == 200
+        wdata = wf.json()["data"]
+        assert "trir" in wdata["summary"]
+        assert "ltifr" in wdata["summary"]
+        assert "days_without_lti" in wdata["summary"]
+        assert "overtime_pct" in wdata["summary"]
+        assert isinstance(wdata["trend"], list)
+
+        # 5: Forecasting ML Status + Drift MLOps
+        ml_st = client.get("/api/v1/forecasts/ml/status", headers=hdr)
+        assert ml_st.status_code == 200
+        drift = ml_st.json()["data"]["drift_report"]
+        assert drift["overall_status"] in ("HEALTHY", "DRIFT_WARNING", "DRIFT_CRITICAL")
+        assert isinstance(drift["features"], list)
+
+        # 6: Digital Twin coords, conectividad y acknowledge de alerta
+        dt = client.get("/api/v1/digital-twin/overview", headers=hdr)
+        assert dt.status_code == 200
+        dt_data = dt.json()["data"]
+        assert "online_sensors" in dt_data["summary"]
+        if dt_data["sites"]:
+            assert "latitude" in dt_data["sites"][0] and "longitude" in dt_data["sites"][0]
+
+        fake_alert_id = f"TEST-ACK-{uuid.uuid4().hex[:6]}"
+        try:
+            ack = client.post(
+                f"/api/v1/digital-twin/alerts/{fake_alert_id}/acknowledge",
+                headers=hdr,
+                json={"status": "ACKNOWLEDGED", "note": "Verificado por test"},
+            )
+            assert ack.status_code == 200
+            assert ack.json()["data"]["status"] == "ACKNOWLEDGED"
+        finally:
+            db = SessionLocal()
+            try:
+                db.query(AlertAcknowledgement).filter(AlertAcknowledgement.alert_id == fake_alert_id).delete()
+                db.commit()
+            finally:
+                db.close()
+
+        # 7: Observabilidad ETL (tasa rechazo, frescura, cuarentena, linaje, schedules cron)
+        obs = client.get("/api/v1/etl/observability", headers=hdr)
+        assert obs.status_code == 200
+        odata = obs.json()["data"]
+        assert "rejection_rate_pct" in odata["rejection_summary"]
+        assert isinstance(odata["freshness"], list)
+        assert len(odata["lineage_layers"]) == 4
+        assert isinstance(odata["schedules"], list)
+
+        sched_name = f"Test Cron {uuid.uuid4().hex[:6]}"
+        created_sc = client.post(
+            "/api/v1/etl/schedules",
+            headers=hdr,
+            json={"name": sched_name, "cron_expression": "30 4 * * *", "mode": "api"},
+        )
+        assert created_sc.status_code == 201
+        sc_id = created_sc.json()["data"]["schedule_id"]
+        try:
+            toggled = client.patch(f"/api/v1/etl/schedules/{sc_id}/toggle", headers=hdr)
+            assert toggled.status_code == 200
+            assert toggled.json()["data"]["is_enabled"] is False
+        finally:
+            db = SessionLocal()
+            try:
+                db.query(EtlSchedule).filter(EtlSchedule.schedule_id == sc_id).delete()
+                db.commit()
+            finally:
+                db.close()

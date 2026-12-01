@@ -22,7 +22,7 @@ from ml.forecasting import (
     forecast_project_trajectory,
     predict_equipment_failures,
 )
-from ml.models import predict_project_ml_insights
+from ml.models import compute_model_drift, predict_project_ml_insights
 from ml.registry import list_registered_models
 from pipelines.ml_training_pipeline import run_ml_training_pipeline
 
@@ -137,6 +137,7 @@ def ml_models_status(
     scada_df = load_scada_readings_features(db)
     project_insights = predict_project_ml_insights(projects_df)
     scada_anomalies = detect_scada_anomalies(scada_df, limit=25)
+    drift_report = compute_model_drift(projects_df)
     models = list_registered_models()
 
     return ApiResponse(
@@ -144,6 +145,7 @@ def ml_models_status(
             "models": models,
             "project_insights": project_insights,
             "scada_anomalies": scada_anomalies,
+            "drift_report": drift_report,
         },
         message="ML models status and SCADA anomalies loaded",
     )

@@ -154,10 +154,41 @@ export interface PaginatedRowsOut {
 }
 
 export interface PortfolioTrendsOut {
-  monthly_costs: { period: string; planned_cost: number; actual_cost: number }[];
+  monthly_costs: { period: string; planned_cost: number; actual_cost: number; earned_value?: number }[];
+  monthly_evm_indices?: { period: string; spi: number; cpi: number; planned_cost: number; actual_cost: number; earned_value: number }[];
   risk_distribution: { level: string; count: number; total_impact: number }[];
   cost_by_type: { project_type: string; budget: number; actual_cost: number; earned_value?: number }[];
   risk_heatmap?: { prob_bucket: number; sev_bucket: number; count: number; total_emv: number }[];
+  risk_trend?: { period: string; total_risks: number; severe_risks: number; total_emv: number }[];
+}
+
+export interface CashFlowOut {
+  summary: {
+    target_margin_pct: number;
+    total_earned_revenue: number;
+    total_actual_outflow: number;
+    net_operating_cashflow: number;
+    operating_margin_pct: number;
+  };
+  series: {
+    period: string;
+    planned_inflow: number;
+    earned_revenue: number;
+    actual_outflow: number;
+    net_cashflow: number;
+    cumulative_cashflow: number;
+  }[];
+}
+
+export interface WbsCostItem {
+  project_id: string;
+  project_name: string;
+  wbs_package: string;
+  transactions: number;
+  planned_cost: number;
+  actual_cost: number;
+  cost_variance: number;
+  overrun_pct: number;
 }
 
 export interface ProjectDetailOut {
@@ -210,6 +241,8 @@ export interface DomainAnalyticsOut {
   summary: Record<string, number>;
   breakdown: Record<string, unknown>[];
   items: Record<string, unknown>[];
+  trend?: Record<string, unknown>[];
+  by_category?: Record<string, unknown>[];
 }
 
 export interface PortfolioForecastOut {
@@ -296,6 +329,18 @@ export interface MlModelMeta {
   monitoring_status: string;
 }
 
+export interface MlDriftReport {
+  overall_status: string;
+  avg_drift_score: number;
+  features: {
+    feature: string;
+    baseline_mean: number;
+    current_mean: number;
+    drift_score: number;
+    status: string;
+  }[];
+}
+
 export interface MlStatusOut {
   models: MlModelMeta[];
   project_insights: {
@@ -315,6 +360,7 @@ export interface MlStatusOut {
     reading_timestamp: string;
     severity: string;
   }[];
+  drift_report?: MlDriftReport;
 }
 
 export interface MonteCarloOut {
@@ -386,6 +432,8 @@ export interface DigitalTwinAsset {
   maintenance_cost: number;
   twin_health_score: number;
   twin_state: string;
+  connectivity_status?: string;
+  latency_ms?: number | null;
 }
 
 export interface DigitalTwinSite {
@@ -398,6 +446,8 @@ export interface DigitalTwinSite {
   site_budget: number;
   site_health_score: number;
   site_status: string;
+  latitude?: number;
+  longitude?: number;
 }
 
 export interface DigitalTwinOverviewOut {
@@ -405,6 +455,8 @@ export interface DigitalTwinOverviewOut {
     total_assets: number;
     healthy_assets: number;
     critical_assets: number;
+    online_sensors?: number;
+    avg_latency_ms?: number;
     avg_twin_health: number;
     active_scada_alerts: number;
     connected_sites: number;
@@ -433,6 +485,7 @@ export interface AssetTwinDetailOut {
   }[];
   telemetry_series: Record<string, string | number>[];
   sensor_types: string[];
+  thresholds?: Record<string, { warning: number; critical: number; unit: string }>;
   alerts: {
     alert_id: string;
     sensor_type: string;
@@ -442,6 +495,53 @@ export interface AssetTwinDetailOut {
     unit: string;
     severity: string;
     alert_timestamp: string;
+    acknowledged?: boolean;
+    acknowledged_by?: string | null;
+    ack_status?: string;
+  }[];
+}
+
+export interface EtlObservabilityOut {
+  rejection_summary: {
+    total_processed: number;
+    total_rejected: number;
+    rejection_rate_pct: number;
+    sla_threshold_pct: number;
+    within_sla: boolean;
+  };
+  freshness: {
+    source_system: string;
+    last_sync_status: string;
+    records_synced: number;
+    last_sync_timestamp: string | null;
+    age_hours: number | null;
+    sla_target: string;
+    within_sla: boolean;
+  }[];
+  quarantined_records: {
+    rejection_id: number;
+    execution_id: string | null;
+    source_table: string;
+    record_id: string | null;
+    rejection_reason: string;
+    rejected_at: string;
+  }[];
+  quarantine_count: number;
+  lineage_layers: {
+    layer: string;
+    label: string;
+    objects: number;
+    description: string;
+  }[];
+  dbt_docs_command: string;
+  schedules: {
+    schedule_id: number;
+    name: string;
+    cron_expression: string;
+    mode: string;
+    is_enabled: boolean;
+    sla_deadline: string;
+    created_by?: string;
   }[];
 }
 
