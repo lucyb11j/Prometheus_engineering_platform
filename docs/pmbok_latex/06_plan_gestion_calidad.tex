@@ -94,7 +94,7 @@ La estrategia de calidad se fundamenta en la combinación de dos marcos internac
         \item \textbf{Unicidad y Deduplicación:} Eliminación estricta de registros duplicados en el ingestion pipeline mediante hashes deterministas de transacción.
         \item \textbf{Consistencia e Integridad Referencial:} Toda dimensión (proyecto, contratista, activo) debe existir en el esquema curated antes de registrar hechos.
         \item \textbf{Oportunidad (Frescura / Freshness):} Datos de avance diario disponibles en el Data Warehouse antes de las 06:00 AM de cada jornada operativa.
-        \item \textbf{Validez de Esquemas:} Validación estricta con Pydantic y Great Expectations de tipos de datos, rangos numéricos y formatos de fecha ISO-8601.
+        \item \textbf{Validez de Esquemas:} Validación estricta con Pydantic v2, validadores Python (\texttt{03\_raw\_validation.py} / \texttt{06\_data\_validation.py}) y \texttt{dbt tests} de tipos de datos, rangos numéricos y formatos ISO-8601.
     \end{itemize}
 \end{enumerate}
 
@@ -110,9 +110,9 @@ Para evitar la propagación de datos corruptos hacia las capas analíticas, se e
 \rowcolor{primaryblue} \textcolor{white}{\textbf{Capa}} & \textcolor{white}{\textbf{Herramienta / Mecanismo}} & \textcolor{white}{\textbf{Criterio de Validación}} & \textcolor{white}{\textbf{Acción ante Fallo}} \\ \hline
 \textbf{Ingestión (API)} & Schemas Pydantic / FastAPI & Contratos JSON estrictos, validación de headers y tokens. & HTTP 422 Unprocessable Entity; log en schema audit. \\ \hline
 \textbf{Staging / Raw} & Python Validator / Hashes & Detección de payloads truncados y verificación de integridad MD5/SHA. & Rechazo inmediato a cola DLQ (Dead Letter Queue). \\ \hline
-\textbf{Trusted} & dbt tests / Great Expectations & Verificación de no-nulos, unicidad y foreign keys en esquemas normalizados. & Bloqueo de carga a tablas de hechos; alerta Slack/PagerDuty. \\ \hline
-\textbf{Curated / Marts} & SQL Business Rules & Coherencia contable: Costo Real $\leq$ 300\% de presupuesto base sin flag. & Cuarentena en tabla \texttt{audit.quarantine\_records}. \\ \hline
-\textbf{Machine Learning} & MLflow Evaluation & Métrica de error de pronóstico: RMSE $<$ 5\% y MAPE $<$ 10\%. & Modelo no promovido a producción; fallback al baseline. \\ \hline
+\textbf{Trusted} & dbt tests / Python DQ & Verificación de no-nulos, unicidad y foreign keys en esquemas normalizados. & Bloqueo de carga y registro en \texttt{audit.data\_quality\_log}. \\ \hline
+\textbf{Curated / Marts} & SQL Business Rules (dbt) & Coherencia contable EVM (\texttt{CPI = EV / AC}, consistencia de varianzas y presupuestos no negativos). & Fallo de \texttt{dbt test}; bloqueo de publicación. \\ \hline
+\textbf{Machine Learning} & Scikit-Learn K-Fold CV & Validación cruzada libre de data leakage (CV R$^2$, MAE, RMSE, F1) en \texttt{ml/artifacts/registry.json}. & Modelo no promovido; fallback al baseline. \\ \hline
 \end{tabular}
 \end{table}
 
@@ -120,12 +120,11 @@ Para evitar la propagación de datos corruptos hacia las capas analíticas, se e
 El aseguramiento de calidad de software implementa la metodología \textit{Shift-Left Testing} mediante la pirámide de pruebas automatizadas:
 
 \begin{itemize}[leftmargin=1.2cm]
-    \item \textbf{Pruebas Unitarias (Backend y ETL):} Cobertura mínima del \textbf{80\%} auditada con \texttt{pytest-cov}. Pruebas de funciones matemáticas, transformaciones puras y cálculo de variaciones EVM.
-    \item \textbf{Pruebas de Integración (APIs y Repositorios):} Validación de endpoints FastAPI contra una instancia efímera de PostgreSQL 16 vía Testcontainers.
-    \item \textbf{Pruebas de Regresión y Linaje dbt:} Ejecución diaria del comando \texttt{dbt test --select marts} para validar integridad relacional de tablas dimensionales.
-    \item \textbf{Pruebas de Interfaz de Usuario (E2E / Frontend):} Pruebas automatizadas en React con Playwright/Cypress simulando autenticación, filtros de proyectos y navegación Bento Grid.
-    \item \textbf{Pruebas de Carga y Rendimiento:} Pruebas de estrés con k6/Locust simulando 150 usuarios concurrentes para verificar el SLA de respuesta $<$ 1.8 segundos en el percentil 95.
-    \item \textbf{Pruebas de Ciberseguridad (SAST / DAST):} Escaneo automatizado de vulnerabilidades en CI/CD con SonarQube, Trivy (imágenes Docker) y Bandit.
+    \item \textbf{Pruebas Unitarias (Backend, ETL y ML):} Suite automatizada en \texttt{pytest} cubriendo conectores, dimensiones, hechos, modelos ML sin data leakage y fórmulas EVM (meta de cobertura $\geq 80\%$).
+    \item \textbf{Pruebas de Integración (APIs y Repositorios):} Validación de endpoints FastAPI mediante \texttt{FastAPI TestClient} sobre PostgreSQL 16.
+    \item \textbf{Pruebas de Regresión y Linaje dbt:} Ejecución de \texttt{dbt test} (21 data tests) validando integridad relacional, unicidad y consistencia matemática EVM.
+    \item \textbf{Pruebas de Frontend y Build Estricto:} Verificación estática con TypeScript (\texttt{tsc --noEmit}) y empaquetado de producción Vite en CI (\texttt{.github/workflows/ci.yml}); pruebas E2E (Playwright) planificadas para Fase 4.
+    \item \textbf{Pruebas de Carga y Ciberseguridad (Fase 4 / Hardening):} Validación de secretos de producción en \texttt{config.py}, whitelist SQL, pruebas de carga y escaneo SAST planificados previo al go-live cloud.
 \end{itemize}
 
 \section{Métricas e Indicadores de Calidad (QA/QC)}
@@ -143,7 +142,7 @@ Tasa de Registros Rechazados & $< 1.5\%$ & Diaria / Batch & Dashboard de auditor
 Latencia de Consulta BI (P95) & $< 1.8$ s & Continua & Prometheus + Grafana APM \\ \hline
 Disponibilidad de la Plataforma & $\geq 99.5\%$ & Mensual & Uptime Kuma / AWS CloudWatch \\ \hline
 Tiempo Medio de Recuperación (MTTR) & $< 60$ min & Por Incidente & Registro de incidentes Jira Service Management \\ \hline
-Precisión de Pronóstico Costos & MAPE $< 10\%$ & Quincenal & Tablero de evaluación de modelos en MLflow \\ \hline
+Precisión de Pronóstico Costos & MAE/RMSE CV & Quincenal & Registro de modelos (\texttt{ml/artifacts/registry.json}) \\ \hline
 \end{tabular}
 \end{table}
 

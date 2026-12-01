@@ -98,15 +98,15 @@ Las operaciones industriales enfrentaban tres desafíos críticos:
 \subsection{La Solución Desarrollada}
 PAP implementa una plataforma modular desacoplada basada en:
 \begin{itemize}[leftmargin=1.2cm]
-    \item Un \textbf{Data Warehouse Dimensional (PostgreSQL 16)} con modelos analíticos orquestados por \textbf{dbt-core 1.8} bajo esquemas Staging, Raw, Trusted y Curated.
-    \item Una \textbf{Capa de APIs REST de Alto Rendimiento (FastAPI)} con autenticación JWT, control RBAC y contratos tipados Pydantic.
-    \item Una \textbf{Interfaz Web React 18 con diseño Bento Grid}, tarjetas KPI 3D interactuables con fórmulas DAX y un Gemelo Digital multi-sensor.
-    \item Modelos de \textbf{Machine Learning (Scikit-Learn / XGBoost / MLflow)} para proyección de sobrecostos a 30, 60 y 90 días y cálculo de Vida Útil Remanente (RUL).
+    \item Un \textbf{Data Warehouse Dimensional (PostgreSQL 16)} con modelos analíticos orquestados por \textbf{dbt-core 1.12} bajo esquemas Staging, Raw, Trusted y Curated.
+    \item Una \textbf{Capa de APIs REST de Alto Rendimiento (FastAPI)} con autenticación JWT (HS256 + bcrypt), control RBAC y contratos tipados Pydantic.
+    \item Una \textbf{Interfaz Web React 18 + TypeScript + Vite con diseño Bento Grid}, sistema de diseño centralizado (\texttt{frontend/src/theme/}), tarjetas KPI 3D interactuables con fórmulas EVM y un Gemelo Digital multi-sensor.
+    \item Modelos de \textbf{Machine Learning y Optimización (Scikit-Learn / SciPy / Joblib Registry)} para proyección de sobrecostos (Random Forest + Regresión Lineal), detección de anomalías SCADA (Isolation Forest), simulación Monte Carlo y estimación de Vida Útil Remanente (RUL).
 \end{itemize}
 
 \subsection{Indicadores Financieros y Retorno de Inversión (ROI)}
 \begin{itemize}[leftmargin=1.2cm]
-    \item \textbf{Inversión Total Aprobada:} USD \$485,000 (incluyendo \$42,500 en reserva de contingencia y \$24,000 en reserva de gestión).
+    \item \textbf{Inversión Inicial Aprobada (CAPEX Fases 1--4):} USD \$185,000 (incluyendo \$16,500 en reserva de contingencia y \$9,000 en reserva de gestión; más OPEX anual de \$28,000).
     \item \textbf{Ahorros Anuales Proyectados:} USD \$235,000 recurrentes a partir del Año 1.
     \item \textbf{Valor Actual Neto (VAN / NPV al 12\%):} USD \$312,450.
     \item \textbf{Tasa Interna de Retorno (TIR / IRR):} 54.8\% (supera el costo de capital de la organización).
@@ -171,7 +171,7 @@ A la fecha, el proyecto ha completado con éxito los \textbf{Releases R1 a R3}, 
 \textbf{8000} & Source APIs & FastAPI + Uvicorn & 6 simuladores: SCADA, ERP, CMMS, P6, HR, Procura & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
 \textbf{8001} & Core Backend API & FastAPI + SQLAlchemy & 8 routers: Auth, Analytics, Digital Twin, ML, ETL & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
 \textbf{5173} & Frontend Web & React 18 + TS + Vite & 9 Vistas Bento Grid, KPI Cards 3D, Recharts, Modales & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
-\textbf{8080} & dbt Docs \& DAG & dbt-core 1.8 + dbt-postgres & Catálogo de metadatos y linaje de datos interactivo & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
+\textbf{8080} & dbt Docs \& DAG & dbt-core 1.12 + dbt-postgres & Catálogo de metadatos y linaje de datos interactivo & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
 \textbf{8501} & Streamlit Demo & Streamlit + Plotly & Dashboard analítico de exploración y validación & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
 \end{tabular}
 \end{table}
@@ -194,17 +194,17 @@ El repositorio sigue una arquitectura de monorepo modular estructurado:
 \begin{tabular}{|p{3.5cm}|p{4.2cm}|p{7.5cm}|}
 \hline
 \rowcolor{primaryblue} \textcolor{white}{\textbf{Directorio}} & \textcolor{white}{\textbf{Tecnología Primaria}} & \textcolor{white}{\textbf{Descripción y Contenido Clave}} \\ \hline
-\texttt{backend/} & Python 3.11 / FastAPI & Núcleo de la API REST, autenticación JWT, conexión SQLAlchemy y routers de negocio. \\ \hline
-\texttt{frontend/} & React 18 / TypeScript / Vite & Interfaz web responsiva con Bento Grid, 9 vistas de negocio y componentes Recharts. \\ \hline
-\texttt{dbt/} & dbt-core 1.8 / SQL & Modelos de transformación dimensional, pruebas de calidad y linaje acíclico DAG. \\ \hline
-\texttt{etl/}, \texttt{ingestion/} & Python / Pandas / Requests & Orquestación de pipelines ETL, extracción de fuentes industriales y staging. \\ \hline
-\texttt{connectors/} & Python OOP & Conectores especializados para APIs ERP, SCADA IoT y hojas de cálculo. \\ \hline
+\texttt{backend/} & Python 3.12 / FastAPI & Núcleo de la API REST, autenticación JWT, conexión SQLAlchemy 2.0 y routers de negocio. \\ \hline
+\texttt{frontend/} & React 18 / TypeScript / Vite & Interfaz web responsiva con Bento Grid, sistema de diseño centralizado y Recharts. \\ \hline
+\texttt{dbt/} & dbt-core 1.12 / SQL & Modelos de transformación dimensional, macros EVM, pruebas de calidad y linaje DAG. \\ \hline
+\texttt{etl/}, \texttt{ingestion/} & Python / Pandas / Requests & Orquestación de pipelines ETL (7 etapas), extracción de fuentes industriales y staging. \\ \hline
+\texttt{connectors/} & Python OOP & Conectores especializados para APIs ERP, SCADA IoT, Primavera XER, CSV, Excel y PostgreSQL. \\ \hline
 \texttt{source\_apis/} & FastAPI & Microservicios simuladores de las 6 fuentes de datos industriales (puerto 8000). \\ \hline
-\texttt{ml/} & Scikit-Learn / MLflow & Algoritmos de pronóstico de costos de proyectos y cálculo de RUL de maquinaria. \\ \hline
-\texttt{analytics/} & Streamlit / Plotly & Aplicación analítica complementaria para exploración rápida de datos (puerto 8501). \\ \hline
-\texttt{observability/} & Prometheus / Grafana & Archivos de configuración de métricas APM y reglas de alerta de infraestructura. \\ \hline
-\texttt{docs/pmbok\_latex/} & LaTeX / TikZ / PDF & Portafolio documental completo PMBOK e ISO compilado en alta calidad. \\ \hline
-\texttt{tests/} & Pytest / Testcontainers & Suite de pruebas unitarias, integración de APIs y compuertas de calidad. \\ \hline
+\texttt{ml/} & Scikit-Learn / SciPy / Joblib & Algoritmos RF, IsolationForest, Regresión Lineal, Monte Carlo, RUL y Model Registry JSON. \\ \hline
+\texttt{analytics/} & Streamlit / FPDF2 / OpenPyXL & Generador de reportes PDF/Excel/CSV, scripts DAX Power BI y dashboard demo (puerto 8501). \\ \hline
+\texttt{observability/} & Prometheus & Configuración de métricas APM (\texttt{/metrics}) y reglas de alerta de infraestructura. \\ \hline
+\texttt{docs/pmbok\_latex/} & LaTeX / TikZ / PDF & Portafolio documental completo PMBOK 8th Ed. e ISO compilado en alta calidad. \\ \hline
+\texttt{tests/} & Pytest / FastAPI TestClient & Suite de 78 pruebas unitarias, integración de APIs, validación ML y compuertas CI/CD. \\ \hline
 \end{tabular}
 \end{table}
 
@@ -244,16 +244,16 @@ El siguiente diagrama detalla el flujo de datos desde los sistemas fuente de ori
 \node[dwlayer, right=of ingest] (rawdw) {POSTGRESQL 16\\Esquemas: \texttt{staging / raw}\\Payloads originales\\Auditoría MD5};
 
 % 4. dbt Transformation / Trusted & Curated
-\node[service, right=of rawdw] (dbtrans) {TRANSFORMACIÓN DBT\\(dbt-core 1.8)\\$\bullet$ dbt tests \& linaje DAG\\$\bullet$ Esquema \texttt{trusted}\\$\bullet$ Star Schema \texttt{curated}};
+\node[service, right=of rawdw] (dbtrans) {TRANSFORMACIÓN DBT\\(dbt-core 1.12)\\$\bullet$ dbt tests \& linaje DAG\\$\bullet$ Esquema \texttt{trusted}\\$\bullet$ Star Schema \texttt{curated}};
 
 % 5. Capa Backend & ML
-\node[applayer, below=2cm of dbtrans] (backend) {CORE REST API (FastAPI)\\Puerto 8001\\$\bullet$ JWT Auth \& RBAC\\$\bullet$ Modelos ML (Costos / RUL)\\$\bullet$ Caché Redis / SQLAlchemy};
+\node[applayer, below=2cm of dbtrans] (backend) {CORE REST API (FastAPI)\\Puerto 8001\\$\bullet$ JWT Auth \& RBAC\\$\bullet$ Modelos ML (RF / IForest / RUL)\\$\bullet$ SQLAlchemy 2.0 / GZip};
 
 % 6. Capa de Presentación
-\node[applayer, left=of backend] (frontend) {APP WEB REACT 18 + TS\\Puerto 5173\\$\bullet$ Bento Grid UI Layout\\$\bullet$ 3D Flip KPI Cards\\$\bullet$ Gemelo Digital Multi-Sensor};
+\node[applayer, left=of backend] (frontend) {APP WEB REACT 18 + TS\\Vite -- Puerto 5173\\$\bullet$ Bento Grid \& Design Tokens\\$\bullet$ 3D Flip KPI Cards EVM\\$\bullet$ Gemelo Digital Multi-Sensor};
 
-% 7. BI & MLflow
-\node[service, left=of frontend] (biexec) {CONSUMO ANALÍTICO\\$\bullet$ dbt Docs (Puerto 8080)\\$\bullet$ Streamlit Demo (Port 8501)\\$\bullet$ Tracking MLflow};
+% 7. BI & Model Registry
+\node[service, left=of frontend] (biexec) {CONSUMO ANALÍTICO\\$\bullet$ dbt Docs (Puerto 8080)\\$\bullet$ Streamlit Demo (Port 8501)\\$\bullet$ Model Registry (Joblib)};
 
 % Conexiones de flujo
 \draw[flowline] (sources) -- node[above, font=\tiny] {REST / JSON} (ingest);

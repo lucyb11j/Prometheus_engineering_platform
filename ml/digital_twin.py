@@ -10,10 +10,13 @@ def build_digital_twin_snapshot(
     db: Session,
     load_factor_pct: float = 100.0,
     ambient_temp_delta: float = 0.0,
+    window_days: int = 30,
 ) -> dict[str, Any]:
     """
     D37–D39: Construye el estado virtual del Gemelo Digital consolidando activos,
-    telemetría IoT/SCADA, alertas activas, mantenimiento y salud por sitio.
+    telemetría IoT/SCADA, alertas activas y mantenimiento dentro de una ventana temporal
+    móvil (`window_days` respecto a la última fecha registrada) para evitar degradación
+    acumulativa irreversible.
     """
     assets_rows = db.execute(
         text("""
@@ -29,21 +32,31 @@ def build_digital_twin_snapshot(
                 JOIN curated.dim_sensor ds ON ds.sensor_key = fsr.sensor_key
                 GROUP BY fsr.equipment_key
             ),
+            alert_ref AS (
+                SELECT COALESCE(MAX(alert_timestamp), NOW()) AS max_ts FROM curated.v_scada_alerts
+            ),
             alert_agg AS (
                 SELECT
-                    equipment_id,
+                    sa.equipment_id,
                     COUNT(*)::int AS alert_count,
-                    SUM(CASE WHEN LOWER(severity) IN ('critical', 'high') THEN 1 ELSE 0 END)::int AS critical_alerts
-                FROM raw.scada_alerts
-                GROUP BY equipment_id
+                    SUM(CASE WHEN LOWER(sa.severity) IN ('critical', 'high') THEN 1 ELSE 0 END)::int AS critical_alerts
+                FROM curated.v_scada_alerts sa
+                CROSS JOIN alert_ref ar
+                WHERE sa.alert_timestamp >= ar.max_ts - make_interval(days => :window_days)
+                GROUP BY sa.equipment_id
+            ),
+            maint_ref AS (
+                SELECT COALESCE(MAX(full_date), CURRENT_DATE) AS max_dt FROM curated.v_maintenance_dashboard
             ),
             maint_agg AS (
                 SELECT
-                    equipment_id,
-                    ROUND(COALESCE(SUM(downtime_hours), 0)::numeric, 1)::float AS downtime_hours,
-                    ROUND(COALESCE(SUM(maintenance_cost), 0)::numeric, 2)::float AS maintenance_cost
-                FROM curated.v_maintenance_dashboard
-                GROUP BY equipment_id
+                    m.equipment_id,
+                    ROUND(COALESCE(SUM(m.downtime_hours), 0)::numeric, 1)::float AS downtime_hours,
+                    ROUND(COALESCE(SUM(m.maintenance_cost), 0)::numeric, 2)::float AS maintenance_cost
+                FROM curated.v_maintenance_dashboard m
+                CROSS JOIN maint_ref mr
+                WHERE m.full_date >= mr.max_dt - make_interval(days => :window_days)
+                GROUP BY m.equipment_id
             )
             SELECT
                 de.equipment_key,
@@ -67,7 +80,8 @@ def build_digital_twin_snapshot(
             LEFT JOIN maint_agg ma ON ma.equipment_id = de.equipment_id
             WHERE de.is_current = TRUE
             ORDER BY COALESCE(aa.critical_alerts, 0) DESC, COALESCE(ma.downtime_hours, 0) DESC, de.equipment_id ASC
-        """)
+        """),
+        {"window_days": window_days},
     ).mappings().all()
 
     site_rows = db.execute(
@@ -192,7 +206,7 @@ def get_asset_twin_telemetry(db: Session, equipment_id: str, limit: int = 40) ->
     alerts = db.execute(
         text("""
             SELECT alert_id, sensor_type, alert_type, threshold::float, current_value::float, unit, severity, alert_timestamp::text
-            FROM raw.scada_alerts
+            FROM curated.v_scada_alerts
             WHERE equipment_id = :equipment_id
             ORDER BY alert_timestamp DESC
             LIMIT 15

@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
+import uuid
 
 import bcrypt
 from fastapi import Depends, HTTPException, status
@@ -32,24 +33,46 @@ def create_access_token(
     user_id: int,
     expires_delta: timedelta | None = None,
 ) -> str:
-    """Genera un JWT Bearer firmado con HS256."""
-    expire = datetime.now(timezone.utc) + (
-        expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    )
+    """Genera un JWT Access Token firmado con HS256 e identificador único jti."""
+    now = datetime.now(timezone.utc)
+    expire = now + (expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
     payload: dict[str, Any] = {
         "sub": subject,
         "role": role,
         "uid": user_id,
+        "type": "access",
+        "jti": str(uuid.uuid4()),
         "exp": expire,
-        "iat": datetime.now(timezone.utc),
+        "iat": now,
     }
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 
-def decode_access_token(token: str) -> dict[str, Any]:
-    """Decodifica y valida un JWT Bearer token."""
+def create_refresh_token(
+    subject: str,
+    role: str,
+    user_id: int,
+    expires_delta: timedelta | None = None,
+) -> str:
+    """Genera un JWT Refresh Token de mayor duración con jti para rotación y revocación."""
+    now = datetime.now(timezone.utc)
+    expire = now + (expires_delta or timedelta(minutes=settings.REFRESH_TOKEN_EXPIRE_MINUTES))
+    payload: dict[str, Any] = {
+        "sub": subject,
+        "role": role,
+        "uid": user_id,
+        "type": "refresh",
+        "jti": str(uuid.uuid4()),
+        "exp": expire,
+        "iat": now,
+    }
+    return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+
+
+def decode_access_token(token: str, expected_type: str = "access") -> dict[str, Any]:
+    """Decodifica y valida un JWT Bearer token verificando firma, expiración y tipo."""
     try:
-        return jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+        payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
     except jwt.ExpiredSignatureError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -61,12 +84,57 @@ def decode_access_token(token: str) -> dict[str, Any]:
             detail="Invalid authentication token",
         ) from exc
 
+    tok_type = payload.get("type", "access")
+    if expected_type and tok_type != expected_type:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=f"Invalid token type: expected {expected_type}",
+        )
+    return payload
+
+
+def is_token_revoked(db: Session, jti: str | None) -> bool:
+    if not jti:
+        return False
+    from backend.models.platform_models import RevokedToken
+
+    return db.query(RevokedToken).filter(RevokedToken.jti == jti).first() is not None
+
+
+def revoke_token_payload(db: Session, payload: dict[str, Any]) -> None:
+    """Persiste el jti del token en app.revoked_tokens para invalidarlo de inmediato."""
+    from backend.models.platform_models import RevokedToken
+
+    jti = payload.get("jti")
+    if not jti:
+        return
+    if db.query(RevokedToken).filter(RevokedToken.jti == jti).first() is not None:
+        return
+
+    exp_raw = payload.get("exp")
+    if isinstance(exp_raw, (int, float)):
+        expires_at = datetime.fromtimestamp(exp_raw, tz=timezone.utc)
+    elif isinstance(exp_raw, datetime):
+        expires_at = exp_raw
+    else:
+        expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+
+    db.add(
+        RevokedToken(
+            jti=str(jti),
+            username=str(payload.get("sub") or "unknown"),
+            token_type=str(payload.get("type") or "access"),
+            expires_at=expires_at,
+        )
+    )
+    db.commit()
+
 
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ):
-    """Obtiene el usuario autenticado vigente desde el JWT Bearer token."""
+    """Obtiene el usuario autenticado vigente validando firma, revocación y estado activo."""
     from backend.models.platform_models import PlatformUser
 
     if credentials is None or not credentials.credentials:
@@ -75,7 +143,13 @@ def get_current_user(
             detail="Missing Bearer token",
         )
 
-    payload = decode_access_token(credentials.credentials)
+    payload = decode_access_token(credentials.credentials, expected_type="access")
+    if is_token_revoked(db, payload.get("jti")):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has been revoked",
+        )
+
     username = payload.get("sub")
     if not username:
         raise HTTPException(

@@ -4,6 +4,7 @@ from typing import Any
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from backend.core.crypto import decrypt_sensitive_config, encrypt_sensitive_config
 from backend.models.platform_models import DataSourceRegistry
 from backend.schemas.sources import (
     ConnectionTestResult,
@@ -79,7 +80,7 @@ def register_source(db: Session, payload: DataSourceCreate, actor: str) -> DataS
         name=payload.name,
         source_type=payload.source_type,
         description=payload.description,
-        connection_config=payload.connection_config,
+        connection_config=encrypt_sensitive_config(payload.connection_config),
         is_enabled=True,
         last_status="REGISTERED",
         created_by=actor,
@@ -103,7 +104,7 @@ def update_source(db: Session, source_id: int, payload: DataSourceUpdate) -> Dat
     if payload.description is not None:
         row.description = payload.description
     if payload.connection_config is not None:
-        row.connection_config = payload.connection_config
+        row.connection_config = encrypt_sensitive_config(payload.connection_config)
     if payload.is_enabled is not None:
         row.is_enabled = payload.is_enabled
     db.commit()
@@ -123,7 +124,8 @@ def disable_source(db: Session, source_id: int) -> DataSourceOut:
 def test_source_connection(db: Session, source_id: int) -> ConnectionTestResult:
     row = _get_source_or_404(db, source_id)
     try:
-        connector = create_connector(row.source_type, row.connection_config)
+        decrypted_cfg = decrypt_sensitive_config(row.connection_config)
+        connector = create_connector(row.source_type, decrypted_cfg)
         result = connector.test_connection()
     except Exception as exc:
         result = {"ok": False, "latency_ms": 0.0, "detail": str(exc)}
@@ -156,7 +158,8 @@ def preview_source(
             detail="Cannot preview a disabled data source",
         )
     try:
-        connector = create_connector(row.source_type, row.connection_config)
+        decrypted_cfg = decrypt_sensitive_config(row.connection_config)
+        connector = create_connector(row.source_type, decrypted_cfg)
         records = connector.preview(limit=limit, **(extract_params or {}))
     except Exception as exc:
         raise HTTPException(

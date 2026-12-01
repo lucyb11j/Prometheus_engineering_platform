@@ -1,0 +1,224 @@
+from datetime import datetime, timezone
+from pathlib import Path
+import uuid
+
+from fastapi.testclient import TestClient
+import pandas as pd
+import pytest
+
+from backend.core.config import Settings
+from backend.core.crypto import decrypt_sensitive_config, encrypt_sensitive_config
+from backend.core.database import SessionLocal, init_platform_schema
+from backend.main import app
+from backend.models.platform_models import EtlJobRecord
+from backend.services.etl_service import reconcile_orphan_jobs
+from etl.config.database import DatabaseConfig
+from ml.forecasting import forecast_portfolio_schedule, predict_equipment_failures
+from ml.models import (
+    COST_FEATURE_COLUMNS,
+    DELAY_FEATURE_COLUMNS,
+    train_cost_overrun_model,
+    train_schedule_delay_model,
+)
+
+
+def test_ml_models_have_no_feature_leakage(tmp_path: Path):
+    """P0: Verifica que los modelos RF no incluyan el target derivado entre sus features."""
+    assert "cpi" not in COST_FEATURE_COLUMNS
+    assert "total_actual_cost" not in COST_FEATURE_COLUMNS
+    assert "avg_spi" not in DELAY_FEATURE_COLUMNS
+
+    projects_df = pd.DataFrame(
+        [
+            {"project_id": f"P-{i}", "project_name": f"Proj {i}", "budget": 500000 + i * 50000, "total_planned_cost": 200000 + i * 10000, "total_actual_cost": 240000 if i % 2 == 0 else 190000, "cpi": 0.82 if i % 2 == 0 else 1.05, "avg_spi": 0.85 if i % 2 == 0 else 0.99, "latest_actual_progress": 40 + i * 5, "risk_count": 4 if i % 2 == 0 else 1, "avg_risk_score": 7.0 if i % 2 == 0 else 2.0}
+            for i in range(1, 9)
+        ]
+    )
+    cost_meta = train_cost_overrun_model(projects_df, artifacts_dir=tmp_path)
+    delay_meta = train_schedule_delay_model(projects_df, artifacts_dir=tmp_path)
+
+    assert cost_meta["metrics"]["leakage_free"] is True
+    assert "cv" in cost_meta["metrics"]["validation_mode"]
+    assert "rmse_pct" in cost_meta["metrics"]
+    assert delay_meta["metrics"]["leakage_free"] is True
+    assert "cv" in delay_meta["metrics"]["validation_mode"]
+    assert "f1_score" in delay_meta["metrics"]
+
+
+def test_equipment_reliability_metrics_and_rul():
+    """P0/P1: Verifica MTTR, MTBF, disponibilidad [0-100] y RUL estimado."""
+    df = pd.DataFrame(
+        [
+            {
+                "equipment_id": "EQ-99",
+                "equipment_name": "Haul Truck 797F",
+                "equipment_type": "Truck",
+                "event_count": 5,
+                "corrective_count": 3,
+                "total_downtime_hours": 60.0,
+                "observation_days": 90,
+            }
+        ]
+    )
+    preds = predict_equipment_failures(df)
+    assert len(preds) == 1
+    p = preds[0]
+    assert p["mttr_hours"] == 12.0
+    assert p["mtbf_hours"] > 0
+    assert 0.0 <= p["availability_pct"] <= 100.0
+    assert p["estimated_rul_days"] >= 3
+
+
+def test_schedule_forecast_uses_real_project_duration():
+    """P0: Verifica que el retraso estimado use start_date/planned_end_date reales."""
+    df = pd.DataFrame(
+        [
+            {
+                "project_key": 1,
+                "project_id": "P-LONG",
+                "project_name": "Mega Dam",
+                "avg_spi": 0.80,
+                "latest_actual_progress": 50.0,
+                "latest_planned_progress": 62.5,
+                "start_date": "2026-01-01",
+                "planned_end_date": "2027-01-01",
+            }
+        ]
+    )
+    res = forecast_portfolio_schedule(df, pd.DataFrame())
+    assert res[0]["planned_duration_days"] == 365
+    # 365 * (1/0.8 - 1) = 91 días (no hardcodeado a 180)
+    assert res[0]["estimated_delay_days"] == 91
+
+
+def test_production_security_validation_blocks_defaults():
+    """P1: Verifica que ENVIRONMENT=production rechace secretos por defecto."""
+    insecure = Settings(ENVIRONMENT="production")
+    with pytest.raises(RuntimeError, match="Refusing to start in production"):
+        insecure.validate_production_security()
+
+
+def test_evm_kpis_maintenance_workforce_and_csv_export():
+    """P0/P1: Verifica nuevos KPIs EVM, confiabilidad, laboral y exportación CSV (FR-070)."""
+    init_platform_schema()
+    with TestClient(app) as client:
+        login = client.post("/api/v1/auth/login", json={"username": "admin", "password": "Admin123!"})
+        assert login.status_code == 200
+        hdr = {"Authorization": f"Bearer {login.json()['data']['access_token']}"}
+
+        exec_resp = client.get("/api/v1/analytics/executive-summary", headers=hdr)
+        assert exec_resp.status_code == 200
+        ex = exec_resp.json()["data"]
+        assert "total_earned_value" in ex
+        assert "avg_cpi" in ex
+        assert "total_eac" in ex
+        assert "budget_utilization_pct" in ex
+
+        trends = client.get("/api/v1/analytics/portfolio-trends", headers=hdr)
+        assert trends.status_code == 200
+        assert "risk_heatmap" in trends.json()["data"]
+
+        maint = client.get("/api/v1/analytics/maintenance", headers=hdr)
+        assert maint.status_code == 200
+        ms = maint.json()["data"]["summary"]
+        assert 0.0 <= ms["availability_pct"] <= 100.0
+        assert ms["mttr_hours"] >= 0
+        assert ms["mtbf_hours"] >= 0
+
+        wf = client.get("/api/v1/analytics/workforce", headers=hdr)
+        assert wf.status_code == 200
+        ws = wf.json()["data"]["summary"]
+        assert "overtime_hours" in ws
+        assert "total_labor_cost" in ws
+        assert "utilization_rate_pct" in ws
+
+        csv_resp = client.get("/api/v1/reports/executive/csv", headers=hdr)
+        assert csv_resp.status_code == 200
+        assert "text/csv" in csv_resp.headers["content-type"]
+        assert "earned_value" in csv_resp.text
+
+
+def test_credential_encryption_roundtrip_and_etl_prod_guard(monkeypatch):
+    """C: Verifica cifrado Fernet en reposo de connection_config y guard de DB_PASSWORD en ETL."""
+    raw = {
+        "base_url": "https://erp.internal",
+        "password": "SuperSecretPassword!99",
+        "api_key": "tok_live_12345",
+        "nested": {"connection_url": "postgresql://u:pass@host:5432/db"},
+    }
+    encrypted = encrypt_sensitive_config(raw)
+    assert encrypted["base_url"] == raw["base_url"]
+    assert encrypted["password"].startswith("enc:v1:")
+    assert encrypted["api_key"].startswith("enc:v1:")
+    assert encrypted["nested"]["connection_url"].startswith("enc:v1:")
+    assert "SuperSecretPassword!99" not in str(encrypted)
+
+    decrypted = decrypt_sensitive_config(encrypted)
+    assert decrypted == raw
+
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.delenv("DB_PASSWORD", raising=False)
+    with pytest.raises(RuntimeError, match="DB_PASSWORD"):
+        DatabaseConfig()
+
+
+def test_jwt_logout_revocation_and_refresh_token_rotation():
+    """C: Verifica revocación real en /auth/logout y rotación de refresh tokens en /auth/refresh."""
+    init_platform_schema()
+    with TestClient(app) as client:
+        login = client.post("/api/v1/auth/login", json={"username": "admin", "password": "Admin123!"})
+        assert login.status_code == 200
+        tokens = login.json()["data"]
+        access1 = tokens["access_token"]
+        refresh1 = tokens["refresh_token"]
+        assert refresh1 is not None
+
+        # Refresh rota el token y emite nuevo par
+        ref = client.post("/api/v1/auth/refresh", json={"refresh_token": refresh1})
+        assert ref.status_code == 200
+        tokens2 = ref.json()["data"]
+        access2 = tokens2["access_token"]
+        refresh2 = tokens2["refresh_token"]
+        assert access2 != access1
+        assert refresh2 != refresh1
+
+        # Reutilizar refresh1 ya revocado debe fallar con 401
+        reuse = client.post("/api/v1/auth/refresh", json={"refresh_token": refresh1})
+        assert reuse.status_code == 401
+
+        # Logout revoca access2 y refresh2 de inmediato
+        hdr2 = {"Authorization": f"Bearer {access2}"}
+        out = client.post("/api/v1/auth/logout", json={"refresh_token": refresh2}, headers=hdr2)
+        assert out.status_code == 200
+        assert out.json()["data"]["revoked"] is True
+
+        # Usar access2 después de logout debe ser rechazado con 401
+        me_after = client.get("/api/v1/auth/me", headers=hdr2)
+        assert me_after.status_code == 401
+
+
+def test_reconcile_orphan_etl_jobs():
+    """C: Verifica que jobs ETL con PID muerto tras reinicio pasen a INTERRUPTED."""
+    init_platform_schema()
+    db = SessionLocal()
+    fake_id = f"orphan-{uuid.uuid4()}"
+    try:
+        db.add(
+            EtlJobRecord(
+                job_id=fake_id,
+                mode="api",
+                pid=9999999,
+                status="RUNNING",
+                triggered_by="test",
+                started_at=datetime.now(timezone.utc),
+            )
+        )
+        db.commit()
+        fixed = reconcile_orphan_jobs(db)
+        assert fixed >= 1
+        rec = db.query(EtlJobRecord).filter(EtlJobRecord.job_id == fake_id).first()
+        assert rec is not None and rec.status == "INTERRUPTED"
+    finally:
+        db.query(EtlJobRecord).filter(EtlJobRecord.job_id == fake_id).delete()
+        db.commit()
+        db.close()

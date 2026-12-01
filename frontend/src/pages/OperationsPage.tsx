@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle2, Info } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -16,6 +16,8 @@ import {
 import { apiRequest } from "../api/client";
 import { ColumnDef, DataTable } from "../components/ui/DataTable";
 import { KpiCard } from "../components/ui/KpiCard";
+import { MetricTile } from "../components/ui/MetricTile";
+import { Modal } from "../components/ui/Modal";
 import { ProjectSelect } from "../components/ui/ProjectSelect";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { PaginatedRowsOut } from "../types/api";
@@ -237,7 +239,7 @@ export const OperationsPage: React.FC = () => {
               { label: "Variación Porcentual", value: `${costStats.planned > 0 ? ((costStats.variance / costStats.planned) * 100).toFixed(1) : 0}%`, color: costStats.variance > 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main },
               { label: "Diagnóstico", value: costStats.variance > 0 ? "Sobrecosto Contratista" : "Bajo Presupuesto" },
             ]}
-            backFormula="[Cost Variance] = [Planned Value] - [Actual Cost]"
+            backFormula="[Desvío Costo] = [Actual Cost (AC)] - [Planned Value (PV)] (Positivo = Sobrecosto)"
           />
         </div>
       ) : (
@@ -416,130 +418,120 @@ export const OperationsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Modal flotante al hacer clic en un punto de Riesgo */}
-      {selectedRiskPoint && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: "rgba(15, 23, 42, 0.55)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 9999,
-            padding: 16,
-          }}
-          onClick={() => setSelectedRiskPoint(null)}
-        >
-          <div
-            className="card"
-            style={{ width: "100%", maxWidth: 520, boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.2)" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: 17 }}>
-                  {selectedRiskPoint.risk_id} — {selectedRiskPoint.risk_name}
-                </h3>
-                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                  Proyecto: {selectedRiskPoint.project_name} · Categoría: {selectedRiskPoint.risk_category}
-                </span>
+      {/* Matriz Heatmap 5x5 de Probabilidad x Severidad (ISO 31000) */}
+      {tab === "risks" && riskScatterData.length > 0 && (
+        <div className="card" style={{ marginBottom: 20 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+            <h3 className="card-title" style={{ margin: 0 }}>Matriz Heatmap 5×5 de Riesgos (Probabilidad × Severidad)</h3>
+            <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Estándar ISO 31000 — Conteo de eventos por celda</span>
+          </div>
+          <div className="heatmap-grid">
+            <div style={{ fontWeight: 700, color: "var(--text-muted)", alignSelf: "center" }}>Prob \ Sev</div>
+            {[1, 2, 3, 4, 5].map((s) => (
+              <div key={s} style={{ textAlign: "center", fontWeight: 700, color: "var(--text-muted)" }}>
+                S{s} ({s * 2 - 1}–{s * 2})
               </div>
-              <button className="btn" style={{ padding: "4px 8px" }} onClick={() => setSelectedRiskPoint(null)}>
-                <X size={15} />
-              </button>
-            </div>
+            ))}
+            {[5, 4, 3, 2, 1].map((p) => (
+              <React.Fragment key={p}>
+                <div style={{ fontWeight: 700, color: "var(--text-muted)", alignSelf: "center" }}>
+                  P{p} ({(p - 1) * 20}–{p * 20}%)
+                </div>
+                {[1, 2, 3, 4, 5].map((s) => {
+                  const count = riskScatterData.filter((r) => {
+                    const pb = Math.min(5, Math.max(1, Math.ceil(r.probability * 5)));
+                    const sb = Math.min(5, Math.max(1, Math.ceil(r.severity_score / 2)));
+                    return pb === p && sb === s;
+                  }).length;
+                  const cellScore = p * s;
+                  const bg =
+                    cellScore >= 15
+                      ? ThemeColors.status.danger.bg
+                      : cellScore >= 9
+                      ? ThemeColors.status.warning.bg
+                      : cellScore >= 4
+                      ? ThemeColors.status.info.bg
+                      : ThemeColors.status.success.bg;
+                  const fg =
+                    cellScore >= 15
+                      ? ThemeColors.status.danger.text
+                      : cellScore >= 9
+                      ? ThemeColors.status.warning.text
+                      : cellScore >= 4
+                      ? ThemeColors.status.info.text
+                      : ThemeColors.status.success.text;
+                  return (
+                    <div
+                      key={`${p}-${s}`}
+                      className="heatmap-cell"
+                      style={{ background: bg, color: fg, opacity: count > 0 ? 1 : 0.45 }}
+                      title={`Probabilidad nivel ${p}, Severidad nivel ${s}: ${count} eventos`}
+                    >
+                      {count}
+                    </div>
+                  );
+                })}
+              </React.Fragment>
+            ))}
+          </div>
+        </div>
+      )}
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10, marginBottom: 14 }}>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Probabilidad de Ocurrencia</div>
-                <div style={{ fontSize: 16, fontWeight: 700 }}>{(selectedRiskPoint.probability * 100).toFixed(0)}%</div>
-              </div>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Severidad del Evento</div>
-                <div style={{ fontSize: 16, fontWeight: 700 }}>{selectedRiskPoint.severity_score.toFixed(0)} / 10</div>
-              </div>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Impacto Financiero</div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: ThemeColors.status.danger.main }}>{formatUsd(selectedRiskPoint.impact_cost)}</div>
-              </div>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Retraso en Cronograma</div>
-                <div style={{ fontSize: 16, fontWeight: 700 }}>{selectedRiskPoint.impact_days} días</div>
-              </div>
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 8, borderTop: `1px solid ${ThemeColors.border.default}` }}>
+      {/* Modal reutilizable al hacer clic en un punto de Riesgo */}
+      <Modal
+        open={Boolean(selectedRiskPoint)}
+        title={selectedRiskPoint ? `${selectedRiskPoint.risk_id} — ${selectedRiskPoint.risk_name}` : ""}
+        subtitle={selectedRiskPoint ? `Proyecto: ${selectedRiskPoint.project_name} · Categoría: ${selectedRiskPoint.risk_category}` : ""}
+        maxWidth={520}
+        onClose={() => setSelectedRiskPoint(null)}
+        footer={
+          selectedRiskPoint ? (
+            <>
               <span style={{ fontSize: 13 }}>
                 Score Calculado: <strong>{selectedRiskPoint.risk_score.toFixed(2)}</strong>
               </span>
               <StatusBadge value={selectedRiskPoint.computed_risk_level} />
-            </div>
+            </>
+          ) : null
+        }
+      >
+        {selectedRiskPoint && (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
+            <MetricTile label="Probabilidad de Ocurrencia" value={`${(selectedRiskPoint.probability * 100).toFixed(0)}%`} />
+            <MetricTile label="Severidad del Evento" value={`${selectedRiskPoint.severity_score.toFixed(0)} / 10`} />
+            <MetricTile label="Impacto Financiero" value={formatUsd(selectedRiskPoint.impact_cost)} valueColor={ThemeColors.status.danger.main} />
+            <MetricTile label="Retraso en Cronograma" value={`${selectedRiskPoint.impact_days} días`} />
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
 
-      {/* Modal flotante al hacer clic en una barra de Proveedor */}
-      {selectedVendorBar && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: "rgba(15, 23, 42, 0.55)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 9999,
-            padding: 16,
-          }}
-          onClick={() => setSelectedVendorBar(null)}
-        >
-          <div
-            className="card"
-            style={{ width: "100%", maxWidth: 500, boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.2)" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: 17 }}>Proveedor / Contratista: {selectedVendorBar.vendor}</h3>
-                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Total de registros evaluados: {selectedVendorBar.recordCount}</span>
-              </div>
-              <button className="btn" style={{ padding: "4px 8px" }} onClick={() => setSelectedVendorBar(null)}>
-                <X size={15} />
-              </button>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: 14 }}>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Planificado</div>
-                <div style={{ fontSize: 15, fontWeight: 700 }}>{formatUsd(selectedVendorBar.planned)}</div>
-              </div>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Real Devengado</div>
-                <div style={{ fontSize: 15, fontWeight: 700, color: ThemeColors.brand.primary }}>{formatUsd(selectedVendorBar.actual)}</div>
-              </div>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Variación</div>
-                <div style={{ fontSize: 15, fontWeight: 700, color: selectedVendorBar.variance > 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main }}>
-                  {formatUsd(selectedVendorBar.variance)}
-                </div>
-              </div>
-            </div>
-
-            <div style={{ textAlign: "right" }}>
-              <button className="btn btn-primary" onClick={() => setSelectedVendorBar(null)}>
-                Entendido
-              </button>
-            </div>
+      {/* Modal reutilizable al hacer clic en una barra de Proveedor */}
+      <Modal
+        open={Boolean(selectedVendorBar)}
+        title={selectedVendorBar ? `Proveedor / Contratista: ${selectedVendorBar.vendor}` : ""}
+        subtitle={selectedVendorBar ? `Total de registros evaluados: ${selectedVendorBar.recordCount}` : ""}
+        maxWidth={500}
+        onClose={() => setSelectedVendorBar(null)}
+        footer={
+          <div style={{ marginLeft: "auto" }}>
+            <button className="btn btn-primary" onClick={() => setSelectedVendorBar(null)}>
+              Entendido
+            </button>
           </div>
-        </div>
-      )}
+        }
+      >
+        {selectedVendorBar && (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+            <MetricTile label="Planificado" value={formatUsd(selectedVendorBar.planned)} />
+            <MetricTile label="Real Devengado" value={formatUsd(selectedVendorBar.actual)} valueColor={ThemeColors.brand.primary} />
+            <MetricTile
+              label="Variación"
+              value={formatUsd(selectedVendorBar.variance)}
+              valueColor={selectedVendorBar.variance > 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main}
+            />
+          </div>
+        )}
+      </Modal>
 
       <div className="card">
         <div style={{ marginBottom: 10, fontSize: 12, color: "var(--text-muted)" }}>

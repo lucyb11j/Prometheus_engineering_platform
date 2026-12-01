@@ -4,36 +4,51 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
-from sklearn.metrics import accuracy_score, mean_absolute_error, r2_score
+from sklearn.metrics import accuracy_score, f1_score, mean_absolute_error, r2_score, root_mean_squared_error
+from sklearn.model_selection import KFold, StratifiedKFold, cross_val_predict
 
 from ml.registry import load_model_artifact, save_model_artifact
 
-FEATURE_COLUMNS = [
+# Features libres de data leakage por objetivo:
+# - Para sobrecosto (target deriva de actual/planned), se EXCLUYE `cpi` y costos reales.
+# - Para retraso de cronograma (target deriva de avg_spi < 0.95), se EXCLUYE `avg_spi`.
+COST_FEATURE_COLUMNS = [
     "budget",
     "total_planned_cost",
-    "cpi",
     "avg_spi",
     "latest_actual_progress",
     "risk_count",
     "avg_risk_score",
 ]
 
+DELAY_FEATURE_COLUMNS = [
+    "budget",
+    "total_planned_cost",
+    "cpi",
+    "latest_actual_progress",
+    "risk_count",
+    "avg_risk_score",
+]
 
-def _extract_feature_matrix(projects_df: pd.DataFrame) -> np.ndarray:
+# Mantenido por retrocompatibilidad de importaciones externas
+FEATURE_COLUMNS = COST_FEATURE_COLUMNS
+
+
+def _extract_feature_matrix(projects_df: pd.DataFrame, columns: list[str]) -> np.ndarray:
     working = projects_df.copy()
-    for col in FEATURE_COLUMNS:
+    for col in columns:
         if col not in working.columns:
             working[col] = 0.0
-    return working[FEATURE_COLUMNS].fillna(0.0).astype(float).to_numpy()
+    return working[columns].fillna(0.0).astype(float).to_numpy()
 
 
-def _feature_importance_dict(model: Any) -> dict[str, float]:
+def _feature_importance_dict(model: Any, columns: list[str]) -> dict[str, float]:
     if not hasattr(model, "feature_importances_"):
         return {}
     return {
         col: round(float(imp), 4)
         for col, imp in sorted(
-            zip(FEATURE_COLUMNS, model.feature_importances_),
+            zip(columns, model.feature_importances_),
             key=lambda x: x[1],
             reverse=True,
         )
@@ -44,29 +59,56 @@ def train_cost_overrun_model(
     projects_df: pd.DataFrame,
     artifacts_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """D24: Entrena RandomForestRegressor para predecir el % de sobrecosto sobre lo planificado."""
+    """
+    D24: Entrena RandomForestRegressor sin data leakage para predecir el % de sobrecosto
+    sobre lo planificado, evaluado con validación cruzada out-of-sample (K-Fold).
+    """
     if projects_df.empty:
         raise ValueError("Cannot train cost_overrun_rf on empty project features")
 
-    X = _extract_feature_matrix(projects_df)
+    X = _extract_feature_matrix(projects_df, COST_FEATURE_COLUMNS)
     planned = projects_df["total_planned_cost"].astype(float).replace(0, 1.0)
     actual = projects_df["total_actual_cost"].astype(float)
     y = ((actual - planned) / planned * 100.0).to_numpy()
 
     model = RandomForestRegressor(n_estimators=80, max_depth=5, random_state=42)
     model.fit(X, y)
-    preds = model.predict(X)
+    in_sample_preds = model.predict(X)
+
+    # Evaluación out-of-sample mediante K-Fold cuando hay suficientes muestras
+    if len(y) >= 4:
+        n_splits = min(5, len(y))
+        cv = KFold(n_splits=n_splits, shuffle=True, random_state=42)
+        cv_preds = cross_val_predict(
+            RandomForestRegressor(n_estimators=80, max_depth=5, random_state=42),
+            X,
+            y,
+            cv=cv,
+        )
+        eval_r2 = float(r2_score(y, cv_preds))
+        eval_mae = float(mean_absolute_error(y, cv_preds))
+        eval_rmse = float(root_mean_squared_error(y, cv_preds))
+        validation_mode = f"{n_splits}-fold-cv"
+    else:
+        eval_r2 = float(r2_score(y, in_sample_preds)) if len(y) >= 2 else 1.0
+        eval_mae = float(mean_absolute_error(y, in_sample_preds))
+        eval_rmse = float(root_mean_squared_error(y, in_sample_preds))
+        validation_mode = "in-sample-small-n"
 
     metrics = {
-        "r2_score": round(float(r2_score(y, preds)) if len(y) >= 2 else 1.0, 4),
-        "mae_pct": round(float(mean_absolute_error(y, preds)), 3),
+        "r2_score": round(eval_r2, 4),
+        "mae_pct": round(eval_mae, 3),
+        "rmse_pct": round(eval_rmse, 3),
+        "train_r2": round(float(r2_score(y, in_sample_preds)) if len(y) >= 2 else 1.0, 4),
+        "validation_mode": validation_mode,
+        "leakage_free": True,
     }
     return save_model_artifact(
         model_name="cost_overrun_rf",
-        model_obj=model,
+        model_obj={"model": model, "features": COST_FEATURE_COLUMNS},
         algorithm="RandomForestRegressor",
         metrics=metrics,
-        feature_importances=_feature_importance_dict(model),
+        feature_importances=_feature_importance_dict(model, COST_FEATURE_COLUMNS),
         sample_count=len(y),
         artifacts_dir=artifacts_dir,
     )
@@ -76,30 +118,63 @@ def train_schedule_delay_model(
     projects_df: pd.DataFrame,
     artifacts_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """D25: Entrena RandomForestClassifier para clasificar riesgo de retraso (SPI < 0.95)."""
+    """
+    D25: Entrena RandomForestClassifier sin data leakage (excluyendo `avg_spi`)
+    para clasificar riesgo de retraso (SPI < 0.95) con validación cruzada.
+    """
     if projects_df.empty:
         raise ValueError("Cannot train schedule_delay_rf on empty project features")
 
-    X = _extract_feature_matrix(projects_df)
+    X = _extract_feature_matrix(projects_df, DELAY_FEATURE_COLUMNS)
     y = (projects_df["avg_spi"].astype(float) < 0.95).astype(int).to_numpy()
 
     model = RandomForestClassifier(n_estimators=80, max_depth=5, random_state=42)
     model.fit(X, y)
-    preds = model.predict(X)
+    in_sample_preds = model.predict(X)
+
+    unique_classes, counts = np.unique(y, return_counts=True)
+    min_class_count = int(counts.min()) if len(counts) > 0 else 0
+
+    if len(unique_classes) >= 2 and min_class_count >= 2:
+        n_splits = min(5, min_class_count)
+        cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=42)
+        cv_preds = cross_val_predict(
+            RandomForestClassifier(n_estimators=80, max_depth=5, random_state=42),
+            X,
+            y,
+            cv=cv,
+        )
+        eval_acc = float(accuracy_score(y, cv_preds))
+        eval_f1 = float(f1_score(y, cv_preds, zero_division=0))
+        validation_mode = f"{n_splits}-fold-stratified-cv"
+    else:
+        eval_acc = float(accuracy_score(y, in_sample_preds))
+        eval_f1 = float(f1_score(y, in_sample_preds, zero_division=0))
+        validation_mode = "in-sample-small-n"
 
     metrics = {
-        "accuracy": round(float(accuracy_score(y, preds)), 4),
+        "accuracy": round(eval_acc, 4),
+        "f1_score": round(eval_f1, 4),
+        "train_accuracy": round(float(accuracy_score(y, in_sample_preds)), 4),
         "positive_delay_rate": round(float(np.mean(y)), 4),
+        "validation_mode": validation_mode,
+        "leakage_free": True,
     }
     return save_model_artifact(
         model_name="schedule_delay_rf",
-        model_obj=model,
+        model_obj={"model": model, "features": DELAY_FEATURE_COLUMNS},
         algorithm="RandomForestClassifier",
         metrics=metrics,
-        feature_importances=_feature_importance_dict(model),
+        feature_importances=_feature_importance_dict(model, DELAY_FEATURE_COLUMNS),
         sample_count=len(y),
         artifacts_dir=artifacts_dir,
     )
+
+
+def _unwrap_artifact(artifact: Any, default_features: list[str]) -> tuple[Any, list[str]]:
+    if isinstance(artifact, dict) and "model" in artifact:
+        return artifact["model"], list(artifact.get("features", default_features))
+    return artifact, default_features
 
 
 def predict_project_ml_insights(
@@ -110,24 +185,30 @@ def predict_project_ml_insights(
     if projects_df.empty:
         return []
 
-    cost_model = load_model_artifact("cost_overrun_rf", artifacts_dir)
-    delay_model = load_model_artifact("schedule_delay_rf", artifacts_dir)
+    raw_cost = load_model_artifact("cost_overrun_rf", artifacts_dir)
+    raw_delay = load_model_artifact("schedule_delay_rf", artifacts_dir)
 
-    if cost_model is None:
+    # Re-entrenar si no existe o si es un artefacto legacy incompatible con el nuevo esquema sin leakage
+    if raw_cost is None or not isinstance(raw_cost, dict):
         train_cost_overrun_model(projects_df, artifacts_dir)
-        cost_model = load_model_artifact("cost_overrun_rf", artifacts_dir)
-    if delay_model is None:
+        raw_cost = load_model_artifact("cost_overrun_rf", artifacts_dir)
+    if raw_delay is None or not isinstance(raw_delay, dict):
         train_schedule_delay_model(projects_df, artifacts_dir)
-        delay_model = load_model_artifact("schedule_delay_rf", artifacts_dir)
+        raw_delay = load_model_artifact("schedule_delay_rf", artifacts_dir)
 
-    X = _extract_feature_matrix(projects_df)
-    overrun_preds = cost_model.predict(X)
+    cost_model, cost_cols = _unwrap_artifact(raw_cost, COST_FEATURE_COLUMNS)
+    delay_model, delay_cols = _unwrap_artifact(raw_delay, DELAY_FEATURE_COLUMNS)
+
+    X_cost = _extract_feature_matrix(projects_df, cost_cols)
+    X_delay = _extract_feature_matrix(projects_df, delay_cols)
+
+    overrun_preds = cost_model.predict(X_cost)
 
     if hasattr(delay_model, "classes_") and len(delay_model.classes_) == 2:
-        delay_probs = delay_model.predict_proba(X)[:, 1]
+        delay_probs = delay_model.predict_proba(X_delay)[:, 1]
     else:
         only_cls = int(delay_model.classes_[0]) if hasattr(delay_model, "classes_") else 0
-        delay_probs = np.full(len(X), float(only_cls))
+        delay_probs = np.full(len(X_delay), float(only_cls))
 
     insights: list[dict[str, Any]] = []
     for idx, (_, row) in enumerate(projects_df.iterrows()):

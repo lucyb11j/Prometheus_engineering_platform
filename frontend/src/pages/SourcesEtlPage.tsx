@@ -14,6 +14,7 @@ import {
   SourcePreviewResult,
   SyncStateOut,
 } from "../types/api";
+import { ThemeColors } from "../theme";
 
 export const SourcesEtlPage: React.FC = () => {
   const [sources, setSources] = useState<DataSourceOut[]>([]);
@@ -216,11 +217,11 @@ export const SourcesEtlPage: React.FC = () => {
           <div style={{ width: "100%", height: 245 }}>
             <ResponsiveContainer>
               <BarChart data={syncState}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                 <XAxis dataKey="source_system" tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip />
-                <Bar dataKey="records_synced" name="Registros Sincronizados" fill="#1d4ed8" radius={[5, 5, 0, 0]} />
+                <Bar dataKey="records_synced" name="Registros Sincronizados" fill={ThemeColors.brand.primary} radius={[5, 5, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -327,7 +328,7 @@ export const SourcesEtlPage: React.FC = () => {
               <h3 style={{ margin: 0 }}>Preview: {preview.source_name} ({preview.row_count} filas)</h3>
               <button className="btn" onClick={() => setPreview(null)}>Cerrar</button>
             </div>
-            <pre style={{ background: "#0f172a", color: "#e2e8f0", padding: 14, borderRadius: 8, overflowX: "auto", fontSize: 12 }}>
+            <pre style={{ background: ThemeColors.brand.navy, color: ThemeColors.border.default, padding: 14, borderRadius: 8, overflowX: "auto", fontSize: 12 }}>
               {JSON.stringify(preview.records, null, 2)}
             </pre>
           </div>

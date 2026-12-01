@@ -18,10 +18,15 @@ class ChangePasswordRequest(BaseModel):
 
 class TokenData(BaseModel):
     access_token: str
+    refresh_token: str | None = None
     token_type: str = "bearer"
     expires_in_minutes: int
     role: RoleType
     username: str
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str | None = None
 
 
 class UserCreate(BaseModel):

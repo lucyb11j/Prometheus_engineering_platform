@@ -1,6 +1,8 @@
 import os
 from dataclasses import dataclass
 
+_DEV_FALLBACK_PASSWORD = "tu_password_secreto"
+
 
 @dataclass
 class DatabaseConfig:
@@ -8,16 +10,23 @@ class DatabaseConfig:
     port: int = 5432
     dbname: str = "analytics_db"
     user: str = "admin"
-    password: str = "tu_password_secreto"
+    password: str = ""
     min_conn: int = 2
     max_conn: int = 10
 
     def __post_init__(self):
+        env = os.getenv("ENVIRONMENT", "development").lower()
         self.host = os.getenv("DB_HOST", self.host)
         self.port = int(os.getenv("DB_PORT", str(self.port)))
         self.dbname = os.getenv("DB_NAME", self.dbname)
         self.user = os.getenv("DB_USER", self.user)
-        self.password = os.getenv("DB_PASSWORD", self.password)
+        env_password = os.getenv("DB_PASSWORD")
+        if env_password:
+            self.password = env_password
+        elif env == "production":
+            raise RuntimeError("DB_PASSWORD environment variable is mandatory in production")
+        else:
+            self.password = self.password or _DEV_FALLBACK_PASSWORD
         self.min_conn = int(os.getenv("DB_MIN_CONN", str(self.min_conn)))
         self.max_conn = int(os.getenv("DB_MAX_CONN", str(self.max_conn)))
 

@@ -84,7 +84,9 @@ def forecast_project_trajectory(
 
     cum_actual = float(y_vals.sum())
     evm_eac = budget / max(cpi, 0.25) if budget > 0 else cum_actual + projected_future_spend
-    blended_eac = 0.5 * (cum_actual + projected_future_spend) + 0.5 * evm_eac
+    # Evitar subestimar EAC cuando el horizonte de proyeccion (ej. 3m) es menor que el resto de la obra
+    trend_eac = max(cum_actual + projected_future_spend, evm_eac * 0.85)
+    blended_eac = 0.35 * trend_eac + 0.65 * evm_eac
 
     return {
         "historical": historical,
@@ -154,7 +156,23 @@ def forecast_portfolio_schedule(
             velocity_pct = max(0.0, float(lr.coef_[0]))
 
         remaining_pct = max(0.0, 100.0 - current_prog)
-        delay_days = int(round((1.0 - min(spi, 1.25)) * 180)) if spi < 1.0 else 0
+        planned_duration_days = 180
+        start_raw = proj.get("start_date")
+        end_raw = proj.get("planned_end_date")
+        if start_raw and end_raw and pd.notna(start_raw) and pd.notna(end_raw):
+            try:
+                delta = (pd.to_datetime(end_raw) - pd.to_datetime(start_raw)).days
+                if delta > 0:
+                    planned_duration_days = int(delta)
+            except (ValueError, TypeError):
+                planned_duration_days = 180
+
+        # Retraso estimado PMI: Duration * (1 / SPI - 1) acotado de forma segura
+        delay_days = (
+            int(round(planned_duration_days * ((1.0 / max(spi, 0.35)) - 1.0)))
+            if spi < 1.0
+            else 0
+        )
         delay_days = max(0, delay_days)
 
         status = "Critical Delay" if delay_days >= 20 or spi < 0.85 else ("Moderate Delay" if delay_days > 5 else "On Schedule")
@@ -168,6 +186,7 @@ def forecast_portfolio_schedule(
                 "avg_spi": round(spi, 2),
                 "progress_velocity_per_period": round(velocity_pct, 2),
                 "remaining_pct": round(remaining_pct, 1),
+                "planned_duration_days": planned_duration_days,
                 "estimated_delay_days": delay_days,
                 "schedule_status": status,
             }
@@ -176,7 +195,7 @@ def forecast_portfolio_schedule(
 
 
 def predict_equipment_failures(equip_df: pd.DataFrame) -> list[dict[str, Any]]:
-    """D21: Modelo heurístico-estadístico de probabilidad de falla por equipo."""
+    """D21 / FR-055: Probabilidad de falla, MTBF, MTTR, disponibilidad y RUL estimado por equipo."""
     if equip_df.empty:
         return []
 
@@ -188,7 +207,16 @@ def predict_equipment_failures(equip_df: pd.DataFrame) -> list[dict[str, Any]]:
         events = int(row["event_count"])
         corrective = int(row["corrective_count"])
         downtime = float(row["total_downtime_hours"])
+        obs_days = max(int(row.get("observation_days", 90) or 90), 30)
+        obs_hours = float(obs_days * 24)
         corr_ratio = corrective / max(events, 1)
+
+        # Métricas de confiabilidad industrial (ISO 14224)
+        mttr_hours = round(downtime / max(events, 1), 1)
+        operating_hours = max(obs_hours - downtime, 0.0)
+        failures = max(corrective, 1)
+        mtbf_hours = round(operating_hours / failures, 1)
+        availability_pct = round(max(0.0, min(100.0, (operating_hours / obs_hours) * 100.0)), 1)
 
         # Score combinado normalizado [0.05, 0.96]
         raw_prob = (
@@ -197,6 +225,9 @@ def predict_equipment_failures(equip_df: pd.DataFrame) -> list[dict[str, Any]]:
             + 0.20 * (events / max_events)
         )
         prob = round(float(np.clip(raw_prob, 0.05, 0.96)), 3)
+
+        # RUL estimado (Remaining Useful Life en días hasta próxima falla crítica probable)
+        estimated_rul_days = max(3, int(round((mtbf_hours / 24.0) * (1.0 - prob * 0.75))))
 
         if prob >= 0.65:
             tier = "Critical"
@@ -216,6 +247,10 @@ def predict_equipment_failures(equip_df: pd.DataFrame) -> list[dict[str, Any]]:
                 "event_count": events,
                 "corrective_count": corrective,
                 "total_downtime_hours": round(downtime, 1),
+                "mttr_hours": mttr_hours,
+                "mtbf_hours": mtbf_hours,
+                "availability_pct": availability_pct,
+                "estimated_rul_days": estimated_rul_days,
                 "failure_probability": prob,
                 "failure_risk_tier": tier,
                 "estimated_next_30d_downtime": round(downtime * prob * 0.35, 1),

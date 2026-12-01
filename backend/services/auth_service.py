@@ -5,7 +5,15 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from backend.core.config import settings
-from backend.core.security import create_access_token, hash_password, verify_password
+from backend.core.security import (
+    create_access_token,
+    create_refresh_token,
+    decode_access_token,
+    hash_password,
+    is_token_revoked,
+    revoke_token_payload,
+    verify_password,
+)
 from backend.models.platform_models import PlatformUser, UserActivityAudit
 from backend.schemas.auth import TokenData, UserCreate, UserUpdate
 
@@ -54,12 +62,66 @@ def authenticate_user(db: Session, username: str, password: str) -> TokenData:
     record_user_audit(db, user.username, "LOGIN_SUCCESS", f"Role={user.role}")
 
     token = create_access_token(subject=user.username, role=user.role, user_id=user.user_id)
+    refresh = create_refresh_token(subject=user.username, role=user.role, user_id=user.user_id)
     return TokenData(
         access_token=token,
+        refresh_token=refresh,
         expires_in_minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES,
         role=user.role,  # type: ignore[arg-type]
         username=user.username,
     )
+
+
+def refresh_user_tokens(db: Session, raw_refresh_token: str) -> TokenData:
+    """Valida refresh token, verifica no-revocación, lo rota y emite nuevo par de tokens."""
+    payload = decode_access_token(raw_refresh_token, expected_type="refresh")
+    if is_token_revoked(db, payload.get("jti")):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token has been revoked",
+        )
+
+    username = payload.get("sub")
+    user = db.query(PlatformUser).filter(PlatformUser.username == username).first()
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found or disabled",
+        )
+
+    # Rotación de refresh token: invalidar el anterior antes de emitir el nuevo
+    revoke_token_payload(db, payload)
+    new_access = create_access_token(subject=user.username, role=user.role, user_id=user.user_id)
+    new_refresh = create_refresh_token(subject=user.username, role=user.role, user_id=user.user_id)
+    record_user_audit(db, user.username, "TOKEN_REFRESHED", "Access and refresh tokens rotated")
+
+    return TokenData(
+        access_token=new_access,
+        refresh_token=new_refresh,
+        expires_in_minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES,
+        role=user.role,  # type: ignore[arg-type]
+        username=user.username,
+    )
+
+
+def revoke_user_session(
+    db: Session,
+    username: str,
+    access_token: str | None = None,
+    refresh_token: str | None = None,
+) -> None:
+    """Revoca efectivamente tanto el access_token como el refresh_token en app.revoked_tokens."""
+    if access_token:
+        try:
+            revoke_token_payload(db, decode_access_token(access_token, expected_type="access"))
+        except HTTPException:
+            pass
+    if refresh_token:
+        try:
+            revoke_token_payload(db, decode_access_token(refresh_token, expected_type="refresh"))
+        except HTTPException:
+            pass
+    record_user_audit(db, username, "LOGOUT", "User logged out and tokens revoked")
 
 
 def create_user(db: Session, payload: UserCreate, actor: str) -> PlatformUser:

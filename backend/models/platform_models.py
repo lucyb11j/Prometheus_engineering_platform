@@ -83,3 +83,16 @@ class EtlJobRecord(Base):
     log_path: Mapped[str | None] = mapped_column(Text, nullable=True)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RevokedToken(Base):
+    """Lista negra persistente de JWT revocados por jti (logout / rotación de refresh tokens)."""
+
+    __tablename__ = "revoked_tokens"
+    __table_args__ = {"schema": "app"}
+
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    username: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    token_type: Mapped[str] = mapped_column(String(16), nullable=False, default="access")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    revoked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)

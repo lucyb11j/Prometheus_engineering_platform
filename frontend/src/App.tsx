@@ -1,8 +1,11 @@
-import React, { Suspense, lazy, useMemo, useState } from "react";
-import { Activity, BarChart3, Cpu, Database, LayoutDashboard, LogOut, ShieldCheck, TrendingUp, Users, Wrench } from "lucide-react";
+import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { ShieldCheck } from "lucide-react";
+import { ErrorBoundary } from "./components/ui/ErrorBoundary";
+import { LoadingState } from "./components/ui/LoadingState";
 import { hasPermission, NAV_ITEMS, PageId } from "./config/rbac";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { LoginPage } from "./pages/LoginPage";
+import { AppIcons, ThemeColors } from "./theme";
 
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const OperationsPage = lazy(() => import("./pages/OperationsPage"));
@@ -13,15 +16,22 @@ const DigitalTwinPage = lazy(() => import("./pages/DigitalTwinPage"));
 const SourcesEtlPage = lazy(() => import("./pages/SourcesEtlPage"));
 const UsersPage = lazy(() => import("./pages/UsersPage"));
 
+const VALID_PAGES = new Set<PageId>(NAV_ITEMS.map((i) => i.id));
+
+function readPageFromHash(): PageId {
+  const raw = window.location.hash.replace(/^#\/?/, "").trim() as PageId;
+  return VALID_PAGES.has(raw) ? raw : "dashboard";
+}
+
 const PAGE_ICONS: Record<PageId, React.ReactNode> = {
-  dashboard: <LayoutDashboard size={17} />,
-  operations: <BarChart3 size={17} />,
-  assets: <Wrench size={17} />,
-  forecasting: <TrendingUp size={17} />,
-  advanced: <Cpu size={17} />,
-  "digital-twin": <Activity size={17} />,
-  "sources-etl": <Database size={17} />,
-  users: <Users size={17} />,
+  dashboard: <AppIcons.nav.dashboard size={17} />,
+  operations: <AppIcons.nav.operations size={17} />,
+  assets: <AppIcons.nav.assets size={17} />,
+  forecasting: <AppIcons.nav.forecasting size={17} />,
+  advanced: <AppIcons.nav.advancedAnalytics size={17} />,
+  "digital-twin": <AppIcons.nav.digitalTwin size={17} />,
+  "sources-etl": <AppIcons.nav.sourcesEtl size={17} />,
+  users: <AppIcons.nav.users size={17} />,
 };
 
 const PAGE_COMPONENTS: Record<PageId, React.LazyExoticComponent<React.FC>> = {
@@ -37,7 +47,20 @@ const PAGE_COMPONENTS: Record<PageId, React.LazyExoticComponent<React.FC>> = {
 
 const AuthenticatedApp: React.FC = () => {
   const { user, loading, logout } = useAuth();
-  const [activePage, setActivePage] = useState<PageId>("dashboard");
+  const [activePage, setActivePage] = useState<PageId>(() => readPageFromHash());
+
+  useEffect(() => {
+    const onHashChange = () => setActivePage(readPageFromHash());
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  const navigateTo = (page: PageId) => {
+    setActivePage(page);
+    if (window.location.hash !== `#/${page}`) {
+      window.location.hash = `#/${page}`;
+    }
+  };
 
   const visibleNavItems = useMemo(
     () => NAV_ITEMS.filter((item) => hasPermission(user?.role, item.permission)),
@@ -45,7 +68,7 @@ const AuthenticatedApp: React.FC = () => {
   );
 
   if (loading) {
-    return <div style={{ padding: 40, textAlign: "center" }}>Cargando sesión...</div>;
+    return <div style={{ padding: 40 }}><LoadingState label="Validando sesión..." /></div>;
   }
 
   if (!user) {
@@ -54,12 +77,13 @@ const AuthenticatedApp: React.FC = () => {
 
   const currentItem = visibleNavItems.find((i) => i.id === activePage) || visibleNavItems[0];
   const ActiveComponent = currentItem ? PAGE_COMPONENTS[currentItem.id] : DashboardPage;
+  const LogoutIcon = AppIcons.nav.logout;
 
   return (
     <div className="app-shell">
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <ShieldCheck size={20} color="#60a5fa" />
+          <ShieldCheck size={20} color={ThemeColors.charts.budget} />
           <span>Prometheus PAP</span>
         </div>
 
@@ -68,7 +92,7 @@ const AuthenticatedApp: React.FC = () => {
             <button
               key={item.id}
               className={`nav-btn ${currentItem?.id === item.id ? "active" : ""}`}
-              onClick={() => setActivePage(item.id)}
+              onClick={() => navigateTo(item.id)}
             >
               {PAGE_ICONS[item.id]}
               <span>{item.label}</span>
@@ -76,13 +100,13 @@ const AuthenticatedApp: React.FC = () => {
           ))}
         </nav>
 
-        <div style={{ borderTop: "1px solid rgba(255,255,255,0.1)", paddingTop: 14, fontSize: 12 }}>
-          <div style={{ color: "#fff", fontWeight: 600 }}>{user.full_name}</div>
-          <div style={{ color: "#94a3b8", marginBottom: 10 }}>
+        <div style={{ borderTop: `1px solid ${ThemeColors.border.subtle}`, paddingTop: 14, fontSize: 12 }}>
+          <div style={{ color: ThemeColors.text.inverse, fontWeight: 600 }}>{user.full_name}</div>
+          <div style={{ color: ThemeColors.text.subtle, marginBottom: 10 }}>
             {user.username} · <strong>{user.role}</strong>
           </div>
           <button className="btn" style={{ width: "100%", justifyContent: "center" }} onClick={logout}>
-            <LogOut size={14} /> Cerrar sesión
+            <LogoutIcon size={14} /> Cerrar sesión
           </button>
         </div>
       </aside>
@@ -96,9 +120,11 @@ const AuthenticatedApp: React.FC = () => {
         </header>
 
         <main className="content">
-          <Suspense fallback={<div style={{ padding: 24 }}>Cargando módulo...</div>}>
-            <ActiveComponent />
-          </Suspense>
+          <ErrorBoundary>
+            <Suspense fallback={<LoadingState label={`Cargando ${currentItem?.label || "módulo"}...`} />}>
+              <ActiveComponent />
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
     </div>

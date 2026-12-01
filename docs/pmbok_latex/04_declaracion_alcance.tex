@@ -89,12 +89,12 @@ La \textbf{Prometheus Analytics Platform (PAP)} es una plataforma integral de in
 \hline
 \endfoot
 \textbf{D-01} & Documentación de Arquitectura e Infraestructura & Blueprint de arquitectura cloud/on-premise, diagramas C4 y especificaciones de seguridad validadas. \\ \hline
-\textbf{D-02} & Framework de Ingesta y Pipelines ETL & Pipelines automatizados en Airflow con validación Great Expectations para ingestión de ERP y sensores. \\ \hline
-\textbf{D-03} & Data Warehouse Dimensional & Esquema estrella desplegado en BD con tablas de hechos de costos, horas, mantenimiento y dimensiones conformadas. \\ \hline
-\textbf{D-04} & Módulo de Dashboards Ejecutivos y Operativos & Conjunto de tableros interactivos (Streamlit/Next.js) con métricas de margen, desvíos y utilización. \\ \hline
-\textbf{D-05} & Modelos de Analítica Predictiva y MLOps & Modelos entrenados y empaquetados en MLflow para forecasting de costos y cálculo de RUL de activos. \\ \hline
-\textbf{D-06} & Aplicación Web Corporativa PAP & Portal seguro con autenticación SSO/MFA, RBAC y exportación automática de reportes ejecutivos. \\ \hline
-\textbf{D-07} & Suite de Calidad y Pruebas (QA) & Batería de pruebas unitarias, de integración, carga (k6) y seguridad con cobertura $\geq$ 80\%. \\ \hline
+\textbf{D-02} & Framework de Ingesta y Pipelines ETL & Pipelines modulares en Python (\texttt{etl/main.py}, 7 etapas) con validación Pydantic y reglas SQL en \texttt{audit.data\_quality\_log}. \\ \hline
+\textbf{D-03} & Data Warehouse Dimensional & Esquema estrella desplegado en PostgreSQL 16 + dbt-core 1.12 con hechos EVM, mantenimiento, riesgos y dimensiones SCD Tipo 2. \\ \hline
+\textbf{D-04} & Módulo de Dashboards Ejecutivos y Operativos & Conjunto de tableros interactivos (React 18 + Vite + Recharts y demo Streamlit) con métricas EVM (EV/CPI/SPI/EAC/TCPI), confiabilidad y Heatmap 5$\times$5. \\ \hline
+\textbf{D-05} & Modelos de Analítica Predictiva y MLOps & Modelos Scikit-Learn (Random Forest, Regresión Lineal, Isolation Forest) + SciPy empaquetados en \texttt{joblib} + \texttt{registry.json} con cálculo de RUL. \\ \hline
+\textbf{D-06} & Aplicación Web Corporativa PAP & Portal seguro React 18 + FastAPI con autenticación JWT/bcrypt, RBAC (5 roles) y exportación automática en PDF, Excel y CSV (SSO/MFA en fase cloud). \\ \hline
+\textbf{D-07} & Suite de Calidad y Pruebas (QA) & Batería de pruebas unitarias e integración en Pytest + FastAPI TestClient, compilación TypeScript estricta y pipeline CI en GitHub Actions. \\ \hline
 \textbf{D-08} & Manuales y Programa de Capacitación & Manual de usuario, runbook de operaciones y ejecución de 4 talleres de capacitación a usuarios clave. \\ \hline
 \end{longtable}
 
@@ -102,8 +102,8 @@ La \textbf{Prometheus Analytics Platform (PAP)} es una plataforma integral de in
 \begin{itemize}[leftmargin=1.5cm]
     \item Diseño, desarrollo y despliegue del Data Warehouse empresarial para los módulos de Proyectos, Finanzas, Maquinaria y Recursos Humanos.
     \item Automatización de pipelines de extracción diaria y mensual para las 45 planillas operativas activas y bases ERP.
-    \item Implementación de modelos de pronóstico financiero basados en series de tiempo (ARIMA / Prophet / XGBoost).
-    \item Configuración de infraestructura en contenedores Docker y orquestación con Kubernetes/\allowbreak Compose con CI/CD automatizado.
+    \item Implementación de modelos de pronóstico financiero y analítica avanzada basados en Scikit-Learn (Regresión Lineal, Random Forest, Isolation Forest) y SciPy (Monte Carlo y programación lineal).
+    \item Configuración de infraestructura en contenedores Docker, Docker Compose, Nginx y pipeline CI automatizado en GitHub Actions.
     \item Monitoreo continuo de salud del sistema, logs centralizados y auditoría de accesos.
 \end{itemize}
 

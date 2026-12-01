@@ -18,6 +18,7 @@ from backend.schemas.common import ApiResponse
 router = APIRouter(prefix="/analytics", tags=["Analytics & Data Warehouse (R2/R3)"])
 
 _ALL_READ_ROLES = ("Admin", "Executive", "Director", "Analyst", "Engineer")
+_ALLOWED_PAGINATED_VIEWS = frozenset({"v_cost_dashboard", "v_risk_dashboard"})
 
 
 @router.get("/executive-summary", response_model=ApiResponse[ExecutiveSummaryOut])
@@ -25,7 +26,7 @@ def executive_summary(
     db: Session = Depends(get_db),
     _: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
 ):
-    """KPIs consolidados C-Level desde curated.v_executive_summary."""
+    """KPIs consolidados C-Level EVM desde curated.v_executive_summary."""
     row = db.execute(text("SELECT * FROM curated.v_executive_summary LIMIT 1")).mappings().first()
     if row is None:
         summary = ExecutiveSummaryOut(
@@ -46,10 +47,13 @@ def executive_summary(
 
 @router.get("/portfolio-trends", response_model=ApiResponse[PortfolioTrendsOut])
 def portfolio_trends(
+    date_from: str | None = Query(default=None, description="Fecha inicial YYYY-MM-DD"),
+    date_to: str | None = Query(default=None, description="Fecha final YYYY-MM-DD"),
+    project_type: str | None = Query(default=None, description="Filtro por sector industrial"),
     db: Session = Depends(get_db),
     _: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
 ):
-    """Series agregadas para gráficos ejecutivos (curva mensual, riesgos, tipos)."""
+    """Series agregadas para gráficos ejecutivos (curva mensual, riesgos, heatmap 5x5, sectores)."""
     monthly_rows = db.execute(
         text("""
             SELECT
@@ -57,9 +61,13 @@ def portfolio_trends(
                 ROUND(SUM(planned_cost)::numeric, 2)::float AS planned_cost,
                 ROUND(SUM(actual_cost)::numeric, 2)::float AS actual_cost
             FROM curated.v_cost_dashboard
+            WHERE (:date_from IS NULL OR full_date >= CAST(:date_from AS DATE))
+              AND (:date_to IS NULL OR full_date <= CAST(:date_to AS DATE))
+              AND (:project_type IS NULL OR project_type = :project_type)
             GROUP BY 1
             ORDER BY 1
-        """)
+        """),
+        {"date_from": date_from, "date_to": date_to, "project_type": project_type},
     ).mappings().all()
 
     risk_rows = db.execute(
@@ -74,16 +82,32 @@ def portfolio_trends(
         """)
     ).mappings().all()
 
+    heatmap_rows = db.execute(
+        text("""
+            SELECT
+                LEAST(5, GREATEST(1, CEIL(probability * 5.0)::int)) AS prob_bucket,
+                LEAST(5, GREATEST(1, CEIL(severity_score / 2.0)::int)) AS sev_bucket,
+                COUNT(*)::int AS count,
+                ROUND(COALESCE(SUM(probability * impact_cost), 0)::numeric, 2)::float AS total_emv
+            FROM curated.v_risk_dashboard
+            GROUP BY 1, 2
+            ORDER BY 1, 2
+        """)
+    ).mappings().all()
+
     type_rows = db.execute(
         text("""
             SELECT
                 COALESCE(project_type, 'Other') AS project_type,
                 ROUND(SUM(budget)::numeric, 2)::float AS budget,
-                ROUND(SUM(total_actual_cost)::numeric, 2)::float AS actual_cost
+                ROUND(SUM(total_actual_cost)::numeric, 2)::float AS actual_cost,
+                ROUND(COALESCE(SUM(earned_value), 0)::numeric, 2)::float AS earned_value
             FROM curated.v_project_dashboard
+            WHERE (:project_type IS NULL OR project_type = :project_type)
             GROUP BY 1
             ORDER BY budget DESC
-        """)
+        """),
+        {"project_type": project_type},
     ).mappings().all()
 
     return ApiResponse(
@@ -91,6 +115,7 @@ def portfolio_trends(
             monthly_costs=[dict(r) for r in monthly_rows],
             risk_distribution=[dict(r) for r in risk_rows],
             cost_by_type=[dict(r) for r in type_rows],
+            risk_heatmap=[dict(r) for r in heatmap_rows],
         ),
         message="Portfolio trends loaded",
     )
@@ -99,17 +124,23 @@ def portfolio_trends(
 @router.get("/projects", response_model=ApiResponse[list[ProjectDashboardOut]])
 def project_dashboard(
     status_filter: str | None = Query(default=None, alias="status"),
+    project_type: str | None = Query(default=None),
+    country: str | None = Query(default=None),
     db: Session = Depends(get_db),
     _: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
 ):
-    """Listado de proyectos con CPI/SPI y estado desde curated.v_project_dashboard."""
-    sql = "SELECT * FROM curated.v_project_dashboard"
-    params: dict = {}
-    if status_filter:
-        sql += " WHERE performance_status = :status_filter"
-        params["status_filter"] = status_filter
-    sql += " ORDER BY project_key ASC"
-    rows = db.execute(text(sql), params).mappings().all()
+    """Listado de proyectos con EVM completo (EV/CPI/SPI/EAC/TCPI) desde curated.v_project_dashboard."""
+    rows = db.execute(
+        text("""
+            SELECT *
+            FROM curated.v_project_dashboard
+            WHERE (:status_filter IS NULL OR performance_status = :status_filter)
+              AND (:project_type IS NULL OR project_type = :project_type)
+              AND (:country IS NULL OR location_country = :country)
+            ORDER BY project_key ASC
+        """),
+        {"status_filter": status_filter, "project_type": project_type, "country": country},
+    ).mappings().all()
     items = [ProjectDashboardOut(**dict(r)) for r in rows]
     return ApiResponse(data=items, message=f"{len(items)} projects returned")
 
@@ -238,17 +269,30 @@ def _paginated_view(
     offset: int,
     project_id: str | None = None,
 ) -> PaginatedRowsOut:
-    where_clause = ""
-    params: dict = {"limit": limit, "offset": offset}
-    if project_id:
-        where_clause = " WHERE project_id = :project_id"
-        params["project_id"] = project_id
-
-    total = db.execute(text(f"SELECT COUNT(*) FROM curated.{view_name}{where_clause}"), params).scalar() or 0
-    rows = db.execute(
-        text(f"SELECT * FROM curated.{view_name}{where_clause} LIMIT :limit OFFSET :offset"),
-        params,
-    ).mappings().all()
+    if view_name not in _ALLOWED_PAGINATED_VIEWS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported analytics view: {view_name}",
+        )
+    params: dict = {"limit": limit, "offset": offset, "project_id": project_id}
+    if view_name == "v_cost_dashboard":
+        total = db.execute(
+            text("SELECT COUNT(*) FROM curated.v_cost_dashboard WHERE (:project_id IS NULL OR project_id = :project_id)"),
+            params,
+        ).scalar() or 0
+        rows = db.execute(
+            text("SELECT * FROM curated.v_cost_dashboard WHERE (:project_id IS NULL OR project_id = :project_id) LIMIT :limit OFFSET :offset"),
+            params,
+        ).mappings().all()
+    else:
+        total = db.execute(
+            text("SELECT COUNT(*) FROM curated.v_risk_dashboard WHERE (:project_id IS NULL OR project_id = :project_id)"),
+            params,
+        ).scalar() or 0
+        rows = db.execute(
+            text("SELECT * FROM curated.v_risk_dashboard WHERE (:project_id IS NULL OR project_id = :project_id) LIMIT :limit OFFSET :offset"),
+            params,
+        ).mappings().all()
     return PaginatedRowsOut(total=int(total), limit=limit, offset=offset, items=[dict(r) for r in rows])
 
 
@@ -284,15 +328,34 @@ def maintenance_analytics(
     db: Session = Depends(get_db),
     _: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
 ):
-    """Módulo D15: Equipos, confiabilidad, downtime y costos de mantenimiento."""
+    """Módulo D15: Equipos, confiabilidad (MTBF/MTTR/Disponibilidad/PM-CM), downtime y costos."""
     summary_row = db.execute(
         text("""
+            WITH base AS (
+                SELECT
+                    COUNT(*)::int AS total_events,
+                    COUNT(DISTINCT equipment_id)::int AS equipment_count,
+                    COALESCE(SUM(downtime_hours), 0)::float AS total_downtime_hours,
+                    COALESCE(SUM(maintenance_cost), 0)::float AS total_maintenance_cost,
+                    SUM(CASE WHEN LOWER(maintenance_type) LIKE '%prevent%' THEN 1 ELSE 0 END)::int AS preventive_events,
+                    SUM(CASE WHEN LOWER(maintenance_type) LIKE '%correct%' OR LOWER(maintenance_type) LIKE '%emerg%' THEN 1 ELSE 0 END)::int AS corrective_events,
+                    GREATEST(COALESCE((MAX(full_date) - MIN(full_date))::int, 30), 30) AS observation_days
+                FROM curated.v_maintenance_dashboard
+            )
             SELECT
-                COUNT(*)::int AS total_events,
-                COUNT(DISTINCT equipment_id)::int AS equipment_count,
-                ROUND(COALESCE(SUM(downtime_hours), 0)::numeric, 1)::float AS total_downtime_hours,
-                ROUND(COALESCE(SUM(maintenance_cost), 0)::numeric, 2)::float AS total_maintenance_cost
-            FROM curated.v_maintenance_dashboard
+                total_events,
+                equipment_count,
+                ROUND(total_downtime_hours::numeric, 1)::float AS total_downtime_hours,
+                ROUND(total_maintenance_cost::numeric, 2)::float AS total_maintenance_cost,
+                preventive_events,
+                corrective_events,
+                observation_days,
+                ROUND((total_downtime_hours / GREATEST(total_events, 1))::numeric, 1)::float AS mttr_hours,
+                ROUND((GREATEST((observation_days * 24.0 * GREATEST(equipment_count, 1)) - total_downtime_hours, 0) / GREATEST(corrective_events, 1))::numeric, 1)::float AS mtbf_hours,
+                ROUND((GREATEST(0, LEAST(100, (1.0 - (total_downtime_hours / GREATEST(observation_days * 24.0 * GREATEST(equipment_count, 1), 1))) * 100.0)))::numeric, 2)::float AS availability_pct,
+                ROUND(((preventive_events::float / GREATEST(total_events, 1)) * 100.0)::numeric, 1)::float AS preventive_ratio_pct,
+                ROUND((corrective_events::float / GREATEST(equipment_count, 1))::numeric, 2)::float AS failure_rate_per_asset
+            FROM base
         """)
     ).mappings().first()
 
@@ -338,14 +401,34 @@ def workforce_analytics(
     db: Session = Depends(get_db),
     _: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
 ):
-    """Módulo D16: Productividad, horas hombre y distribución por departamento."""
+    """Módulo D16: Productividad, horas hombre, horas extra, costo laboral y tasa de utilización."""
     summary_row = db.execute(
         text("""
+            WITH emp_month AS (
+                SELECT
+                    employee_id,
+                    year,
+                    month,
+                    SUM(hours_worked)::float AS monthly_hours,
+                    MAX(COALESCE(salary, 72000))::float AS annual_salary
+                FROM curated.v_workforce_dashboard
+                GROUP BY employee_id, year, month
+            ),
+            agg AS (
+                SELECT
+                    COALESCE(SUM(GREATEST(monthly_hours - 160.0, 0.0)), 0)::float AS overtime_hours,
+                    COALESCE(SUM(monthly_hours * (annual_salary / 2080.0)), 0)::float AS total_labor_cost,
+                    COALESCE(AVG(LEAST((monthly_hours / 160.0) * 100.0, 125.0)), 0)::float AS utilization_rate_pct
+                FROM emp_month
+            )
             SELECT
-                COUNT(DISTINCT employee_id)::int AS employee_count,
-                ROUND(COALESCE(SUM(hours_worked), 0)::numeric, 1)::float AS total_hours_worked,
-                ROUND(COALESCE(AVG(productivity_score), 0)::numeric, 2)::float AS avg_productivity_score
-            FROM curated.v_workforce_dashboard
+                COUNT(DISTINCT w.employee_id)::int AS employee_count,
+                ROUND(COALESCE(SUM(w.hours_worked), 0)::numeric, 1)::float AS total_hours_worked,
+                ROUND(COALESCE(AVG(w.productivity_score), 0)::numeric, 2)::float AS avg_productivity_score,
+                ROUND((SELECT overtime_hours FROM agg)::numeric, 1)::float AS overtime_hours,
+                ROUND((SELECT total_labor_cost FROM agg)::numeric, 2)::float AS total_labor_cost,
+                ROUND((SELECT utilization_rate_pct FROM agg)::numeric, 1)::float AS utilization_rate_pct
+            FROM curated.v_workforce_dashboard w
         """)
     ).mappings().first()
 

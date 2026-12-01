@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import { ThemeColors } from "../theme";
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
@@ -28,7 +29,7 @@ export const LoginPage: React.FC = () => {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: "linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%)",
+        background: `linear-gradient(135deg, ${ThemeColors.brand.navy} 0%, ${ThemeColors.brand.primaryHover} 100%)`,
         padding: 20,
       }}
     >
@@ -41,8 +42,8 @@ export const LoginPage: React.FC = () => {
         {error && (
           <div
             style={{
-              background: "#fee2e2",
-              color: "#991b1b",
+              background: ThemeColors.status.danger.bg,
+              color: ThemeColors.status.danger.text,
               padding: "8px 12px",
               borderRadius: 8,
               fontSize: 13,

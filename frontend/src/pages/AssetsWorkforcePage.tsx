@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Wrench, Users, Clock, AlertTriangle, ShieldCheck, X } from "lucide-react";
+import { Wrench, Users, Clock, AlertTriangle, ShieldCheck } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { ColumnDef, DataTable } from "../components/ui/DataTable";
 import { KpiCard } from "../components/ui/KpiCard";
+import { MetricTile } from "../components/ui/MetricTile";
+import { Modal } from "../components/ui/Modal";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { DomainAnalyticsOut } from "../types/api";
 import { formatCompactUsd, formatUsd } from "../utils/format";
@@ -232,25 +234,28 @@ export const AssetsWorkforcePage: React.FC = () => {
             ]}
           />
           <KpiCard
-            label="Downtime Acumulado"
-            value={`${s.total_downtime_hours ?? 0} hrs`}
-            hint="Tiempo no disponible por intervenciones"
-            tone="warning"
-            backTitle="Disponibilidad Flota"
+            label="Disponibilidad & MTBF / MTTR"
+            value={`${(s.availability_pct ?? 95).toFixed(1)}%`}
+            hint={`MTTR: ${s.mttr_hours ?? 0}h · MTBF: ${s.mtbf_hours ?? 0}h (${s.observation_days ?? 30}d)`}
+            tone={(s.availability_pct ?? 95) >= 92 ? "success" : (s.availability_pct ?? 95) >= 85 ? "warning" : "danger"}
+            backTitle="Confiabilidad ISO 14224"
             backDetails={[
               { label: "Horas Parada Total", value: `${s.total_downtime_hours ?? 0} hrs`, color: ThemeColors.status.warning.main },
-              { label: "Disponibilidad Est.", value: `${(100 - ((s.total_downtime_hours || 0) / (30 * 24 * (s.equipment_count || 1))) * 100).toFixed(1)}%`, color: ThemeColors.status.success.main },
+              { label: "MTTR / MTBF", value: `${s.mttr_hours ?? 0}h / ${s.mtbf_hours ?? 0}h`, color: ThemeColors.brand.primary },
+              { label: "Ratio Preventivo (PM)", value: `${s.preventive_ratio_pct ?? 0}%`, color: ThemeColors.status.success.main },
             ]}
-            backFormula="[Disponibilidad %] = 1 - DIVIDE([Downtime Hours], [Total Operating Hours])"
+            backFormula="Availability = (ObsHrs - Downtime) / ObsHrs | MTTR = Downtime / Events"
           />
           <KpiCard
             label="Costo Directo Mantenimiento"
             value={formatUsd(s.total_maintenance_cost)}
+            hint={`Tasa Falla: ${s.failure_rate_per_asset ?? 0} corr./activo`}
             tone="danger"
             backTitle="Inversión O&M"
             backDetails={[
               { label: "Costo O&M Total", value: formatUsd(s.total_maintenance_cost), color: ThemeColors.status.danger.main },
               { label: "Costo Medio / Evento", value: formatUsd((s.total_maintenance_cost || 0) / (s.total_events || 1)) },
+              { label: "Preventivos / Correctivos", value: `${s.preventive_events ?? 0} / ${s.corrective_events ?? 0}` },
             ]}
             backFormula="[Total Maint Cost] = SUM(v_maintenance_dashboard[maintenance_cost])"
           />
@@ -258,32 +263,35 @@ export const AssetsWorkforcePage: React.FC = () => {
       ) : (
         <div className="kpi-grid">
           <KpiCard
-            label="Colaboradores Activos"
+            label="Colaboradores & Utilización"
             value={String(s.employee_count ?? 0)}
+            hint={`Utilización media: ${(s.utilization_rate_pct ?? 0).toFixed(1)}%`}
             tone="primary"
             backTitle="Fuerza Laboral"
             backDetails={[
               { label: "Colaboradores", value: `${s.employee_count ?? 0} activos` },
               { label: "Departamentos", value: `${categories.length} áreas` },
+              { label: "Utilización (Base 160h/mes)", value: `${(s.utilization_rate_pct ?? 0).toFixed(1)}%`, color: ThemeColors.brand.primary },
             ]}
-            backFormula="[Headcount] = DISTINCTCOUNT(v_workforce_dashboard[employee_id])"
+            backFormula="Utilization = AVG(MonthlyHours / 160 * 100)"
           />
           <KpiCard
-            label="Horas Hombre Totales"
+            label="Horas Hombre & Extras"
             value={`${Number(s.total_hours_worked ?? 0).toLocaleString()} h`}
-            hint="Jornadas registradas en proyectos"
-            tone="success"
-            backTitle="Carga Horaria"
+            hint={`Horas Extra (>160h/mes): ${Number(s.overtime_hours ?? 0).toLocaleString()} h`}
+            tone={(s.overtime_hours ?? 0) > 200 ? "warning" : "success"}
+            backTitle="Carga Horaria y Costo Laboral"
             backDetails={[
               { label: "Horas Acumuladas", value: `${Number(s.total_hours_worked ?? 0).toLocaleString()} h` },
-              { label: "Promedio / Persona", value: `${((s.total_hours_worked || 0) / (s.employee_count || 1)).toFixed(1)} h` },
+              { label: "Horas Extra (Overtime)", value: `${Number(s.overtime_hours ?? 0).toLocaleString()} h`, color: ThemeColors.status.warning.main },
+              { label: "Costo Laboral Estimado", value: formatUsd(s.total_labor_cost ?? 0), color: ThemeColors.brand.primary },
             ]}
-            backFormula="[Total Hours Worked] = SUM(v_workforce_dashboard[hours_worked])"
+            backFormula="Labor Cost = SUM(Hours * AnnualSalary / 2080)"
           />
           <KpiCard
             label="Productividad Ponderada"
             value={`${s.avg_productivity_score ?? 0} pts`}
-            hint="Escala base 100 puntos de eficiencia"
+            hint={`Costo Laboral: ${formatUsd(s.total_labor_cost ?? 0)}`}
             tone="primary"
             backTitle="Evaluación Desempeño"
             backDetails={[
@@ -410,135 +418,55 @@ export const AssetsWorkforcePage: React.FC = () => {
         </div>
       )}
 
-      {/* Modal flotante al hacer clic en Ficha de Equipo */}
-      {selectedEquipDetail && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: "rgba(15, 23, 42, 0.55)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 9999,
-            padding: 16,
-          }}
-          onClick={() => setSelectedEquipDetail(null)}
-        >
-          <div
-            className="card"
-            style={{ width: "100%", maxWidth: 520, boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.2)" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: 17 }}>
-                  {selectedEquipDetail.equipment_id} — {selectedEquipDetail.equipment_name}
-                </h3>
-                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                  Tipo: {selectedEquipDetail.equipment_type} · Fecha: {selectedEquipDetail.full_date}
-                </span>
-              </div>
-              <button className="btn" style={{ padding: "4px 8px" }} onClick={() => setSelectedEquipDetail(null)}>
-                <X size={15} />
-              </button>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10, marginBottom: 14 }}>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Tipo de Mantenimiento</div>
-                <div style={{ fontSize: 15, fontWeight: 700 }}>{selectedEquipDetail.maintenance_type}</div>
-              </div>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Estado Operativo</div>
-                <div style={{ marginTop: 4 }}>
-                  <StatusBadge value={selectedEquipDetail.equipment_status} />
-                </div>
-              </div>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Downtime (Parada)</div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: ThemeColors.status.warning.main }}>{selectedEquipDetail.downtime_hours} hrs</div>
-              </div>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Costo de Intervención</div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: ThemeColors.brand.primary }}>{formatUsd(selectedEquipDetail.maintenance_cost)}</div>
-              </div>
-            </div>
-
-            <div style={{ textAlign: "right" }}>
-              <button className="btn btn-primary" onClick={() => setSelectedEquipDetail(null)}>
-                Cerrar Ficha
-              </button>
-            </div>
+      {/* Modal reutilizable de Ficha de Equipo */}
+      <Modal
+        open={Boolean(selectedEquipDetail)}
+        title={selectedEquipDetail ? `${selectedEquipDetail.equipment_id} — ${selectedEquipDetail.equipment_name}` : ""}
+        subtitle={selectedEquipDetail ? `Tipo: ${selectedEquipDetail.equipment_type} · Fecha: ${selectedEquipDetail.full_date}` : ""}
+        maxWidth={520}
+        onClose={() => setSelectedEquipDetail(null)}
+        footer={
+          <div style={{ marginLeft: "auto" }}>
+            <button className="btn btn-primary" onClick={() => setSelectedEquipDetail(null)}>
+              Cerrar Ficha
+            </button>
           </div>
-        </div>
-      )}
-
-      {/* Modal flotante al hacer clic en Ficha de Colaborador */}
-      {selectedWfDetail && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: "rgba(15, 23, 42, 0.55)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 9999,
-            padding: 16,
-          }}
-          onClick={() => setSelectedWfDetail(null)}
-        >
-          <div
-            className="card"
-            style={{ width: "100%", maxWidth: 500, boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.2)" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: 17 }}>{selectedWfDetail.full_name}</h3>
-                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                  ID: {selectedWfDetail.employee_id} · Cargo: {selectedWfDetail.role}
-                </span>
-              </div>
-              <button className="btn" style={{ padding: "4px 8px" }} onClick={() => setSelectedWfDetail(null)}>
-                <X size={15} />
-              </button>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10, marginBottom: 14 }}>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Departamento</div>
-                <div style={{ fontSize: 15, fontWeight: 700 }}>{selectedWfDetail.department}</div>
-              </div>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Proyecto Asignado</div>
-                <div style={{ fontSize: 14, fontWeight: 600 }}>{selectedWfDetail.project_name}</div>
-              </div>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Horas Trabajadas</div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: ThemeColors.status.success.main }}>{selectedWfDetail.hours_worked} hrs</div>
-              </div>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Score Productividad</div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: ThemeColors.brand.primaryMuted }}>{selectedWfDetail.productivity_score} pts</div>
-              </div>
-            </div>
-
-            <div style={{ textAlign: "right" }}>
-              <button className="btn btn-primary" onClick={() => setSelectedWfDetail(null)}>
-                Cerrar Ficha
-              </button>
-            </div>
+        }
+      >
+        {selectedEquipDetail && (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
+            <MetricTile label="Tipo de Mantenimiento" value={selectedEquipDetail.maintenance_type} />
+            <MetricTile label="Estado Operativo" value={<StatusBadge value={selectedEquipDetail.equipment_status} />} />
+            <MetricTile label="Downtime (Parada)" value={`${selectedEquipDetail.downtime_hours} hrs`} valueColor={ThemeColors.status.warning.main} />
+            <MetricTile label="Costo de Intervención" value={formatUsd(selectedEquipDetail.maintenance_cost)} valueColor={ThemeColors.brand.primary} />
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
+
+      {/* Modal reutilizable de Ficha de Colaborador */}
+      <Modal
+        open={Boolean(selectedWfDetail)}
+        title={selectedWfDetail ? selectedWfDetail.full_name : ""}
+        subtitle={selectedWfDetail ? `ID: ${selectedWfDetail.employee_id} · Cargo: ${selectedWfDetail.role}` : ""}
+        maxWidth={500}
+        onClose={() => setSelectedWfDetail(null)}
+        footer={
+          <div style={{ marginLeft: "auto" }}>
+            <button className="btn btn-primary" onClick={() => setSelectedWfDetail(null)}>
+              Cerrar Ficha
+            </button>
+          </div>
+        }
+      >
+        {selectedWfDetail && (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
+            <MetricTile label="Departamento" value={selectedWfDetail.department} />
+            <MetricTile label="Proyecto Asignado" value={selectedWfDetail.project_name} />
+            <MetricTile label="Horas Trabajadas" value={`${selectedWfDetail.hours_worked} hrs`} valueColor={ThemeColors.status.success.main} />
+            <MetricTile label="Score Productividad" value={`${selectedWfDetail.productivity_score} pts`} valueColor={ThemeColors.brand.primaryMuted} />
+          </div>
+        )}
+      </Modal>
 
       {/* Tabla con máximo de 10 filas visibles y modal para ver el total */}
       <div className="card">

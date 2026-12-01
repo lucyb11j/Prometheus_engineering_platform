@@ -92,6 +92,7 @@ export const ForecastingPage: React.FC = () => {
       period: f.period,
       actual_cost: null as number | null,
       predicted_cost: f.predicted_cost,
+      lower_bound: f.lower_bound,
       upper_bound: f.upper_bound,
     }));
     return [...hist, ...pred];
@@ -118,6 +119,8 @@ export const ForecastingPage: React.FC = () => {
     { key: "eq", header: "Equipo", render: (r) => <strong>{r.equipment_name}</strong> },
     { key: "type", header: "Tipo", render: (r) => r.equipment_type },
     { key: "corr", header: "Correctivos / Total", render: (r) => `${r.corrective_count} / ${r.event_count}` },
+    { key: "mttr", header: "MTTR / MTBF", render: (r) => `${r.mttr_hours ?? "-"}h / ${r.mtbf_hours ?? "-"}h` },
+    { key: "rul", header: "RUL Est.", render: (r) => <strong>{r.estimated_rul_days ?? "-"} d</strong> },
     { key: "prob", header: "Prob. Falla", render: (r) => `${(r.failure_probability * 100).toFixed(1)}%` },
     { key: "tier", header: "Riesgo", render: (r) => <StatusBadge value={r.failure_risk_tier} /> },
     { key: "act", header: "Acción Recomendada", render: (r) => r.recommended_action },
@@ -247,6 +250,7 @@ export const ForecastingPage: React.FC = () => {
                   <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
                   <Legend />
                   <Area type="monotone" dataKey="upper_bound" name="Límite Superior 95%" stroke={ThemeColors.brand.purple} fill={ThemeColors.surface.muted} />
+                  <Line type="monotone" dataKey="lower_bound" name="Límite Inferior 95%" stroke={ThemeColors.text.subtle} strokeDasharray="3 3" dot={false} />
                   <Line type="monotone" dataKey="actual_cost" name="Gasto Real" stroke={ThemeColors.brand.primary} strokeWidth={2.5} />
                   <Line type="monotone" dataKey="predicted_cost" name="Pronóstico ML" stroke={ThemeColors.brand.purple} strokeDasharray="5 5" strokeWidth={2.5} />
                 </ComposedChart>

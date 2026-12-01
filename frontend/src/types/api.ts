@@ -8,6 +8,7 @@ export interface ApiResponse<T> {
 
 export interface TokenData {
   access_token: string;
+  refresh_token?: string | null;
   token_type: string;
   expires_in_minutes: number;
   role: Role;
@@ -109,6 +110,14 @@ export interface ExecutiveSummaryOut {
   avg_risk_score: number;
   total_hours_worked: number;
   total_maintenance_cost: number;
+  total_earned_value?: number;
+  avg_cpi?: number;
+  total_cost_variance_evm?: number;
+  total_eac?: number;
+  total_etc?: number;
+  total_vac?: number;
+  global_tcpi?: number | null;
+  budget_utilization_pct?: number;
 }
 
 export interface ProjectDashboardOut {
@@ -125,6 +134,16 @@ export interface ProjectDashboardOut {
   latest_actual_progress: number;
   latest_planned_progress: number;
   performance_status: string;
+  earned_value?: number;
+  cost_variance_evm?: number;
+  cpi?: number;
+  eac?: number;
+  etc?: number;
+  vac?: number;
+  tcpi?: number | null;
+  budget_utilization_pct?: number;
+  location_city?: string | null;
+  location_country?: string | null;
 }
 
 export interface PaginatedRowsOut {
@@ -137,7 +156,8 @@ export interface PaginatedRowsOut {
 export interface PortfolioTrendsOut {
   monthly_costs: { period: string; planned_cost: number; actual_cost: number }[];
   risk_distribution: { level: string; count: number; total_impact: number }[];
-  cost_by_type: { project_type: string; budget: number; actual_cost: number }[];
+  cost_by_type: { project_type: string; budget: number; actual_cost: number; earned_value?: number }[];
+  risk_heatmap?: { prob_bucket: number; sev_bucket: number; count: number; total_emv: number }[];
 }
 
 export interface ProjectDetailOut {
@@ -230,6 +250,10 @@ export interface PortfolioForecastOut {
     event_count: number;
     corrective_count: number;
     total_downtime_hours: number;
+    mttr_hours?: number;
+    mtbf_hours?: number;
+    availability_pct?: number;
+    estimated_rul_days?: number;
     failure_probability: number;
     failure_risk_tier: string;
     estimated_next_30d_downtime: number;

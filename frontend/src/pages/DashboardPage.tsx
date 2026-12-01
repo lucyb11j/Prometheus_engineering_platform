@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Download, Eye, FileSpreadsheet, TrendingUp, AlertTriangle, CheckCircle2, X } from "lucide-react";
+import { Download, Eye, FileSpreadsheet, TrendingUp, AlertTriangle, CheckCircle2 } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -19,12 +19,14 @@ import { apiRequest, downloadReportFile } from "../api/client";
 import { ProjectDetailView } from "../components/projects/ProjectDetailView";
 import { ColumnDef, DataTable } from "../components/ui/DataTable";
 import { KpiCard } from "../components/ui/KpiCard";
+import { MetricTile } from "../components/ui/MetricTile";
+import { Modal } from "../components/ui/Modal";
 import { ProgressBar } from "../components/ui/ProgressBar";
 import { RoleGuard } from "../components/ui/RoleGuard";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { ExecutiveSummaryOut, PortfolioTrendsOut, ProjectDashboardOut } from "../types/api";
 import { formatCompactUsd, formatUsd } from "../utils/format";
-import { ThemeColors, RISK_COLORS, getSpiColor } from "../theme";
+import { AppIcons, ThemeColors, RISK_COLORS, getCpiColor, getSpiColor } from "../theme";
 
 export const DashboardPage: React.FC = () => {
   const [summary, setSummary] = useState<ExecutiveSummaryOut | null>(null);
@@ -107,10 +109,10 @@ export const DashboardPage: React.FC = () => {
     return <ProjectDetailView projectId={selectedProjectId} onBack={() => setSelectedProjectId(null)} />;
   }
 
-  const handleExport = async (fmt: "pdf" | "excel") => {
+  const handleExport = async (fmt: "pdf" | "excel" | "csv") => {
     setExporting(fmt);
     try {
-      const ext = fmt === "excel" ? "xlsx" : "pdf";
+      const ext = fmt === "excel" ? "xlsx" : fmt;
       await downloadReportFile(`/reports/executive/${fmt}`, `prometheus_executive_report.${ext}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al exportar");
@@ -123,16 +125,29 @@ export const DashboardPage: React.FC = () => {
     { key: "id", header: "Código", render: (r) => <strong>{r.project_id}</strong> },
     { key: "name", header: "Proyecto", render: (r) => r.project_name },
     { key: "type", header: "Sector", render: (r) => r.project_type || "-" },
-    { key: "budget", header: "Presupuesto Base", render: (r) => formatUsd(r.budget) },
-    { key: "actual", header: "Costo Real", render: (r) => formatUsd(r.total_actual_cost) },
+    { key: "budget", header: "Presupuesto (BAC)", render: (r) => formatUsd(r.budget) },
+    { key: "actual", header: "Costo Real (AC)", render: (r) => formatUsd(r.total_actual_cost) },
+    { key: "ev", header: "Valor Ganado (EV)", render: (r) => formatUsd(r.earned_value ?? 0) },
     {
       key: "spi",
-      header: "SPI (Plazo)",
+      header: "SPI",
       render: (r) => (
         <span style={{ fontWeight: 600, color: getSpiColor(r.avg_spi) }}>
           {r.avg_spi.toFixed(2)}
         </span>
       ),
+    },
+    {
+      key: "cpi",
+      header: "CPI",
+      render: (r) => {
+        const cpi = r.cpi ?? 1.0;
+        return (
+          <span style={{ fontWeight: 600, color: getCpiColor(cpi) }}>
+            {cpi.toFixed(2)}
+          </span>
+        );
+      },
     },
     {
       key: "progress",
@@ -151,7 +166,15 @@ export const DashboardPage: React.FC = () => {
     },
   ];
 
-  const globalCpi = summary && summary.total_actual_cost > 0 ? summary.total_planned_cost / summary.total_actual_cost : 1;
+  // Índices EVM reales calculados en el Data Warehouse (CPI = EV / AC)
+  const globalEv = summary?.total_earned_value ?? 0;
+  const globalCpi = summary?.avg_cpi ?? (summary && summary.total_actual_cost > 0 ? globalEv / summary.total_actual_cost : 1.0);
+  const globalCvEvm = summary?.total_cost_variance_evm ?? (globalEv - (summary?.total_actual_cost ?? 0));
+  const globalEac = summary?.total_eac ?? (summary ? summary.total_budget / Math.max(globalCpi, 0.1) : 0);
+  const globalEtc = summary?.total_etc ?? Math.max(globalEac - (summary?.total_actual_cost ?? 0), 0);
+  const globalVac = summary?.total_vac ?? ((summary?.total_budget ?? 0) - globalEac);
+  const globalTcpi = summary?.global_tcpi;
+  const budgetUtilPct = summary?.budget_utilization_pct ?? (summary && summary.total_budget > 0 ? (summary.total_actual_cost / summary.total_budget) * 100 : 0);
   const costDeltaPct = summary && summary.total_planned_cost > 0
     ? ((summary.total_actual_cost - summary.total_planned_cost) / summary.total_planned_cost) * 100
     : 0;
@@ -162,12 +185,16 @@ export const DashboardPage: React.FC = () => {
         <div>
           <h1 style={{ margin: 0, fontSize: 22 }}>Resumen Ejecutivo del Portafolio</h1>
           <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--text-muted)" }}>
-            Control Tower Corporativo — Pulsa sobre cualquier barra o proyecto para auditar su estado financiero detallado
+            Control Tower Corporativo EVM (PMI) — Pulsa sobre cualquier barra o tarjeta KPI para auditar fórmulas y desvíos
           </p>
         </div>
 
         <RoleGuard permission="reports:export">
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="btn" disabled={exporting !== null} onClick={() => handleExport("csv")}>
+              <AppIcons.business.report size={15} />
+              {exporting === "csv" ? "Generando..." : "Exportar CSV"}
+            </button>
             <button className="btn" disabled={exporting !== null} onClick={() => handleExport("excel")}>
               <FileSpreadsheet size={15} />
               {exporting === "excel" ? "Generando..." : "Exportar Excel"}
@@ -193,58 +220,52 @@ export const DashboardPage: React.FC = () => {
             value={`${summary.active_projects} / ${summary.total_projects} Activos`}
             hint={`${healthCounts.onTrack} On Track · ${healthCounts.atRisk} At Risk · ${healthCounts.critical} Critical`}
             tone={healthCounts.critical > healthCounts.onTrack ? "danger" : "success"}
-            backTitle="Desglose por Estado"
+            backTitle="Semáforo Compuesto (SPI & CPI)"
             backDetails={[
               { label: "En Meta (On Track)", value: `${healthCounts.onTrack} proyectos`, color: ThemeColors.status.success.main },
               { label: "Observados (At Risk)", value: `${healthCounts.atRisk} proyectos`, color: ThemeColors.status.warning.main },
               { label: "Críticos (Critical)", value: `${healthCounts.critical} proyectos`, color: ThemeColors.status.danger.main },
             ]}
-            backFormula="SWITCH(TRUE(), [SPI]>=0.95, 'On Track', [SPI]>=0.85, 'At Risk', 'Critical')"
+            backFormula="MIN(SPI, CPI) >= 0.95 -> On Track | >= 0.85 -> At Risk | < 0.85 -> Critical"
           />
           <KpiCard
-            label="Presupuesto Consolidado"
+            label="Presupuesto (BAC) & Utilización"
             value={formatUsd(summary.total_budget)}
-            hint={`Mantenimiento Flota: ${formatUsd(summary.total_maintenance_cost)}`}
+            hint={`Utilización: ${budgetUtilPct.toFixed(1)}% · Mtto Flota: ${formatUsd(summary.total_maintenance_cost)}`}
             tone="primary"
-            backTitle="Distribución de Fondos"
+            backTitle="Proyección Financiera EVM"
             backDetails={[
-              { label: "Presupuesto Obras", value: formatUsd(summary.total_budget) },
-              { label: "Costo Mtto. Flota", value: formatUsd(summary.total_maintenance_cost) },
-              { label: "Ratio Mtto / Capex", value: `${((summary.total_maintenance_cost / summary.total_budget) * 100).toFixed(1)}%` },
+              { label: "EAC (Estimado al Cierre)", value: formatUsd(globalEac), color: ThemeColors.brand.purple },
+              { label: "ETC (Faltante por Gastar)", value: formatUsd(globalEtc) },
+              { label: "VAC (BAC - EAC)", value: formatUsd(globalVac), color: globalVac < 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main },
             ]}
-            backFormula="[Total Budget] = SUM(dim_project[budget])"
+            backFormula="EAC = BAC / CPI | ETC = EAC - AC | VAC = BAC - EAC"
           />
           <KpiCard
-            label="Costo Real Devengado"
-            value={formatUsd(summary.total_actual_cost)}
-            hint={`Línea Base: ${formatUsd(summary.total_planned_cost)} (${costDeltaPct >= 0 ? "+" : ""}${costDeltaPct.toFixed(1)}%)`}
-            tone={costDeltaPct > 5 ? "danger" : costDeltaPct > 0 ? "warning" : "success"}
-            backTitle="Variación Financiera"
+            label="Valor Ganado (EV) vs Real (AC)"
+            value={formatUsd(globalEv)}
+            hint={`AC: ${formatUsd(summary.total_actual_cost)} · CV: ${formatUsd(globalCvEvm)}`}
+            tone={globalCvEvm < 0 ? (costDeltaPct > 5 ? "danger" : "warning") : "success"}
+            backTitle="Variación de Costo EVM (PMI)"
             backDetails={[
-              { label: "Costo Planificado (PV)", value: formatUsd(summary.total_planned_cost) },
+              { label: "Valor Ganado (EV)", value: formatUsd(globalEv), color: ThemeColors.status.success.main },
               { label: "Costo Real (AC)", value: formatUsd(summary.total_actual_cost), color: ThemeColors.brand.primary },
-              { label: "Desvío Neto (AC - PV)", value: formatUsd(summary.total_actual_cost - summary.total_planned_cost), color: costDeltaPct > 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main },
+              { label: "Cost Variance (EV - AC)", value: formatUsd(globalCvEvm), color: globalCvEvm < 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main },
             ]}
-            backFormula="[Cost Variance (CV)] = [Earned Value] - [Actual Cost]"
+            backFormula="EV = BAC * (% Avance Real) | CV = EV - AC"
           />
           <KpiCard
             label="Índices EVM (SPI / CPI)"
             value={`${summary.avg_spi.toFixed(2)} / ${globalCpi.toFixed(2)}`}
-            hint={
-              summary.avg_spi >= 0.95
-                ? "Cronograma en meta (SPI ≥ 0.95)"
-                : summary.avg_spi >= 0.85
-                ? "Alerta de plazo (0.85 ≤ SPI < 0.95)"
-                : "Retraso crítico (SPI < 0.85)"
-            }
-            tone={summary.avg_spi >= 0.95 ? "success" : summary.avg_spi >= 0.85 ? "warning" : "danger"}
-            backTitle="Eficiencia EVM"
+            hint={`TCPI requerido: ${globalTcpi !== null && globalTcpi !== undefined ? globalTcpi.toFixed(2) : "N/A"}`}
+            tone={Math.min(summary.avg_spi, globalCpi) >= 0.95 ? "success" : Math.min(summary.avg_spi, globalCpi) >= 0.85 ? "warning" : "danger"}
+            backTitle="Eficiencia EVM Completa"
             backDetails={[
-              { label: "SPI (Schedule Perf.)", value: summary.avg_spi.toFixed(2), color: summary.avg_spi >= 0.95 ? ThemeColors.status.success.main : ThemeColors.status.danger.main },
-              { label: "CPI (Cost Perf.)", value: globalCpi.toFixed(2), color: globalCpi >= 1 ? ThemeColors.status.success.main : ThemeColors.status.warning.main },
-              { label: "Avance Promedio", value: `${(projects.reduce((a, b) => a + b.latest_actual_progress, 0) / (projects.length || 1)).toFixed(1)}%` },
+              { label: "SPI (Cronograma)", value: summary.avg_spi.toFixed(2), color: getSpiColor(summary.avg_spi) },
+              { label: "CPI (EV / AC)", value: globalCpi.toFixed(2), color: getCpiColor(globalCpi) },
+              { label: "TCPI ((BAC-EV)/(BAC-AC))", value: globalTcpi !== null && globalTcpi !== undefined ? globalTcpi.toFixed(2) : "N/A" },
             ]}
-            backFormula="[SPI] = DIVIDE([EV], [PV]) | [CPI] = DIVIDE([EV], [AC])"
+            backFormula="SPI = EV / PV | CPI = EV / AC | TCPI = (BAC - EV) / (BAC - AC)"
           />
           <KpiCard
             label="Severidad de Riesgo & HH"
@@ -255,9 +276,9 @@ export const DashboardPage: React.FC = () => {
             backDetails={[
               { label: "Severidad Promedio", value: `${summary.avg_risk_score.toFixed(1)} / 10 pts` },
               { label: "Horas Hombre Totales", value: `${Math.round(summary.total_hours_worked).toLocaleString()} h` },
-              { label: "Proyectos Monitoreados", value: `${summary.active_projects} activos` },
+              { label: "Avance Físico Prom.", value: `${(projects.reduce((a, b) => a + b.latest_actual_progress, 0) / (projects.length || 1)).toFixed(1)}%` },
             ]}
-            backFormula="[Risk Score] = [Probability] * [Severity]"
+            backFormula="Risk Score = Probability * Severity"
           />
         </div>
       )}
@@ -420,61 +441,15 @@ export const DashboardPage: React.FC = () => {
         )}
       </div>
 
-      {/* Modal flotante de detalle rápido al hacer clic en una barra */}
-      {selectedBarProject && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: "rgba(15, 23, 42, 0.55)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 9999,
-            padding: 16,
-          }}
-          onClick={() => setSelectedBarProject(null)}
-        >
-          <div
-            className="card"
-            style={{ width: "100%", maxWidth: 540, boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.2)", animation: "fadeIn 0.15s ease" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: 17 }}>
-                  {selectedBarProject.project_id} — {selectedBarProject.project_name}
-                </h3>
-                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Sector: {selectedBarProject.project_type || "General"}</span>
-              </div>
-              <button className="btn" style={{ padding: "4px 8px" }} onClick={() => setSelectedBarProject(null)}>
-                <X size={15} />
-              </button>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10, marginBottom: 14 }}>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Presupuesto Base</div>
-                <div style={{ fontSize: 16, fontWeight: 700 }}>{formatUsd(selectedBarProject.budget)}</div>
-              </div>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Costo Real Acumulado</div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: ThemeColors.brand.primary }}>{formatUsd(selectedBarProject.total_actual_cost)}</div>
-              </div>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Índice SPI (Cronograma)</div>
-                <div style={{ fontSize: 16, fontWeight: 700 }}>{selectedBarProject.avg_spi.toFixed(2)}</div>
-              </div>
-              <div style={{ padding: 10, background: ThemeColors.surface.muted, borderRadius: 6, border: `1px solid ${ThemeColors.border.default}` }}>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Avance Físico Actual</div>
-                <div style={{ fontSize: 16, fontWeight: 700 }}>{selectedBarProject.latest_actual_progress.toFixed(1)}%</div>
-              </div>
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      {/* Modal reutilizable de detalle rápido al hacer clic en una barra */}
+      <Modal
+        open={Boolean(selectedBarProject)}
+        title={selectedBarProject ? `${selectedBarProject.project_id} — ${selectedBarProject.project_name}` : ""}
+        subtitle={`Sector: ${selectedBarProject?.project_type || "General"}`}
+        onClose={() => setSelectedBarProject(null)}
+        footer={
+          selectedBarProject ? (
+            <>
               <StatusBadge value={selectedBarProject.performance_status} />
               <button
                 className="btn btn-primary"
@@ -485,10 +460,21 @@ export const DashboardPage: React.FC = () => {
               >
                 <Eye size={14} /> Abrir Ficha 360° Completa
               </button>
-            </div>
+            </>
+          ) : null
+        }
+      >
+        {selectedBarProject && (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
+            <MetricTile label="Presupuesto Base (BAC)" value={formatUsd(selectedBarProject.budget)} />
+            <MetricTile label="Costo Real Acumulado (AC)" value={formatUsd(selectedBarProject.total_actual_cost)} valueColor={ThemeColors.brand.primary} />
+            <MetricTile label="Valor Ganado (EV)" value={formatUsd(selectedBarProject.earned_value ?? 0)} valueColor={ThemeColors.status.success.main} />
+            <MetricTile label="EAC Proyectado" value={formatUsd(selectedBarProject.eac ?? selectedBarProject.budget)} valueColor={ThemeColors.brand.purple} />
+            <MetricTile label="Índices SPI / CPI" value={`${selectedBarProject.avg_spi.toFixed(2)} / ${(selectedBarProject.cpi ?? 1).toFixed(2)}`} />
+            <MetricTile label="Avance Físico Actual" value={`${selectedBarProject.latest_actual_progress.toFixed(1)}%`} />
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
 
       {/* Tabla principal colocada al final a ancho completo con búsqueda y filtro */}
       <div className="card">

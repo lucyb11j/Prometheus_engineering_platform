@@ -154,7 +154,8 @@ body {
   transform-style: preserve-3d;
 }
 
-.kpi-flip-container:hover .kpi-flip-inner {
+.kpi-flip-container:hover .kpi-flip-inner,
+.kpi-flip-container.is-flipped .kpi-flip-inner {
   transform: rotateY(180deg);
 }
 
@@ -380,12 +381,55 @@ tbody tr:hover {
   color: var(--text-muted);
 }
 
+.skeleton-card {
+  background: linear-gradient(90deg, var(--surface-muted) 25%, var(--border) 50%, var(--surface-muted) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite linear;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: 76px repeat(5, 1fr);
+  gap: 4px;
+  font-size: 11px;
+}
+
+.heatmap-cell {
+  border-radius: 6px;
+  padding: 8px 4px;
+  text-align: center;
+  font-weight: 700;
+  border: 1px solid var(--border);
+}
+
 @media (max-width: 900px) {
   .app-shell {
     flex-direction: column;
   }
   .sidebar {
     width: 100%;
+    padding: 12px 14px;
+  }
+  .nav-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .nav-btn {
+    width: auto;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .charts-grid-2 {
+    grid-template-columns: 1fr;
+  }
+  .content {
+    padding: 16px;
   }
 }
 

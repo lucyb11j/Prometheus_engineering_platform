@@ -10,51 +10,50 @@ def load_project_features(db: Session) -> pd.DataFrame:
     rows = db.execute(
         text("""
             SELECT
-                project_key, project_id, project_name, project_type, status,
-                budget::float AS budget,
-                total_planned_cost::float AS total_planned_cost,
-                total_actual_cost::float AS total_actual_cost,
-                total_cost_variance::float AS total_cost_variance,
-                avg_spi::float AS avg_spi,
-                COALESCE(cpi, 1.0)::float AS cpi,
-                COALESCE(latest_actual_progress, 0)::float AS latest_actual_progress,
-                COALESCE(latest_planned_progress, 0)::float AS latest_planned_progress,
-                risk_count::int AS risk_count,
-                COALESCE(avg_risk_score, 0)::float AS avg_risk_score
-            FROM curated.mart_project_performance
-            ORDER BY project_key ASC
+                mp.project_key, mp.project_id, mp.project_name, mp.project_type, mp.status,
+                mp.budget::float AS budget,
+                mp.total_planned_cost::float AS total_planned_cost,
+                mp.total_actual_cost::float AS total_actual_cost,
+                mp.total_cost_variance::float AS total_cost_variance,
+                mp.avg_spi::float AS avg_spi,
+                COALESCE(mp.cpi, 1.0)::float AS cpi,
+                COALESCE(mp.latest_actual_progress, 0)::float AS latest_actual_progress,
+                COALESCE(mp.latest_planned_progress, 0)::float AS latest_planned_progress,
+                mp.risk_count::int AS risk_count,
+                COALESCE(mp.avg_risk_score, 0)::float AS avg_risk_score,
+                dp.start_date::text AS start_date,
+                dp.planned_end_date::text AS planned_end_date
+            FROM curated.mart_project_performance mp
+            LEFT JOIN curated.dim_project dp ON dp.project_key = mp.project_key
+            ORDER BY mp.project_key ASC
         """)
     ).mappings().all()
     return pd.DataFrame([dict(r) for r in rows])
 
 
 def load_project_cost_timeseries(db: Session, project_id: str | None = None) -> pd.DataFrame:
-    """Extrae serie mensual de costos desde curated.v_cost_dashboard."""
-    where = "WHERE project_id = :project_id" if project_id else ""
-    params = {"project_id": project_id} if project_id else {}
+    """Extrae serie mensual de costos desde curated.v_cost_dashboard (parametrizado seguro)."""
     rows = db.execute(
-        text(f"""
+        text("""
             SELECT
                 project_id,
                 TO_CHAR(full_date, 'YYYY-MM') AS period,
                 SUM(planned_cost)::float AS planned_cost,
                 SUM(actual_cost)::float AS actual_cost
             FROM curated.v_cost_dashboard
-            {where}
+            WHERE (:project_id IS NULL OR project_id = :project_id)
             GROUP BY project_id, 2
             ORDER BY project_id, 2 ASC
         """),
-        params,
+        {"project_id": project_id},
     ).mappings().all()
     return pd.DataFrame([dict(r) for r in rows])
 
 
 def load_schedule_timeseries(db: Session, project_key: int | None = None) -> pd.DataFrame:
-    """Extrae serie temporal de avance físico desde curated.fact_schedule."""
-    where = "WHERE fs.project_key = :project_key" if project_key is not None else ""
-    params = {"project_key": project_key} if project_key is not None else {}
+    """Extrae serie temporal de avance físico desde curated.fact_schedule (parametrizado seguro)."""
     rows = db.execute(
-        text(f"""
+        text("""
             SELECT
                 fs.project_key,
                 dd.full_date::text AS period,
@@ -63,29 +62,37 @@ def load_schedule_timeseries(db: Session, project_key: int | None = None) -> pd.
                 fs.spi::float AS spi
             FROM curated.fact_schedule fs
             JOIN curated.dim_date dd ON dd.date_key = fs.date_key
-            {where}
+            WHERE (:project_key IS NULL OR fs.project_key = :project_key)
             ORDER BY fs.project_key, dd.full_date ASC
         """),
-        params,
+        {"project_key": project_key},
     ).mappings().all()
     return pd.DataFrame([dict(r) for r in rows])
 
 
 def load_equipment_maintenance_features(db: Session) -> pd.DataFrame:
-    """Extrae features de confiabilidad por equipo desde curated.v_maintenance_dashboard."""
+    """Extrae features de confiabilidad (MTBF/MTTR/RUL) por equipo desde curated.v_maintenance_dashboard."""
     rows = db.execute(
         text("""
+            WITH span AS (
+                SELECT GREATEST(
+                    COALESCE((MAX(full_date) - MIN(full_date))::int, 30),
+                    30
+                ) AS observation_days
+                FROM curated.v_maintenance_dashboard
+            )
             SELECT
-                equipment_id,
-                equipment_name,
-                equipment_type,
-                equipment_status,
+                m.equipment_id,
+                m.equipment_name,
+                m.equipment_type,
+                m.equipment_status,
                 COUNT(*)::int AS event_count,
-                SUM(CASE WHEN LOWER(maintenance_type) LIKE '%correct%' OR LOWER(maintenance_type) LIKE '%emerg%' THEN 1 ELSE 0 END)::int AS corrective_count,
-                SUM(downtime_hours)::float AS total_downtime_hours,
-                SUM(maintenance_cost)::float AS total_maintenance_cost
-            FROM curated.v_maintenance_dashboard
-            GROUP BY equipment_id, equipment_name, equipment_type, equipment_status
+                SUM(CASE WHEN LOWER(m.maintenance_type) LIKE '%correct%' OR LOWER(m.maintenance_type) LIKE '%emerg%' THEN 1 ELSE 0 END)::int AS corrective_count,
+                SUM(m.downtime_hours)::float AS total_downtime_hours,
+                SUM(m.maintenance_cost)::float AS total_maintenance_cost,
+                (SELECT observation_days FROM span)::int AS observation_days
+            FROM curated.v_maintenance_dashboard m
+            GROUP BY m.equipment_id, m.equipment_name, m.equipment_type, m.equipment_status
             ORDER BY total_downtime_hours DESC
         """)
     ).mappings().all()
@@ -112,11 +119,11 @@ def load_risk_features(db: Session) -> pd.DataFrame:
 
 
 def load_scada_readings_features(db: Session, limit: int = 1000) -> pd.DataFrame:
-    """Extrae lecturas de telemetría SCADA desde raw.scada_readings para detección de anomalías (D27)."""
+    """Extrae lecturas de telemetría SCADA desde curated.v_scada_readings (arquitectura Medallion)."""
     rows = db.execute(
         text("""
             SELECT
-                raw_id,
+                reading_id AS raw_id,
                 equipment_id,
                 sensor_type,
                 reading_value::float AS reading_value,
@@ -124,7 +131,7 @@ def load_scada_readings_features(db: Session, limit: int = 1000) -> pd.DataFrame
                 reading_timestamp::text AS reading_timestamp,
                 COALESCE(quality_flag, TRUE) AS quality_flag,
                 location
-            FROM raw.scada_readings
+            FROM curated.v_scada_readings
             WHERE reading_value IS NOT NULL
             ORDER BY reading_timestamp DESC
             LIMIT :limit

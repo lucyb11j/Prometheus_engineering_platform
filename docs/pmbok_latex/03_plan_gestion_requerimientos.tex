@@ -151,12 +151,12 @@ La trazabilidad vincula cada requerimiento con el objetivo de negocio, módulo d
 \endhead
 \hline
 \endfoot
-FR-001 & OE-04 & 1.2 Arquitectura \& IAM & Auth0 / Keycloak Service & TC-SEC-001: Val. MFA \& SSO \\ \hline
-FR-010 & OE-01 & 1.3 Framework Ingesta & Airflow / Prefect ETL Pipeline & TC-ETL-004: Ingesta ERP diaria \\ \hline
-FR-020 & OE-01 & 1.4 Data Warehouse & Star Schema / dbt models & TC-DW-002: Val. SCD Tipo 2 \\ \hline
-FR-030 & OE-02 & 1.5 Plataforma BI & Streamlit / Next.js / PBI & TC-BI-001: Carga Dashboard $<$2s \\ \hline
-FR-050 & OE-02 & 1.6 Machine Learning & Scikit-Learn / MLflow & TC-ML-003: Precisión RMSE $<$ 5\% \\ \hline
-FR-055 & OE-03 & 1.6 Machine Learning & Survival Analysis / XGBoost & TC-ML-008: Alerta RUL con 15d \\ \hline
+FR-001 & OE-04 & 1.2 Arquitectura \& IAM & FastAPI JWT (HS256) + bcrypt (SSO/MFA en R4) & TC-SEC-001: Auth JWT \& RBAC \\ \hline
+FR-010 & OE-01 & 1.3 Framework Ingesta & Python ETL CLI + Conectores OOP (\texttt{etl/}) & TC-ETL-004: Ingesta ERP diaria \\ \hline
+FR-020 & OE-01 & 1.4 Data Warehouse & Star Schema / dbt-core 1.12 models & TC-DW-002: Val. SCD Tipo 2 \\ \hline
+FR-030 & OE-02 & 1.5 Plataforma BI & React 18 + Vite / Streamlit / DAX PBI & TC-BI-001: Carga Dashboard $<$2s \\ \hline
+FR-050 & OE-02 & 1.6 Machine Learning & Scikit-Learn (RF/LR) + Joblib Registry & TC-ML-003: Validación K-Fold CV \\ \hline
+FR-055 & OE-03 & 1.6 Machine Learning & Confiabilidad ISO 14224 (MTBF/MTTR/RUL) & TC-ML-008: Estimación RUL activos \\ \hline
 \end{longtable}
 
 \section{Gestión de Cambios de Requerimientos}

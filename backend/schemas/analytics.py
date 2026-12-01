@@ -15,6 +15,14 @@ class ExecutiveSummaryOut(BaseModel):
     avg_risk_score: float
     total_hours_worked: float
     total_maintenance_cost: float
+    total_earned_value: float = 0.0
+    avg_cpi: float = 1.0
+    total_cost_variance_evm: float = 0.0
+    total_eac: float = 0.0
+    total_etc: float = 0.0
+    total_vac: float = 0.0
+    global_tcpi: float | None = None
+    budget_utilization_pct: float = 0.0
 
 
 class ProjectDashboardOut(BaseModel):
@@ -31,6 +39,16 @@ class ProjectDashboardOut(BaseModel):
     latest_actual_progress: float
     latest_planned_progress: float
     performance_status: str
+    earned_value: float = 0.0
+    cost_variance_evm: float = 0.0
+    cpi: float = 1.0
+    eac: float = 0.0
+    etc: float = 0.0
+    vac: float = 0.0
+    tcpi: float | None = None
+    budget_utilization_pct: float = 0.0
+    location_city: str | None = None
+    location_country: str | None = None
 
 
 class PaginatedRowsOut(BaseModel):
@@ -44,6 +62,7 @@ class PortfolioTrendsOut(BaseModel):
     monthly_costs: list[dict[str, Any]]
     risk_distribution: list[dict[str, Any]]
     cost_by_type: list[dict[str, Any]]
+    risk_heatmap: list[dict[str, Any]] = []
 
 
 class ProjectDetailOut(BaseModel):

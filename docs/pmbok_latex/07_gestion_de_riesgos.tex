@@ -281,7 +281,7 @@ La postura corporativa frente a los riesgos en Prometheus Analytics Platform se 
 \end{enumerate}
 
 \section{Presupuesto y Reservas de Gestión y Contingencia}
-El costo total estimado del proyecto según el Business Case aprobado asciende a \textbf{USD \$485,000}.
+El presupuesto inicial de desarrollo e infraestructura (CAPEX Fases 1--4) aprobado en el Business Case asciende a \textbf{USD \$185,000} (complementado con USD \$28,000 anuales de OPEX operativo).
 
 \begin{table}[h!]
 \centering
@@ -290,11 +290,11 @@ El costo total estimado del proyecto según el Business Case aprobado asciende a
 \begin{tabular}{|p{4.5cm}|>{\centering\arraybackslash}p{2.5cm}|>{\centering\arraybackslash}p{2cm}|p{6cm}|}
 \hline
 \rowcolor{primaryblue} \textcolor{white}{\textbf{Componente Presupuestario}} & \textcolor{white}{\textbf{Monto (USD)}} & \textcolor{white}{\textbf{\% Presupuesto}} & \textcolor{white}{\textbf{Mecanismo de Control y Liberación}} \\ \hline
-Costo Base de Trabajo & \$418,500 & 86.3\% & Control mediante Valor Ganado (EVM) quincenal. \\ \hline
-Reserva de Contingencia & \$42,500 & 8.8\% & Asignada a riesgos identificados (EMV calculado). Liberación exclusiva bajo aprobación del PM. \\ \hline
-\textbf{Línea Base de Costo} & \textbf{\$461,000} & \textbf{95.1\%} & \textbf{Línea base oficial de desempeño de costos.} \\ \hline
-Reserva de Gestión & \$24,000 & 4.9\% & Destinada a riesgos imprevistos ("unknown-unknowns"). Liberada únicamente por el Project Sponsor / CCB. \\ \hline
-\textbf{Presupuesto Total Proyecto} & \textbf{\$485,000} & \textbf{100.0\%} & Fondos totales aprobados por Alta Dirección. \\ \hline
+Costo Base de Trabajo & \$159,500 & 86.2\% & Control mediante Valor Ganado (EVM) quincenal. \\ \hline
+Reserva de Contingencia & \$16,500 & 8.9\% & Asignada a riesgos identificados (EMV calculado). Liberación exclusiva bajo aprobación del PM. \\ \hline
+\textbf{Línea Base de Costo} & \textbf{\$176,000} & \textbf{95.1\%} & \textbf{Línea base oficial de desempeño de costos.} \\ \hline
+Reserva de Gestión & \$9,000 & 4.9\% & Destinada a riesgos imprevistos ("unknown-unknowns"). Liberada únicamente por el Project Sponsor / CCB. \\ \hline
+\textbf{Presupuesto Total CAPEX} & \textbf{\$185,000} & \textbf{100.0\%} & Fondos CAPEX aprobados por Alta Dirección (Fases 1--4). \\ \hline
 \end{tabular}
 \end{table}
 
@@ -332,12 +332,12 @@ El Registro de Riesgos recopila las amenazas y oportunidades identificadas con s
 \endhead
 \hline
 \endfoot
-\textbf{R-001} & 1.1 Datos & Inconsistencia y registros corruptos en telemetría IoT y hojas de avance de obra. & Ausencia de validación en campo y dispositivos descalibrados. & 0.70 & 0.40 & \cellcolor{riskcrit}0.280 & Mitigar & Implementar Great Expectations y validación de esquemas pydantic con cuarentena y alertas automáticas de anomalías. & Data Lead \\ \hline
+\textbf{R-001} & 1.1 Datos & Inconsistencia y registros corruptos en telemetría IoT y hojas de avance de obra. & Ausencia de validación en campo y dispositivos descalibrados. & 0.70 & 0.40 & \cellcolor{riskcrit}0.280 & Mitigar & Validación de esquemas Pydantic, reglas Python (\texttt{audit.data\_quality\_log}), \texttt{dbt tests} y detección Isolation Forest. & Data Lead \\ \hline
 \textbf{R-002} & 3.1 Negocio & Resistencia al cambio por parte de jefes de planta y supervisores de obra. & Inercia operativa y preferencia por reportes manuales en papel/Excel. & 0.50 & 0.40 & \cellcolor{riskhigh}0.200 & Mitigar & Plan de Change Management, workshops semanales con gamificación y nombramiento de 'Data Champions' en cada planta. & Change Lead \\ \hline
 \textbf{R-003} & 1.5 Integr. & Retrasos en autorizaciones de acceso y credenciales de red para BD corporativas. & Procesos burocráticos de TI corporativa y auditoría interna. & 0.50 & 0.40 & \cellcolor{riskhigh}0.200 & Mitigar & Tramitar accesos desde el Sprint 0 con pre-aprobación del Sponsor y habilitación de datos mock sintetizados para pruebas. & PM \\ \hline
 \textbf{R-004} & 1.3 Ciber. & Fuga de datos confidenciales de costos o vulnerabilidad en almacenamiento cloud. & Errores de configuración de IAM o claves de API expuestas en repositorios. & 0.10 & 0.80 & \cellcolor{riskmed}0.080 & Evitar & Cifrado AES-256 en reposo, TLS 1.3, escaneo automático de secretos con GitGuardian y auditoría mensual de ciberseguridad. & Security Lead \\ \hline
-\textbf{R-005} & 1.2 Rendim. & Latencia de consulta en dashboards ejecutivos $>$ 1.8 segundos bajo concurrencia. & Consultas SQL complejas no optimizadas sobre tablas de gran volumen. & 0.50 & 0.20 & \cellcolor{riskmed}0.100 & Mitigar & Indexación de particiones, vistas materializadas dbt, pre-agregaciones OLAP y caché en memoria Redis. & DW Architect \\ \hline
-\textbf{R-006} & 1.4 ML & Drift o degradación en precisión de predicción de sobrecostos de obra. & Cambios bruscos de precios de insumos por inflación no reflejados en dataset. & 0.30 & 0.40 & \cellcolor{riskmed}0.120 & Mitigar & Pipeline automatizado de reentrenamiento quincenal en MLflow y fallback a modelo heurístico conservador. & MLOps Eng. \\ \hline
+\textbf{R-005} & 1.2 Rendim. & Latencia de consulta en dashboards ejecutivos $>$ 1.8 segundos bajo concurrencia. & Consultas SQL complejas no optimizadas sobre tablas de gran volumen. & 0.50 & 0.20 & \cellcolor{riskmed}0.100 & Mitigar & Indexación PostgreSQL 16, tablas materializadas dbt, compresión GZip y pre-agregaciones en capa \texttt{curated}. & DW Architect \\ \hline
+\textbf{R-006} & 1.4 ML & Drift o degradación en precisión de predicción de sobrecostos de obra. & Cambios bruscos de precios de insumos por inflación no reflejados en dataset. & 0.30 & 0.40 & \cellcolor{riskmed}0.120 & Mitigar & Pipeline automatizado de reentrenamiento con K-Fold CV (\texttt{ml\_training\_pipeline.py}), versionado en \texttt{registry.json} y fallback EVM. & MLOps Eng. \\ \hline
 \textbf{R-007} & 2.3 Talent. & Renuncia imprevista o rotación de ingenieros clave de datos/ML. & Alta demanda en el mercado tecnológico de perfiles Data \& AI. & 0.30 & 0.40 & \cellcolor{riskmed}0.120 & Mitigar & Documentación modular exhaustiva, pair-programming y retención de talento con bonos de finalización de proyecto. & PM \\ \hline
 \textbf{R-008} & 2.2 Costo & Consumo no controlado de cómputo en la nube (Snowflake/BigQuery/Cloud VMs). & Consultas analíticas ineficientes o clústeres no apagados tras procesar. & 0.50 & 0.20 & \cellcolor{riskmed}0.100 & Mitigar & Establecer cuotas presupuestarias diarias (budgets \& alerts), auto-suspensión de almacenes virtuales y auto-scaling estricto. & Cloud Architect \\ \hline
 \textbf{R-009} & 2.1 Gestión & Desviación de alcance por peticiones ad-hoc de directores ejecutivos (Scope Creep). & Falta de entendimiento del límite del MVP entre directores de área. & 0.50 & 0.20 & \cellcolor{riskmed}0.100 & Evitar & Proceso formal de Solicitud de Cambio (RFC) ante el Comité de Control de Cambios (CCB) sin excepciones. & PM \\ \hline
