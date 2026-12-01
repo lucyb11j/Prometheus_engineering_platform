@@ -10,7 +10,8 @@ import { TokenData, UserOut } from "../types/api";
 interface AuthContextValue {
   user: UserOut | null;
   loading: boolean;
-  login: (username: string, password: string) => Promise<void>;
+  login: (username: string, password: string, mfaCode?: string) => Promise<void>;
+  refreshProfile: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -41,10 +42,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .finally(() => setLoading(false));
   }, [clearSession]);
 
-  const login = useCallback(async (username: string, password: string) => {
+  const refreshProfile = useCallback(async () => {
+    const profile = await apiRequest<UserOut>("/auth/me");
+    setUser(profile);
+  }, []);
+
+  const login = useCallback(async (username: string, password: string, mfaCode?: string) => {
+    const body: Record<string, string> = { username, password };
+    if (mfaCode && mfaCode.trim()) {
+      body.mfa_code = mfaCode.trim();
+    }
     const tokenData = await apiRequest<TokenData>("/auth/login", {
       method: "POST",
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify(body),
     });
     setStoredToken(tokenData.access_token);
     const profile = await apiRequest<UserOut>("/auth/me");
@@ -62,7 +72,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [clearSession]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, refreshProfile, logout }}>
       {children}
     </AuthContext.Provider>
   );

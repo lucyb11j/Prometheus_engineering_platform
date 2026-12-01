@@ -6,6 +6,8 @@ export const LoginPage: React.FC = () => {
   const { login } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [showMfa, setShowMfa] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -14,9 +16,13 @@ export const LoginPage: React.FC = () => {
     setError(null);
     setSubmitting(true);
     try {
-      await login(username, password);
+      await login(username, password, showMfa ? mfaCode : undefined);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error de autenticación");
+      const msg = err instanceof Error ? err.message : "Error de autenticación";
+      if (msg.toLowerCase().includes("mfa")) {
+        setShowMfa(true);
+      }
+      setError(msg);
     } finally {
       setSubmitting(false);
     }
@@ -36,7 +42,7 @@ export const LoginPage: React.FC = () => {
       <form className="card" onSubmit={handleSubmit} style={{ width: "100%", maxWidth: 400 }}>
         <h2 style={{ margin: "0 0 4px", fontSize: 20 }}>Prometheus Analytics Platform</h2>
         <p style={{ margin: "0 0 20px", fontSize: 13, color: "var(--text-muted)" }}>
-          Control Tower Corporativo — Acceso JWT
+          Control Tower Corporativo — Acceso JWT &amp; MFA TOTP
         </p>
 
         {error && (
@@ -67,7 +73,7 @@ export const LoginPage: React.FC = () => {
           />
         </div>
 
-        <div style={{ marginBottom: 18 }}>
+        <div style={{ marginBottom: showMfa ? 12 : 14 }}>
           <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
             Contraseña
           </label>
@@ -80,6 +86,41 @@ export const LoginPage: React.FC = () => {
             required
           />
         </div>
+
+        {showMfa ? (
+          <div style={{ marginBottom: 16 }}>
+            <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+              Código MFA TOTP (6 dígitos)
+            </label>
+            <input
+              className="input"
+              inputMode="numeric"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              placeholder="Ej. 482910"
+              value={mfaCode}
+              onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))}
+              required
+            />
+          </div>
+        ) : (
+          <div style={{ marginBottom: 14, textAlign: "right" }}>
+            <button
+              type="button"
+              onClick={() => setShowMfa(true)}
+              style={{
+                background: "none",
+                border: "none",
+                padding: 0,
+                color: ThemeColors.brand.primary,
+                fontSize: 12,
+                cursor: "pointer",
+              }}
+            >
+              ¿Tu cuenta tiene MFA TOTP? Ingresar código
+            </button>
+          </div>
+        )}
 
         <button className="btn btn-primary" type="submit" disabled={submitting} style={{ width: "100%", justifyContent: "center" }}>
           {submitting ? "Validando..." : "Iniciar Sesión"}
@@ -94,4 +135,3 @@ export const LoginPage: React.FC = () => {
     </div>
   );
 };
-

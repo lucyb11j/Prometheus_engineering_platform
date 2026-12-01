@@ -1,11 +1,13 @@
 // Service Worker PWA — Prometheus Analytics Platform (Fase 2 Offline-Ready)
-// Estrategia: NetworkFirst para endpoints /api/v1/analytics y CacheFirst para assets estaticos.
-const STATIC_CACHE = "pap-static-v1";
-const API_CACHE = "pap-api-v1";
+// Estrategia: NetworkFirst para /api/v1/analytics y navegacion SPA (/index.html fallback), CacheFirst para assets.
+const STATIC_CACHE = "pap-static-v2";
+const API_CACHE = "pap-api-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => cache.addAll(["/", "/index.html", "/manifest.webmanifest"]))
+    caches.open(STATIC_CACHE).then((cache) =>
+      cache.addAll(["/", "/index.html", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"])
+    )
   );
   self.skipWaiting();
 });
@@ -35,6 +37,14 @@ self.addEventListener("fetch", (event) => {
           return resp;
         })
         .catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // Fallback SPA offline para rutas BrowserRouter (/operations, /projects/PRJ-001, etc.)
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request).catch(() => caches.match("/index.html"))
     );
     return;
   }

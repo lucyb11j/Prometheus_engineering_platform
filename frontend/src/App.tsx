@@ -1,12 +1,15 @@
-import React, { Suspense, lazy, useMemo, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
-import { ProjectDetailView } from "./components/projects/ProjectDetailView";
+import { apiRequest } from "./api/client";
+import { AlertsCenterModal } from "./components/alerts/AlertsCenterModal";
+import { MfaSettingsModal } from "./components/auth/MfaSettingsModal";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { LoadingState } from "./components/ui/LoadingState";
 import { hasPermission, NAV_ITEMS, PageId } from "./config/rbac";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { LoginPage } from "./pages/LoginPage";
 import { AppIcons, DesignTokens, ThemeColors } from "./theme";
+import { AlertNotificationOut } from "./types/api";
 
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const OperationsPage = lazy(() => import("./pages/OperationsPage"));
@@ -16,6 +19,9 @@ const AdvancedAnalyticsPage = lazy(() => import("./pages/AdvancedAnalyticsPage")
 const DigitalTwinPage = lazy(() => import("./pages/DigitalTwinPage"));
 const SourcesEtlPage = lazy(() => import("./pages/SourcesEtlPage"));
 const UsersPage = lazy(() => import("./pages/UsersPage"));
+const ProjectDetailView = lazy(() =>
+  import("./components/projects/ProjectDetailView").then((m) => ({ default: m.ProjectDetailView }))
+);
 
 const PAGE_ICONS: Record<PageId, React.ReactNode> = {
   dashboard: <AppIcons.nav.dashboard size={17} />,
@@ -38,8 +44,18 @@ const ProjectDeepLinkRoute: React.FC = () => {
 const AuthenticatedApp: React.FC = () => {
   const { user, loading, logout } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [mfaOpen, setMfaOpen] = useState(false);
+  const [alertCount, setAlertCount] = useState<number>(0);
   const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!user) return;
+    apiRequest<AlertNotificationOut[]>("/alerts?limit=40")
+      .then((res) => setAlertCount(res.length))
+      .catch(() => {});
+  }, [user]);
 
   const visibleNavItems = useMemo(
     () => NAV_ITEMS.filter((item) => hasPermission(user?.role, item.permission)),
@@ -67,6 +83,8 @@ const AuthenticatedApp: React.FC = () => {
   const MenuIcon = AppIcons.nav.menu;
   const CloseIcon = AppIcons.actions.close;
   const LogoutIcon = AppIcons.nav.logout;
+  const AlertsIcon = AppIcons.actions.alerts;
+  const MfaIcon = AppIcons.actions.mfa;
 
   const handleNav = (id: PageId) => {
     navigate(`/${id}`);
@@ -107,11 +125,16 @@ const AuthenticatedApp: React.FC = () => {
           ))}
         </nav>
 
-        <div style={{ borderTop: `1px solid ${ThemeColors.border.subtle}`, paddingTop: 14, fontSize: 12 }}>
-          <div style={{ color: ThemeColors.text.inverse, fontWeight: 600 }}>{user.full_name}</div>
-          <div style={{ color: ThemeColors.text.subtle, marginBottom: 10 }}>
-            {user.username} · <strong>{user.role}</strong>
+        <div style={{ borderTop: `1px solid ${ThemeColors.border.subtle}`, paddingTop: 14, fontSize: 12, display: "grid", gap: 8 }}>
+          <div>
+            <div style={{ color: ThemeColors.text.inverse, fontWeight: 600 }}>{user.full_name}</div>
+            <div style={{ color: ThemeColors.text.subtle }}>
+              {user.username} · <strong>{user.role}</strong>
+            </div>
           </div>
+          <button className="btn" style={{ width: "100%", justifyContent: "center" }} onClick={() => setMfaOpen(true)}>
+            <MfaIcon size={14} /> Seguridad MFA ({user.mfa_enabled ? "ON" : "OFF"})
+          </button>
           <button className="btn" style={{ width: "100%", justifyContent: "center" }} onClick={logout}>
             <LogoutIcon size={14} /> Cerrar sesión
           </button>
@@ -133,7 +156,19 @@ const AuthenticatedApp: React.FC = () => {
               Prometheus Analytics Platform · <strong>{currentItem?.label}</strong>
             </span>
           </div>
-          <span className="badge badge-neutral">Rol: {user.role}</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <button
+              type="button"
+              className="btn"
+              style={{ padding: "5px 10px", fontSize: 12 }}
+              onClick={() => setAlertsOpen(true)}
+              aria-label="Abrir centro de alertas"
+            >
+              <AlertsIcon size={14} color={alertCount > 0 ? ThemeColors.status.warning.main : undefined} />
+              <span>Alertas ({alertCount})</span>
+            </button>
+            <span className="badge badge-neutral">Rol: {user.role}</span>
+          </div>
         </header>
 
         <main className="content">
@@ -155,6 +190,9 @@ const AuthenticatedApp: React.FC = () => {
           </ErrorBoundary>
         </main>
       </div>
+
+      <AlertsCenterModal open={alertsOpen} onClose={() => setAlertsOpen(false)} onCountChange={setAlertCount} />
+      <MfaSettingsModal open={mfaOpen} onClose={() => setMfaOpen(false)} />
     </div>
   );
 };

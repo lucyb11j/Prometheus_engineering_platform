@@ -22,8 +22,29 @@ export interface UserOut {
   full_name: string;
   role: Role;
   is_active: boolean;
+  mfa_enabled?: boolean;
+  allowed_projects?: string[] | null;
   created_at: string;
   last_login_at: string | null;
+}
+
+export interface MfaSetupOut {
+  username: string;
+  secret: string;
+  otpauth_uri: string;
+  mfa_enabled: boolean;
+}
+
+export interface AlertNotificationOut {
+  notification_id: number;
+  channel: string;
+  category: string;
+  severity: string;
+  entity_id: string;
+  title: string;
+  message: string;
+  delivery_status: string;
+  created_at: string;
 }
 
 export interface UserAuditOut {

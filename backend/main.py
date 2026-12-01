@@ -14,6 +14,7 @@ from backend.core.logging_config import configure_structured_logging, get_logger
 from backend.core.metrics import HTTP_REQUEST_LATENCY, HTTP_REQUESTS_TOTAL
 from backend.services.auth_service import ensure_default_admin
 from backend.services.etl_service import reconcile_orphan_jobs
+from backend.services.scheduler_service import start_scheduler, stop_scheduler
 from backend.services.source_service import ensure_default_sources
 
 configure_structured_logging()
@@ -31,7 +32,11 @@ async def lifespan(_: FastAPI):
         reconcile_orphan_jobs(db)
     finally:
         db.close()
-    yield
+    start_scheduler()
+    try:
+        yield
+    finally:
+        await stop_scheduler()
 
 
 app = FastAPI(

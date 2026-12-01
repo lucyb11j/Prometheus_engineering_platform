@@ -23,11 +23,82 @@ _ALLOWED_PAGINATED_VIEWS = frozenset({"v_cost_dashboard", "v_risk_dashboard"})
 
 @router.get("/executive-summary", response_model=ApiResponse[ExecutiveSummaryOut])
 def executive_summary(
+    status_filter: str | None = Query(default=None, alias="status"),
+    project_type: str | None = Query(default=None),
+    country: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    _: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
+    current_user: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
 ):
-    """KPIs consolidados C-Level EVM desde curated.v_executive_summary."""
-    row = db.execute(text("SELECT * FROM curated.v_executive_summary LIMIT 1")).mappings().first()
+    """KPIs consolidados C-Level EVM con soporte de filtros globales (país, sector, estado) y RLS."""
+    allowed = get_allowed_projects(current_user)
+    has_filters = any([status_filter, project_type, country, allowed is not None])
+    if not has_filters:
+        row = db.execute(text("SELECT * FROM curated.v_executive_summary LIMIT 1")).mappings().first()
+    else:
+        row = db.execute(
+            text("""
+                WITH scoped AS (
+                    SELECT *
+                    FROM curated.v_project_dashboard
+                    WHERE (:status_filter IS NULL OR performance_status = :status_filter)
+                      AND (:project_type IS NULL OR project_type = :project_type)
+                      AND (:country IS NULL OR location_country = :country)
+                      AND (NOT :has_rls OR project_id = ANY(:allowed_projects))
+                ),
+                agg AS (
+                    SELECT
+                        COUNT(DISTINCT project_id)::int AS total_projects,
+                        COUNT(DISTINCT CASE WHEN status = 'Active' THEN project_id END)::int AS active_projects,
+                        COALESCE(SUM(budget), 0)::float AS total_budget,
+                        COALESCE(SUM(total_actual_cost), 0)::float AS total_actual_cost,
+                        COALESCE(SUM(total_planned_cost), 0)::float AS total_planned_cost,
+                        COALESCE(SUM(earned_value), 0)::float AS total_earned_value,
+                        COALESCE(SUM(eac), 0)::float AS total_eac,
+                        COALESCE(SUM(etc), 0)::float AS total_etc
+                    FROM scoped
+                )
+                SELECT
+                    CURRENT_DATE AS snapshot_date,
+                    a.total_projects,
+                    a.active_projects,
+                    a.total_budget,
+                    a.total_actual_cost,
+                    a.total_planned_cost,
+                    CASE WHEN a.total_planned_cost > 0
+                        THEN ROUND((a.total_earned_value / a.total_planned_cost)::numeric, 4)::float
+                        ELSE 1.0
+                    END AS avg_spi,
+                    COALESCE((SELECT AVG(r.risk_score)::float FROM curated.v_risk_dashboard r WHERE r.project_id IN (SELECT project_id FROM scoped)), 0.0) AS avg_risk_score,
+                    COALESCE((SELECT SUM(w.hours_worked)::float FROM curated.v_workforce_dashboard w WHERE w.project_id IN (SELECT project_id FROM scoped)), 0.0) AS total_hours_worked,
+                    COALESCE((SELECT SUM(maintenance_cost)::float FROM curated.fact_maintenance), 0.0) AS total_maintenance_cost,
+                    ROUND(a.total_earned_value::numeric, 2)::float AS total_earned_value,
+                    CASE WHEN a.total_actual_cost > 0
+                        THEN ROUND((a.total_earned_value / a.total_actual_cost)::numeric, 4)::float
+                        ELSE 1.0
+                    END AS avg_cpi,
+                    ROUND((a.total_earned_value - a.total_actual_cost)::numeric, 2)::float AS total_cost_variance_evm,
+                    ROUND(a.total_eac::numeric, 2)::float AS total_eac,
+                    ROUND(a.total_etc::numeric, 2)::float AS total_etc,
+                    ROUND((a.total_budget - a.total_eac)::numeric, 2)::float AS total_vac,
+                    CASE WHEN (a.total_budget - a.total_actual_cost) > 0
+                        THEN ROUND(((a.total_budget - a.total_earned_value) / (a.total_budget - a.total_actual_cost))::numeric, 4)::float
+                        ELSE NULL
+                    END AS global_tcpi,
+                    CASE WHEN a.total_budget > 0
+                        THEN ROUND(((a.total_actual_cost / a.total_budget) * 100)::numeric, 2)::float
+                        ELSE 0.0
+                    END AS budget_utilization_pct
+                FROM agg a
+            """),
+            {
+                "status_filter": status_filter,
+                "project_type": project_type,
+                "country": country,
+                "has_rls": allowed is not None,
+                "allowed_projects": allowed or [""],
+            },
+        ).mappings().first()
+
     if row is None:
         summary = ExecutiveSummaryOut(
             total_projects=0,
@@ -408,6 +479,10 @@ def risk_analytics(
 @router.get("/cashflow", response_model=ApiResponse[dict])
 def cashflow_and_margin(
     project_id: str | None = Query(default=None),
+    project_type: str | None = Query(default=None),
+    country: str | None = Query(default=None),
+    date_from: str | None = Query(default=None),
+    date_to: str | None = Query(default=None),
     target_margin_pct: float = Query(default=18.0, ge=0.0, le=60.0),
     db: Session = Depends(get_db),
     current_user: PlatformUser = Depends(require_roles(*_ALL_READ_ROLES)),
@@ -427,12 +502,20 @@ def cashflow_and_margin(
             FROM curated.v_cost_dashboard c
             LEFT JOIN curated.v_project_dashboard p ON p.project_id = c.project_id
             WHERE (:project_id IS NULL OR c.project_id = :project_id)
+              AND (:project_type IS NULL OR c.project_type = :project_type)
+              AND (:country IS NULL OR p.location_country = :country)
+              AND (:date_from IS NULL OR c.full_date >= CAST(:date_from AS DATE))
+              AND (:date_to IS NULL OR c.full_date <= CAST(:date_to AS DATE))
               AND (NOT :has_rls OR c.project_id = ANY(:allowed_projects))
             GROUP BY 1
             ORDER BY 1 ASC
         """),
         {
             "project_id": project_id,
+            "project_type": project_type,
+            "country": country,
+            "date_from": date_from,
+            "date_to": date_to,
             "has_rls": allowed is not None,
             "allowed_projects": allowed or [""],
         },

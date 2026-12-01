@@ -48,6 +48,8 @@ import {
   Menu,
   ShieldCheck,
   Maximize2,
+  Bell,
+  KeyRound,
 } from "lucide-react";
 
 export const AppIcons = {
@@ -115,6 +117,8 @@ export const AppIcons = {
     ai: Sparkles,
     close: X,
     expand: Maximize2,
+    alerts: Bell,
+    mfa: KeyRound,
   },
 } as const;
 

@@ -13,6 +13,7 @@ from backend.core.totp import get_totp_code
 from backend.main import app
 from backend.models.platform_models import AlertAcknowledgement, EtlJobRecord, EtlSchedule, PlatformUser
 from backend.services.etl_service import reconcile_orphan_jobs
+from backend.services.scheduler_service import cron_matches
 from etl.config.database import DatabaseConfig
 from ml.forecasting import forecast_portfolio_schedule, predict_equipment_failures
 from ml.models import (
@@ -486,3 +487,32 @@ def test_section4_dashboard_kpis_drift_digital_twin_and_etl_observability():
                 db.commit()
             finally:
                 db.close()
+
+
+def test_integration_filters_and_cron_scheduler():
+    """Verifica filtros sincronizados en executive-summary/cashflow y parser Cron del scheduler."""
+    assert cron_matches("0 5 * * *", datetime(2026, 12, 1, 5, 0, tzinfo=timezone.utc)) is True
+    assert cron_matches("0 5 * * *", datetime(2026, 12, 1, 5, 1, tzinfo=timezone.utc)) is False
+    assert cron_matches("*/15 8-18 * * 1-5", datetime(2026, 12, 1, 10, 30, tzinfo=timezone.utc)) is True
+
+    init_platform_schema()
+    with TestClient(app) as client:
+        login = client.post("/api/v1/auth/login", json={"username": "admin", "password": "Admin123!"})
+        assert login.status_code == 200
+        hdr = {"Authorization": f"Bearer {login.json()['data']['access_token']}"}
+
+        all_prjs = client.get("/api/v1/analytics/projects", headers=hdr).json()["data"]
+        sample_type = all_prjs[0]["project_type"]
+        filtered_exec = client.get(
+            f"/api/v1/analytics/executive-summary?project_type={sample_type}",
+            headers=hdr,
+        )
+        assert filtered_exec.status_code == 200
+        assert filtered_exec.json()["data"]["total_projects"] <= len(all_prjs)
+
+        filtered_cf = client.get(
+            f"/api/v1/analytics/cashflow?project_type={sample_type}",
+            headers=hdr,
+        )
+        assert filtered_cf.status_code == 200
+        assert "operating_margin_pct" in filtered_cf.json()["data"]["summary"]

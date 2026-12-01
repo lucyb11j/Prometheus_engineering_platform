@@ -21,7 +21,6 @@ import {
   YAxis,
 } from "recharts";
 import { apiRequest, downloadReportFile } from "../api/client";
-import { ProjectDetailView } from "../components/projects/ProjectDetailView";
 import { ColumnDef, DataTable } from "../components/ui/DataTable";
 import { KpiCard } from "../components/ui/KpiCard";
 import { MetricTile } from "../components/ui/MetricTile";
@@ -41,7 +40,6 @@ export const DashboardPage: React.FC = () => {
   const [projects, setProjects] = useState<ProjectDashboardOut[]>([]);
   const [allCountries, setAllCountries] = useState<string[]>([]);
   const [allTypes, setAllTypes] = useState<string[]>([]);
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [selectedBarProject, setSelectedBarProject] = useState<ProjectDashboardOut | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [countryFilter, setCountryFilter] = useState<string>("");
@@ -66,10 +64,10 @@ export const DashboardPage: React.FC = () => {
     if (countryFilter) projQs.set("country", countryFilter);
 
     Promise.all([
-      apiRequest<ExecutiveSummaryOut>("/analytics/executive-summary"),
+      apiRequest<ExecutiveSummaryOut>(`/analytics/executive-summary${projQs.toString() ? `?${projQs}` : ""}`),
       apiRequest<PortfolioTrendsOut>(`/analytics/portfolio-trends${trendQs.toString() ? `?${trendQs}` : ""}`),
       apiRequest<ProjectDashboardOut[]>(`/analytics/projects${projQs.toString() ? `?${projQs}` : ""}`),
-      apiRequest<CashFlowOut>("/analytics/cashflow"),
+      apiRequest<CashFlowOut>(`/analytics/cashflow${trendQs.toString() ? `?${trendQs}` : ""}`),
     ])
       .then(([s, t, p, cf]) => {
         if (!active) return;
@@ -132,10 +130,6 @@ export const DashboardPage: React.FC = () => {
       totalPlanned,
     };
   }, [trends]);
-
-  if (selectedProjectId) {
-    return <ProjectDetailView projectId={selectedProjectId} onBack={() => setSelectedProjectId(null)} />;
-  }
 
   const handleExport = async (fmt: "pdf" | "excel" | "csv") => {
     setExporting(fmt);
