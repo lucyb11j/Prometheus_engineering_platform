@@ -466,7 +466,7 @@ export const AssetsWorkforcePage: React.FC = () => {
                         }))}
                         dataKey="size"
                         nameKey="name"
-                        stroke="#fff"
+                        stroke={ThemeColors.surface.canvas}
                         fill={ThemeColors.brand.primary}
                       >
                         <Tooltip formatter={(val) => [formatUsd(Number(val ?? 0)), "Costo O&M"]} />

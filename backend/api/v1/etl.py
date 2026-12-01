@@ -1,8 +1,10 @@
 from datetime import datetime, timezone
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backend.core.database import get_db
@@ -22,6 +24,7 @@ from backend.services.etl_service import (
     list_etl_history,
 )
 
+logger = logging.getLogger("prometheus.api.etl")
 router = APIRouter(prefix="/etl", tags=["ETL Management (E04)"])
 
 
@@ -129,7 +132,8 @@ def etl_observability(
             """)
         ).mappings().all()
         quarantined_rows = [dict(r) for r in q_rows]
-    except Exception:
+    except SQLAlchemyError as exc:
+        logger.warning("Could not query audit.rejected_records: %s", exc)
         db.rollback()
 
     effective_rejected = max(total_rej, quarantine_count)

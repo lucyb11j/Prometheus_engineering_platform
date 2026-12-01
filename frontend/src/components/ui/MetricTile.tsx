@@ -10,7 +10,7 @@ interface MetricTileProps {
 export const MetricTile: React.FC<MetricTileProps> = ({ label, value, valueColor }) => (
   <div
     style={{
-      padding: DesignTokens.spacing.sm + 2,
+      padding: DesignTokens.spacing.md,
       background: ThemeColors.surface.muted,
       borderRadius: DesignTokens.radius.md,
       border: `1px solid ${ThemeColors.border.default}`,

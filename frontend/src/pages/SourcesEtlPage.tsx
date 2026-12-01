@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowRight, Clock, Eye, GitBranch, Play, PlugZap, Plus, ShieldAlert, X } from "lucide-react";
+import { ArrowRight, Clock, Eye, GitBranch, Play, PlugZap, Plus, ShieldAlert } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { apiRequest } from "../api/client";
 import { ColumnDef, DataTable } from "../components/ui/DataTable";
 import { KpiCard } from "../components/ui/KpiCard";
+import { Modal } from "../components/ui/Modal";
 import { RoleGuard } from "../components/ui/RoleGuard";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import {
@@ -436,77 +437,71 @@ export const SourcesEtlPage: React.FC = () => {
         </div>
       )}
 
-      {/* Modal desplegable superior para registrar nueva fuente sin ensuciar la vista principal */}
-      {showRegisterModal && (
-        <div className="modal-backdrop" onClick={() => setShowRegisterModal(false)}>
-          <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-              <h3 style={{ margin: 0 }}>Registrar Nueva Fuente de Datos</h3>
-              <button type="button" className="btn" onClick={() => setShowRegisterModal(false)}>
-                <X size={14} /> Cerrar
-              </button>
-            </div>
-            <form onSubmit={handleRegisterSource} style={{ display: "grid", gap: 12 }}>
-              <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Nombre de la fuente</label>
-                <input className="input" placeholder="Ej. Primavera P6 Obra Norte" value={name} onChange={(e) => setName(e.target.value)} required />
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Tipo de conector real</label>
-                <select className="select" value={sourceType} onChange={(e) => setSourceType(e.target.value)}>
-                  <option value="csv">CSV</option>
-                  <option value="excel">Excel (.xlsx)</option>
-                  <option value="primavera_xer">Primavera P6 (.XER)</option>
-                  <option value="postgres">PostgreSQL Externo</option>
-                  <option value="rest_api">REST API Externa</option>
-                </select>
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Ruta o URL de conexión</label>
-                <input
-                  className="input"
-                  placeholder={sourceType === "postgres" ? "postgresql+psycopg2://user:pass@host:5432/db" : sourceType === "rest_api" ? "https://api.empresa.com" : "/ruta/archivo"}
-                  value={configPath}
-                  onChange={(e) => setConfigPath(e.target.value)}
-                  required
-                />
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Tabla Staging destino (opcional para ingesta automática)</label>
-                <select className="select" value={targetTable} onChange={(e) => setTargetTable(e.target.value)}>
-                  <option value="">Solo prueba y preview</option>
-                  <option value="staging.erp_transactions">staging.erp_transactions</option>
-                  <option value="staging.primavera_projects">staging.primavera_projects</option>
-                  <option value="staging.primavera_activities">staging.primavera_activities</option>
-                  <option value="staging.primavera_risks">staging.primavera_risks</option>
-                  <option value="staging.maintenance_orders">staging.maintenance_orders</option>
-                  <option value="staging.hr_attendance">staging.hr_attendance</option>
-                </select>
-              </div>
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
-                <button type="button" className="btn" onClick={() => setShowRegisterModal(false)}>Cancelar</button>
-                <button className="btn btn-primary" type="submit">
-                  <Plus size={15} /> Guardar Fuente
-                </button>
-              </div>
-            </form>
+      {/* Modal unificado para registrar nueva fuente */}
+      <Modal
+        open={showRegisterModal}
+        title="Registrar Nueva Fuente de Datos"
+        maxWidth={560}
+        onClose={() => setShowRegisterModal(false)}
+      >
+        <form onSubmit={handleRegisterSource} style={{ display: "grid", gap: 12 }}>
+          <div>
+            <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Nombre de la fuente</label>
+            <input className="input" placeholder="Ej. Primavera P6 Obra Norte" value={name} onChange={(e) => setName(e.target.value)} required />
           </div>
-        </div>
-      )}
+          <div>
+            <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Tipo de conector real</label>
+            <select className="select" value={sourceType} onChange={(e) => setSourceType(e.target.value)}>
+              <option value="csv">CSV</option>
+              <option value="excel">Excel (.xlsx)</option>
+              <option value="primavera_xer">Primavera P6 (.XER)</option>
+              <option value="postgres">PostgreSQL Externo</option>
+              <option value="rest_api">REST API Externa</option>
+            </select>
+          </div>
+          <div>
+            <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Ruta o URL de conexión</label>
+            <input
+              className="input"
+              placeholder={sourceType === "postgres" ? "postgresql+psycopg2://user:pass@host:5432/db" : sourceType === "rest_api" ? "https://api.empresa.com" : "/ruta/archivo"}
+              value={configPath}
+              onChange={(e) => setConfigPath(e.target.value)}
+              required
+            />
+          </div>
+          <div>
+            <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Tabla Staging destino (opcional para ingesta automática)</label>
+            <select className="select" value={targetTable} onChange={(e) => setTargetTable(e.target.value)}>
+              <option value="">Solo prueba y preview</option>
+              <option value="staging.erp_transactions">staging.erp_transactions</option>
+              <option value="staging.primavera_projects">staging.primavera_projects</option>
+              <option value="staging.primavera_activities">staging.primavera_activities</option>
+              <option value="staging.primavera_risks">staging.primavera_risks</option>
+              <option value="staging.maintenance_orders">staging.maintenance_orders</option>
+              <option value="staging.hr_attendance">staging.hr_attendance</option>
+            </select>
+          </div>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
+            <button type="button" className="btn" onClick={() => setShowRegisterModal(false)}>Cancelar</button>
+            <button className="btn btn-primary" type="submit">
+              <Plus size={15} /> Guardar Fuente
+            </button>
+          </div>
+        </form>
+      </Modal>
 
-      {preview && (
-        <div className="modal-backdrop" onClick={() => setPreview(null)}>
-          <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <h3 style={{ margin: 0 }}>Preview: {preview.source_name} ({preview.row_count} filas)</h3>
-              <button className="btn" onClick={() => setPreview(null)}>Cerrar</button>
-            </div>
-            <pre style={{ background: ThemeColors.brand.navy, color: ThemeColors.border.default, padding: 14, borderRadius: 8, overflowX: "auto", fontSize: 12 }}>
-              {JSON.stringify(preview.records, null, 2)}
-            </pre>
-          </div>
-        </div>
-      )}
+      <Modal
+        open={Boolean(preview)}
+        title={preview ? `Preview: ${preview.source_name} (${preview.row_count} filas)` : ""}
+        maxWidth={760}
+        onClose={() => setPreview(null)}
+      >
+        {preview && (
+          <pre style={{ background: ThemeColors.brand.navy, color: ThemeColors.border.default, padding: 14, borderRadius: 8, overflowX: "auto", fontSize: 12 }}>
+            {JSON.stringify(preview.records, null, 2)}
+          </pre>
+        )}
+      </Modal>
     </div>
   );
 };

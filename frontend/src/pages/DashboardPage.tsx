@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Download, Eye, FileSpreadsheet, Filter, TrendingUp, AlertTriangle, CheckCircle2 } from "lucide-react";
 import {
   Area,
@@ -33,6 +34,7 @@ import { formatCompactUsd, formatUsd } from "../utils/format";
 import { AppIcons, ThemeColors, RISK_COLORS, getCpiColor, getSpiColor } from "../theme";
 
 export const DashboardPage: React.FC = () => {
+  const navigate = useNavigate();
   const [summary, setSummary] = useState<ExecutiveSummaryOut | null>(null);
   const [trends, setTrends] = useState<PortfolioTrendsOut | null>(null);
   const [cashflow, setCashflow] = useState<CashFlowOut | null>(null);
@@ -191,7 +193,7 @@ export const DashboardPage: React.FC = () => {
       key: "detail",
       header: "Ficha 360°",
       render: (r) => (
-        <button className="btn" onClick={() => setSelectedProjectId(r.project_id)}>
+        <button className="btn" onClick={() => navigate(`/projects/${encodeURIComponent(r.project_id)}`)}>
           <Eye size={13} /> Detalle
         </button>
       ),
@@ -578,8 +580,9 @@ export const DashboardPage: React.FC = () => {
               <button
                 className="btn btn-primary"
                 onClick={() => {
-                  setSelectedProjectId(selectedBarProject.project_id);
+                  const target = selectedBarProject.project_id;
                   setSelectedBarProject(null);
+                  navigate(`/projects/${encodeURIComponent(target)}`);
                 }}
               >
                 <Eye size={14} /> Abrir Ficha 360° Completa

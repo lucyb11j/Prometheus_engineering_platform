@@ -1,6 +1,5 @@
 from typing import Any
 
-import pandas as pd
 from sqlalchemy.orm import Session
 
 from ml.anomaly import detect_scada_anomalies

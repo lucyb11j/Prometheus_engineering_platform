@@ -457,9 +457,10 @@ def test_section4_dashboard_kpis_drift_digital_twin_and_etl_observability():
             finally:
                 db.close()
 
-        # 7: Observabilidad ETL (tasa rechazo, frescura, cuarentena, linaje, schedules cron)
+        # 7: Observabilidad ETL (tasa rechazo, frescura, cuarentena, linaje, schedules cron) + X-Request-ID
         obs = client.get("/api/v1/etl/observability", headers=hdr)
         assert obs.status_code == 200
+        assert obs.headers.get("X-Request-ID")
         odata = obs.json()["data"]
         assert "rejection_rate_pct" in odata["rejection_summary"]
         assert isinstance(odata["freshness"], list)

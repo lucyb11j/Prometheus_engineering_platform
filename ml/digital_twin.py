@@ -1,9 +1,13 @@
 from datetime import datetime, timezone
+import logging
 from typing import Any
 import uuid
 
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger("prometheus.ml.digital_twin")
 
 _CITY_COORDS: dict[str, tuple[float, float]] = {
     "santiago": (-33.45, -70.66),
@@ -305,7 +309,8 @@ def get_asset_twin_telemetry(db: Session, equipment_id: str, limit: int = 40) ->
             text("SELECT alert_id, acknowledged_by, status, note, acknowledged_at::text FROM app.alert_acknowledgements")
         ).mappings().all()
         ack_map = {str(r["alert_id"]): dict(r) for r in ack_rows}
-    except Exception:
+    except SQLAlchemyError as exc:
+        logger.warning("Could not query alert_acknowledgements: %s", exc)
         db.rollback()
 
     enriched_alerts = []

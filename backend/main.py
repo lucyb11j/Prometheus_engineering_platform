@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 import time
+import uuid
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,10 +10,14 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from backend.api.v1 import api_v1_router
 from backend.core.config import settings
 from backend.core.database import SessionLocal, init_platform_schema
+from backend.core.logging_config import configure_structured_logging, get_logger, request_id_ctx
 from backend.core.metrics import HTTP_REQUEST_LATENCY, HTTP_REQUESTS_TOTAL
 from backend.services.auth_service import ensure_default_admin
 from backend.services.etl_service import reconcile_orphan_jobs
 from backend.services.source_service import ensure_default_sources
+
+configure_structured_logging()
+logger = get_logger("api")
 
 
 @asynccontextmanager
@@ -48,16 +53,25 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 @app.middleware("http")
 async def prometheus_metrics_middleware(request: Request, call_next):
-    if request.url.path == "/metrics":
-        return await call_next(request)
-    start = time.perf_counter()
-    response = await call_next(request)
-    duration = time.perf_counter() - start
-    route = request.scope.get("route")
-    route_path = getattr(route, "path", request.url.path)
-    HTTP_REQUESTS_TOTAL.labels(request.method, route_path, str(response.status_code)).inc()
-    HTTP_REQUEST_LATENCY.labels(request.method, route_path).observe(duration)
-    return response
+    req_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
+    token = request_id_ctx.set(req_id)
+    try:
+        if request.url.path == "/metrics":
+            response = await call_next(request)
+            response.headers["X-Request-ID"] = req_id
+            return response
+        start = time.perf_counter()
+        response = await call_next(request)
+        duration = time.perf_counter() - start
+        route = request.scope.get("route")
+        route_path = getattr(route, "path", request.url.path)
+        HTTP_REQUESTS_TOTAL.labels(request.method, route_path, str(response.status_code)).inc()
+        HTTP_REQUEST_LATENCY.labels(request.method, route_path).observe(duration)
+        response.headers["X-Request-ID"] = req_id
+        logger.info("%s %s -> %s (%.1fms)", request.method, route_path, response.status_code, duration * 1000)
+        return response
+    finally:
+        request_id_ctx.reset(token)
 
 
 @app.get("/health", tags=["System"])

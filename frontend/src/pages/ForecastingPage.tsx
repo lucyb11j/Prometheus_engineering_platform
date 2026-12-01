@@ -277,7 +277,7 @@ export const ForecastingPage: React.FC = () => {
                   <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
                   <Legend />
                   <Area type="monotone" dataKey="upper_bound" name="Banda P90 (Superior)" stroke={ThemeColors.brand.purple} fill={ThemeColors.brand.purple} fillOpacity={0.14} />
-                  <Area type="monotone" dataKey="lower_bound" name="Banda P10 (Inferior)" stroke={ThemeColors.text.subtle} fill="#ffffff" fillOpacity={0.85} strokeDasharray="3 3" />
+                  <Area type="monotone" dataKey="lower_bound" name="Banda P10 (Inferior)" stroke={ThemeColors.text.subtle} fill={ThemeColors.surface.canvas} fillOpacity={0.85} strokeDasharray="3 3" />
                   <Line type="monotone" dataKey="actual_cost" name="Gasto Real" stroke={ThemeColors.brand.primary} strokeWidth={2.5} />
                   <Line type="monotone" dataKey="predicted_cost" name="Pronóstico P50 (ML)" stroke={ThemeColors.brand.purple} strokeDasharray="5 5" strokeWidth={2.5} />
                 </ComposedChart>

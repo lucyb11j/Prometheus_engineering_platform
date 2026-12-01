@@ -20,7 +20,11 @@ export function formatCompactUsd(val: number | string | null | undefined): strin
 const METRIC_LABELS: Record<string, (v: number) => string> = {
   r2_score: (v) => `R² ${(v * 100).toFixed(1)}%`,
   mae_pct: (v) => `MAE ${v.toFixed(2)}%`,
+  rmse_pct: (v) => `RMSE ${v.toFixed(2)}%`,
+  mape_pct: (v) => `MAPE ${v.toFixed(1)}%`,
   accuracy: (v) => `Exactitud ${(v * 100).toFixed(1)}%`,
+  f1_score: (v) => `F1 ${(v * 100).toFixed(1)}%`,
+  roc_auc: (v) => `ROC-AUC ${v.toFixed(3)}`,
   positive_delay_rate: (v) => `Tasa retraso ${(v * 100).toFixed(0)}%`,
   anomaly_rate: (v) => `Anomalías ${(v * 100).toFixed(1)}%`,
   contamination: (v) => `Umbral ${(v * 100).toFixed(0)}%`,

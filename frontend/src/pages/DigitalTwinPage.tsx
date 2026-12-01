@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, CheckCircle2, Globe, Radio, RefreshCw, Thermometer, X } from "lucide-react";
+import { Activity, CheckCircle2, Globe, Radio, RefreshCw, Thermometer } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -16,6 +16,7 @@ import {
 import { apiRequest } from "../api/client";
 import { ColumnDef, DataTable } from "../components/ui/DataTable";
 import { KpiCard } from "../components/ui/KpiCard";
+import { Modal } from "../components/ui/Modal";
 import { ProgressBar } from "../components/ui/ProgressBar";
 import { RoleGuard } from "../components/ui/RoleGuard";
 import { StatusBadge } from "../components/ui/StatusBadge";
@@ -390,7 +391,7 @@ export const DigitalTwinPage: React.FC = () => {
                 return (
                   <g key={site.location_id}>
                     <circle cx={x} cy={y} r={13} fill={fill} opacity={0.18} />
-                    <circle cx={x} cy={y} r={6} fill={fill} stroke="#fff" strokeWidth={1.8}>
+                    <circle cx={x} cy={y} r={6} fill={fill} stroke={ThemeColors.surface.canvas} strokeWidth={1.8}>
                       <title>{`${site.site_name} (${site.city}, ${site.country}) | Lat ${lat}, Lon ${lon} | Salud ${site.site_health_score}%`}</title>
                     </circle>
                     <text x={x + 9} y={y + 4} fontSize={10} fontWeight={600} fill={ThemeColors.text.primary}>
@@ -489,53 +490,48 @@ export const DigitalTwinPage: React.FC = () => {
         </div>
       )}
 
-      {/* Modal superior para ingesta IoT en vivo */}
-      {showIotModal && (
-        <div className="modal-backdrop" onClick={() => setShowIotModal(false)}>
-          <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-              <h3 style={{ margin: 0 }}>Enviar Lectura IoT al Gemelo Digital</h3>
-              <button type="button" className="btn" onClick={() => setShowIotModal(false)}>
-                <X size={14} /> Cerrar
-              </button>
-            </div>
-            <form onSubmit={handleIngestTelemetry} style={{ display: "grid", gap: 12 }}>
-              <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Equipo destino</label>
-                <select className="select" value={selectedEquip} onChange={(e) => setSelectedEquip(e.target.value)}>
-                  {(overview?.assets || []).map((a) => (
-                    <option key={a.equipment_id} value={a.equipment_id}>{a.equipment_id} — {a.equipment_name}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Sensor</label>
-                <select className="select" value={sensorType} onChange={(e) => setSensorType(e.target.value)}>
-                  <option value="temperature">Temperature</option>
-                  <option value="vibration">Vibration</option>
-                  <option value="pressure">Pressure</option>
-                  <option value="oil_pressure">Oil Pressure</option>
-                  <option value="discharge_temp">Discharge Temp</option>
-                </select>
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 10 }}>
-                <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Valor medido</label>
-                  <input className="input" type="number" step="0.1" value={readingValue} onChange={(e) => setReadingValue(e.target.value)} required />
-                </div>
-                <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Unidad</label>
-                  <input className="input" value={unit} onChange={(e) => setUnit(e.target.value)} required />
-                </div>
-              </div>
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
-                <button type="button" className="btn" onClick={() => setShowIotModal(false)}>Cancelar</button>
-                <button className="btn btn-primary" type="submit">Enviar Lectura</button>
-              </div>
-            </form>
+      {/* Modal unificado para ingesta IoT en vivo */}
+      <Modal
+        open={showIotModal}
+        title="Enviar Lectura IoT al Gemelo Digital"
+        maxWidth={520}
+        onClose={() => setShowIotModal(false)}
+      >
+        <form onSubmit={handleIngestTelemetry} style={{ display: "grid", gap: 12 }}>
+          <div>
+            <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Equipo destino</label>
+            <select className="select" value={selectedEquip} onChange={(e) => setSelectedEquip(e.target.value)}>
+              {(overview?.assets || []).map((a) => (
+                <option key={a.equipment_id} value={a.equipment_id}>{a.equipment_id} — {a.equipment_name}</option>
+              ))}
+            </select>
           </div>
-        </div>
-      )}
+          <div>
+            <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Sensor</label>
+            <select className="select" value={sensorType} onChange={(e) => setSensorType(e.target.value)}>
+              <option value="temperature">Temperature</option>
+              <option value="vibration">Vibration</option>
+              <option value="pressure">Pressure</option>
+              <option value="oil_pressure">Oil Pressure</option>
+              <option value="discharge_temp">Discharge Temp</option>
+            </select>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 10 }}>
+            <div>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Valor medido</label>
+              <input className="input" type="number" step="0.1" value={readingValue} onChange={(e) => setReadingValue(e.target.value)} required />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Unidad</label>
+              <input className="input" value={unit} onChange={(e) => setUnit(e.target.value)} required />
+            </div>
+          </div>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
+            <button type="button" className="btn" onClick={() => setShowIotModal(false)}>Cancelar</button>
+            <button className="btn btn-primary" type="submit">Enviar Lectura</button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

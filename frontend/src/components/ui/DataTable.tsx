@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from "react";
-import { Maximize2, X } from "lucide-react";
+import React, { useState } from "react";
+import { AppIcons } from "../../theme";
+import { EmptyState } from "./EmptyState";
+import { Modal } from "./Modal";
 
 export interface ColumnDef<T> {
   key: string;
@@ -28,23 +30,13 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   const [modalOpen, setModalOpen] = useState(false);
 
-  useEffect(() => {
-    if (!modalOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setModalOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [modalOpen]);
-
   const isTruncated = typeof maxRows === "number" && rows.length > maxRows;
   const visibleRows = isTruncated ? rows.slice(0, maxRows) : rows;
+  const ExpandIcon = AppIcons.actions.expand;
 
   const renderTable = (items: T[]) =>
     !items.length ? (
-      <div style={{ padding: "24px 0", textAlign: "center", color: "var(--text-muted)", fontSize: 13 }}>
-        {emptyText}
-      </div>
+      <EmptyState title={emptyText} />
     ) : (
       <div className="table-wrap">
         <table>
@@ -80,28 +72,16 @@ export function DataTable<T>({
           </span>
           {rows.length > maxRows && (
             <button type="button" className="btn" onClick={() => setModalOpen(true)}>
-              <Maximize2 size={13} /> Ver todo ({rows.length})
+              <ExpandIcon size={13} /> Ver todo ({rows.length})
             </button>
           )}
         </div>
       )}
 
-      {modalOpen && (
-        <div className="modal-backdrop" onClick={() => setModalOpen(false)}>
-          <div className="modal-panel modal-panel-wide" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-              <h3 style={{ margin: 0, fontSize: 17 }}>
-                {modalTitle} ({rows.length})
-              </h3>
-              <button type="button" className="btn" onClick={() => setModalOpen(false)}>
-                <X size={14} /> Cerrar
-              </button>
-            </div>
-            {toolbar}
-            {renderTable(rows)}
-          </div>
-        </div>
-      )}
+      <Modal open={modalOpen} title={`${modalTitle} (${rows.length})`} maxWidth={1120} onClose={() => setModalOpen(false)}>
+        {toolbar}
+        {renderTable(rows)}
+      </Modal>
     </div>
   );
 }

@@ -1,121 +1,38 @@
 -- ============================================================================
--- ANALYTICAL VIEWS — curated schema (Alineado a PMI/PMBOK EVM v2)
+-- ANALYTICAL VIEWS — curated schema (Single Source of Truth respaldada por dbt)
 -- Prometheus Analytics Platform (PAP)
 -- ============================================================================
+-- v_project_dashboard lee directamente del mart dbt `curated.mart_project_performance`
+-- para eliminar la duplicidad de fórmulas EVM entre SQL y dbt macros.
 
 CREATE OR REPLACE VIEW curated.v_project_dashboard AS
-WITH cost_agg AS (
-    SELECT
-        project_key,
-        SUM(planned_cost) AS total_planned_cost,
-        SUM(actual_cost) AS total_actual_cost,
-        SUM(cost_variance) AS total_cost_variance
-    FROM curated.fact_cost
-    GROUP BY project_key
-),
--- En fact_schedule cada fila corresponde a una actividad WBS de Primavera P6.
--- El avance fisico consolidado es el promedio de actividades WBS y EV = PV * SPI (identidad PMI).
-sched_agg AS (
-    SELECT
-        project_key,
-        ROUND(SUM(actual_progress) / NULLIF(SUM(planned_progress), 0), 4) AS avg_spi,
-        ROUND(AVG(actual_progress)::numeric, 2) AS latest_actual_progress,
-        ROUND(AVG(planned_progress)::numeric, 2) AS latest_planned_progress
-    FROM curated.fact_schedule
-    GROUP BY project_key
-),
-evm_base AS (
-    SELECT
-        dp.project_key,
-        dp.project_id,
-        dp.project_name,
-        dp.project_type,
-        dp.status,
-        dp.budget,
-        dp.start_date,
-        dp.planned_end_date,
-        dl.city AS location_city,
-        dl.country AS location_country,
-        COALESCE(ca.total_planned_cost, 0) AS total_planned_cost,
-        COALESCE(ca.total_actual_cost, 0) AS total_actual_cost,
-        COALESCE(ca.total_cost_variance, 0) AS total_cost_variance,
-        COALESCE(sa.avg_spi, 1.0) AS avg_spi,
-        COALESCE(sa.latest_actual_progress, 0) AS latest_actual_progress,
-        COALESCE(sa.latest_planned_progress, 0) AS latest_planned_progress,
-        ROUND((COALESCE(ca.total_planned_cost, 0) * GREATEST(COALESCE(sa.avg_spi, 1.0), 0))::numeric, 2) AS earned_value
-    FROM curated.dim_project dp
-    LEFT JOIN curated.dim_location dl ON dl.location_key = dp.location_key
-    LEFT JOIN cost_agg ca ON ca.project_key = dp.project_key
-    LEFT JOIN sched_agg sa ON sa.project_key = dp.project_key
-    WHERE dp.is_current = TRUE
-),
-evm_calc AS (
-    SELECT
-        eb.*,
-        ROUND((eb.earned_value - eb.total_actual_cost)::numeric, 2) AS cost_variance_evm,
-        CASE
-            WHEN eb.total_actual_cost > 0 THEN ROUND((eb.earned_value / eb.total_actual_cost)::numeric, 4)
-            ELSE 1.0
-        END AS cpi
-    FROM evm_base eb
-)
 SELECT
-    ec.project_key,
-    ec.project_id,
-    ec.project_name,
-    ec.project_type,
-    ec.status,
-    ec.budget,
-    ec.total_planned_cost,
-    ec.total_actual_cost,
-    ec.total_cost_variance,
-    ec.avg_spi,
-    ec.latest_actual_progress,
-    ec.latest_planned_progress,
-    CASE
-        WHEN LEAST(COALESCE(ec.avg_spi, 1.0), COALESCE(ec.cpi, 1.0)) >= 0.95 THEN 'On Track'
-        WHEN LEAST(COALESCE(ec.avg_spi, 1.0), COALESCE(ec.cpi, 1.0)) >= 0.85 THEN 'At Risk'
-        ELSE 'Critical'
-    END AS performance_status,
-    ec.earned_value,
-    ec.cost_variance_evm,
-    ec.cpi,
-    GREATEST(
-        ec.total_actual_cost,
-        CASE
-            WHEN ec.cpi > 0.05 THEN ROUND((ec.budget / ec.cpi)::numeric, 2)
-            ELSE ec.total_actual_cost
-        END
-    ) AS eac,
-    GREATEST(
-        ROUND((
-            GREATEST(
-                ec.total_actual_cost,
-                CASE WHEN ec.cpi > 0.05 THEN ec.budget / ec.cpi ELSE ec.total_actual_cost END
-            ) - ec.total_actual_cost
-        )::numeric, 2),
-        0
-    ) AS etc,
-    ROUND((
-        ec.budget - GREATEST(
-            ec.total_actual_cost,
-            CASE WHEN ec.cpi > 0.05 THEN ec.budget / ec.cpi ELSE ec.total_actual_cost END
-        )
-    )::numeric, 2) AS vac,
-    CASE
-        WHEN (ec.budget - ec.total_actual_cost) > 0
-            THEN ROUND(((ec.budget - ec.earned_value) / (ec.budget - ec.total_actual_cost))::numeric, 4)
-        ELSE NULL
-    END AS tcpi,
-    CASE
-        WHEN ec.budget > 0 THEN ROUND(((ec.total_actual_cost / ec.budget) * 100)::numeric, 2)
-        ELSE 0.0
-    END AS budget_utilization_pct,
-    ec.location_city,
-    ec.location_country,
-    ec.start_date,
-    ec.planned_end_date
-FROM evm_calc ec;
+    mp.project_key,
+    mp.project_id,
+    mp.project_name,
+    mp.project_type,
+    mp.status,
+    mp.budget,
+    mp.total_planned_cost,
+    mp.total_actual_cost,
+    mp.total_cost_variance,
+    mp.avg_spi,
+    mp.latest_actual_progress,
+    mp.latest_planned_progress,
+    mp.performance_status,
+    mp.earned_value,
+    mp.cost_variance_evm,
+    mp.cpi,
+    mp.eac,
+    mp.etc,
+    mp.vac,
+    mp.tcpi,
+    mp.budget_utilization_pct,
+    mp.location_city,
+    mp.location_country,
+    mp.start_date,
+    mp.planned_end_date
+FROM curated.mart_project_performance mp;
 
 CREATE OR REPLACE VIEW curated.v_risk_dashboard AS
 SELECT

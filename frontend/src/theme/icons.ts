@@ -45,6 +45,9 @@ import {
   Flame,
   X,
   Check,
+  Menu,
+  ShieldCheck,
+  Maximize2,
 } from "lucide-react";
 
 export const AppIcons = {
@@ -60,6 +63,8 @@ export const AppIcons = {
     users: Users,
     login: LogIn,
     logout: LogOut,
+    menu: Menu,
+    brand: ShieldCheck,
   },
 
   // Semántica Industrial y Estados
@@ -109,6 +114,7 @@ export const AppIcons = {
     chevronDown: ChevronDown,
     ai: Sparkles,
     close: X,
+    expand: Maximize2,
   },
 } as const;
 

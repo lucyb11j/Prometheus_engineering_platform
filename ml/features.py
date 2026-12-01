@@ -1,5 +1,3 @@
-from typing import Any
-
 import pandas as pd
 from sqlalchemy import text
 from sqlalchemy.orm import Session

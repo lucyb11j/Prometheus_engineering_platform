@@ -55,7 +55,7 @@ def _feature_importance_dict(model: Any, columns: list[str]) -> dict[str, float]
     return {
         col: round(float(imp), 4)
         for col, imp in sorted(
-            zip(columns, model.feature_importances_),
+            zip(columns, model.feature_importances_, strict=False),
             key=lambda x: x[1],
             reverse=True,
         )

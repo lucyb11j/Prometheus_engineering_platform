@@ -1,0 +1,24 @@
+[tool.ruff]
+line-length = 140
+target-version = "py312"
+exclude = ["venv", ".venv", "dbt", "frontend/node_modules", "docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]
+ignore = ["E501", "B008"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+follow_imports = "silent"
+warn_unused_ignores = true
+check_untyped_defs = false
+exclude = ["venv/", "dbt/", "tests/"]
+
+[tool.bandit]
+exclude_dirs = ["tests", "venv", "frontend", "docs"]
+skips = ["B101", "B104", "B608"]
+
+[tool.coverage.run]
+source = ["backend", "ml", "etl"]
+omit = ["*/__pycache__/*", "tests/*"]

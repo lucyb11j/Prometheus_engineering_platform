@@ -1,10 +1,12 @@
 from datetime import datetime, timezone
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
 import joblib
 
+logger = logging.getLogger("prometheus.ml.registry")
 DEFAULT_ARTIFACTS_DIR = Path(__file__).resolve().parent / "artifacts"
 
 
@@ -20,7 +22,8 @@ def _read_registry(artifacts_dir: Path | None = None) -> dict[str, Any]:
         return {"models": {}}
     try:
         return json.loads(reg_file.read_text(encoding="utf-8"))
-    except Exception:
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        logger.warning("Failed to parse ML registry %s: %s", reg_file, exc)
         return {"models": {}}
 
 
