@@ -1,5 +1,5 @@
-{% macro calc_earned_value(budget_col, actual_progress_pct_col) -%}
-    ROUND((COALESCE({{ budget_col }}, 0) * LEAST(GREATEST(COALESCE({{ actual_progress_pct_col }}, 0), 0), 100) / 100.0)::numeric, 2)
+{% macro calc_earned_value(planned_col, spi_col) -%}
+    ROUND((COALESCE({{ planned_col }}, 0) * GREATEST(COALESCE({{ spi_col }}, 1.0), 0))::numeric, 2)
 {%- endmacro %}
 
 {% macro calc_cpi(earned_value_col, actual_col) -%}
@@ -11,11 +11,14 @@
 {%- endmacro %}
 
 {% macro calc_eac(budget_col, cpi_col, actual_col) -%}
-    CASE
-        WHEN COALESCE({{ cpi_col }}, 0) > 0.05
-            THEN ROUND((COALESCE({{ budget_col }}, 0) / {{ cpi_col }})::numeric, 2)
-        ELSE COALESCE({{ actual_col }}, 0)
-    END
+    GREATEST(
+        COALESCE({{ actual_col }}, 0),
+        CASE
+            WHEN COALESCE({{ cpi_col }}, 0) > 0.05
+                THEN ROUND((COALESCE({{ budget_col }}, 0) / {{ cpi_col }})::numeric, 2)
+            ELSE COALESCE({{ actual_col }}, 0)
+        END
+    )
 {%- endmacro %}
 
 {% macro calc_tcpi(budget_col, ev_col, ac_col) -%}

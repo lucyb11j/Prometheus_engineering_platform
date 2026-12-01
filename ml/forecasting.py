@@ -84,9 +84,9 @@ def forecast_project_trajectory(
 
     cum_actual = float(y_vals.sum())
     evm_eac = budget / max(cpi, 0.25) if budget > 0 else cum_actual + projected_future_spend
-    # Evitar subestimar EAC cuando el horizonte de proyeccion (ej. 3m) es menor que el resto de la obra
+    # Invariante financiero: EAC nunca puede ser inferior al costo real ya devengado (EAC >= AC)
     trend_eac = max(cum_actual + projected_future_spend, evm_eac * 0.85)
-    blended_eac = 0.35 * trend_eac + 0.65 * evm_eac
+    blended_eac = max(cum_actual, 0.35 * trend_eac + 0.65 * evm_eac)
 
     return {
         "historical": historical,
@@ -108,11 +108,12 @@ def forecast_portfolio_costs(
         pid = str(proj["project_id"])
         budget = float(proj["budget"])
         actual = float(proj["total_actual_cost"])
-        cpi = float(proj.get("cpi", 1.0) or 1.0)
+        raw_cpi = proj.get("cpi", 1.0)
+        cpi = float(raw_cpi) if pd.notna(raw_cpi) else 1.0
         proj_ts = cost_ts_df[cost_ts_df["project_id"] == pid] if not cost_ts_df.empty else pd.DataFrame()
 
         traj = forecast_project_trajectory(proj_ts, budget=budget, cpi=cpi, horizon_months=horizon_months)
-        eac = traj["predicted_eac"]
+        eac = max(actual, traj["predicted_eac"])
         overrun_amount = round(eac - budget, 2)
         overrun_pct = round((overrun_amount / budget) * 100, 2) if budget > 0 else 0.0
 

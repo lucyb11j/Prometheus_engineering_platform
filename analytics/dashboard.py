@@ -36,7 +36,14 @@ st.markdown("""
 
 @st.cache_resource
 def get_db_connection():
-    db_url = "postgresql+psycopg2://admin:tu_password_secreto@localhost:5432/analytics_db"
+    db_user = os.getenv("DB_USER", "admin")
+    db_pass = os.getenv("DB_PASSWORD", "")
+    db_host = os.getenv("DB_HOST", "localhost")
+    db_port = os.getenv("DB_PORT", "5432")
+    db_name = os.getenv("DB_NAME", "analytics_db")
+    if not db_pass and os.getenv("ENVIRONMENT", "development").lower() == "production":
+        raise RuntimeError("DB_PASSWORD environment variable is required in production")
+    db_url = f"postgresql+psycopg2://{db_user}:{db_pass}@{db_host}:{db_port}/{db_name}"
     return create_engine(db_url)
 
 engine = get_db_connection()

@@ -27,26 +27,18 @@ cost_agg AS (
     GROUP BY project_key
 ),
 
-schedule_ranked AS (
-    SELECT
-        project_key,
-        actual_progress,
-        planned_progress,
-        spi,
-        schedule_variance,
-        ROW_NUMBER() OVER (PARTITION BY project_key ORDER BY date_key DESC) AS rn
-    FROM {{ ref('stg_schedule') }}
-),
-
+-- Cada fila de fact_schedule representa una actividad WBS del proyecto (Primavera P6),
+-- por lo que el avance físico consolidado del proyecto es el avance promedio de sus actividades
+-- y SPI = SUM(actual_progress) / SUM(planned_progress), garantizando EV = PV * SPI.
 schedule_agg AS (
     SELECT
         project_key,
         ROUND(SUM(actual_progress) / NULLIF(SUM(planned_progress), 0), 4) AS avg_spi,
         MIN(spi) AS min_spi,
         SUM(schedule_variance) AS total_schedule_variance,
-        MAX(CASE WHEN rn = 1 THEN ROUND(actual_progress::numeric, 2) END) AS latest_actual_progress,
-        MAX(CASE WHEN rn = 1 THEN ROUND(planned_progress::numeric, 2) END) AS latest_planned_progress
-    FROM schedule_ranked
+        ROUND(AVG(actual_progress)::numeric, 2) AS latest_actual_progress,
+        ROUND(AVG(planned_progress)::numeric, 2) AS latest_planned_progress
+    FROM {{ ref('stg_schedule') }}
     GROUP BY project_key
 ),
 
@@ -90,7 +82,7 @@ evm_base AS (
         COALESCE(wa.employee_count, 0) AS employee_count,
         COALESCE(wa.total_hours_worked, 0) AS total_hours_worked,
         wa.avg_productivity,
-        {{ calc_earned_value('pb.budget', 'sa.latest_actual_progress') }} AS earned_value
+        {{ calc_earned_value('ca.total_planned_cost', 'sa.avg_spi') }} AS earned_value
     FROM project_base pb
     LEFT JOIN cost_agg ca ON pb.project_key = ca.project_key
     LEFT JOIN schedule_agg sa ON pb.project_key = sa.project_key

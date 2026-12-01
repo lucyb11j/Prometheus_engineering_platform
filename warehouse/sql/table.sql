@@ -13,21 +13,15 @@ WITH cost_agg AS (
     FROM curated.fact_cost
     GROUP BY project_key
 ),
-sched_ranked AS (
-    SELECT
-        project_key,
-        actual_progress,
-        planned_progress,
-        ROW_NUMBER() OVER (PARTITION BY project_key ORDER BY date_key DESC) AS rn
-    FROM curated.fact_schedule
-),
+-- En fact_schedule cada fila corresponde a una actividad WBS de Primavera P6.
+-- El avance fisico consolidado es el promedio de actividades WBS y EV = PV * SPI (identidad PMI).
 sched_agg AS (
     SELECT
         project_key,
         ROUND(SUM(actual_progress) / NULLIF(SUM(planned_progress), 0), 4) AS avg_spi,
-        MAX(CASE WHEN rn = 1 THEN ROUND(actual_progress::numeric, 2) END) AS latest_actual_progress,
-        MAX(CASE WHEN rn = 1 THEN ROUND(planned_progress::numeric, 2) END) AS latest_planned_progress
-    FROM sched_ranked
+        ROUND(AVG(actual_progress)::numeric, 2) AS latest_actual_progress,
+        ROUND(AVG(planned_progress)::numeric, 2) AS latest_planned_progress
+    FROM curated.fact_schedule
     GROUP BY project_key
 ),
 evm_base AS (
@@ -48,7 +42,7 @@ evm_base AS (
         COALESCE(sa.avg_spi, 1.0) AS avg_spi,
         COALESCE(sa.latest_actual_progress, 0) AS latest_actual_progress,
         COALESCE(sa.latest_planned_progress, 0) AS latest_planned_progress,
-        ROUND((COALESCE(dp.budget, 0) * LEAST(GREATEST(COALESCE(sa.latest_actual_progress, 0), 0), 100) / 100.0)::numeric, 2) AS earned_value
+        ROUND((COALESCE(ca.total_planned_cost, 0) * GREATEST(COALESCE(sa.avg_spi, 1.0), 0))::numeric, 2) AS earned_value
     FROM curated.dim_project dp
     LEFT JOIN curated.dim_location dl ON dl.location_key = dp.location_key
     LEFT JOIN cost_agg ca ON ca.project_key = dp.project_key
@@ -86,19 +80,27 @@ SELECT
     ec.earned_value,
     ec.cost_variance_evm,
     ec.cpi,
-    CASE
-        WHEN ec.cpi > 0.05 THEN ROUND((ec.budget / ec.cpi)::numeric, 2)
-        ELSE ec.total_actual_cost
-    END AS eac,
+    GREATEST(
+        ec.total_actual_cost,
+        CASE
+            WHEN ec.cpi > 0.05 THEN ROUND((ec.budget / ec.cpi)::numeric, 2)
+            ELSE ec.total_actual_cost
+        END
+    ) AS eac,
     GREATEST(
         ROUND((
-            (CASE WHEN ec.cpi > 0.05 THEN ec.budget / ec.cpi ELSE ec.total_actual_cost END)
-            - ec.total_actual_cost
+            GREATEST(
+                ec.total_actual_cost,
+                CASE WHEN ec.cpi > 0.05 THEN ec.budget / ec.cpi ELSE ec.total_actual_cost END
+            ) - ec.total_actual_cost
         )::numeric, 2),
         0
     ) AS etc,
     ROUND((
-        ec.budget - (CASE WHEN ec.cpi > 0.05 THEN ec.budget / ec.cpi ELSE ec.total_actual_cost END)
+        ec.budget - GREATEST(
+            ec.total_actual_cost,
+            CASE WHEN ec.cpi > 0.05 THEN ec.budget / ec.cpi ELSE ec.total_actual_cost END
+        )
     )::numeric, 2) AS vac,
     CASE
         WHEN (ec.budget - ec.total_actual_cost) > 0

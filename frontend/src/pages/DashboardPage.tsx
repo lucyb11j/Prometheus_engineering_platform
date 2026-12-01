@@ -252,7 +252,7 @@ export const DashboardPage: React.FC = () => {
               { label: "Costo Real (AC)", value: formatUsd(summary.total_actual_cost), color: ThemeColors.brand.primary },
               { label: "Cost Variance (EV - AC)", value: formatUsd(globalCvEvm), color: globalCvEvm < 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main },
             ]}
-            backFormula="EV = BAC * (% Avance Real) | CV = EV - AC"
+            backFormula="EV = PV * SPI | CV = EV - AC"
           />
           <KpiCard
             label="Índices EVM (SPI / CPI)"
