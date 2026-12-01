@@ -79,3 +79,10 @@ ml/artifacts/
 *.toc
 *.fdb_latexmk
 *.fls
+
+# Test coverage artifacts
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
