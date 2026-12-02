@@ -59,7 +59,7 @@
     {\LARGE\bfseries\color{darkgray} (WBS DICTIONARY \& GRAPHICAL WBS)}\\[0.2cm]
     {\Large\color{primaryblue} Prometheus Analytics Platform (PAP)}\\[0.5cm]
     \textbf{Estándar:} PMI / PMBOK 8th Edition -- Estructura de Desglose del Trabajo (WBS/EDT)\\[0.2cm]
-    \textbf{Versión:} 1.0 \quad | \quad \textbf{Fecha:} Octubre 2026
+    \textbf{Versión:} 2.0 (Actualizada con R1--R7 y Jerarquía SuperAdmin Multi-Admin) \quad | \quad \textbf{Fecha:} Diciembre 2026
 \end{center}
 
 \vspace{0.5cm}
@@ -166,7 +166,7 @@ El presente documento contiene la definición detallada de todos los paquetes de
 \textbf{Nombre del Paquete de Trabajo} & Arquitectura de Software, Datos y Ciberseguridad \\ \hline
 \textbf{Cuenta de Control} & CC-ENG-01 \\ \hline
 \textbf{Líder Responsable} & Principal Solutions Architect \\ \hline
-\textbf{Descripción del Trabajo} & Diseño del modelo C4, diagramas de topología cloud, diseño de arquitectura de microservicios e interfaces de programación REST/GraphQL, diseño de autenticación SSO y roles RBAC. \\ \hline
+\textbf{Descripción del Trabajo} & Diseño del modelo C4, topología de servicios, contratos OpenAPI REST + WebSocket SCADA, autenticación JWT + MFA TOTP (RFC 6238), cifrado Fernet, control \textbf{RBAC de 6 roles con jerarquía Multi-Admin aislada por organización} (\texttt{SuperAdmin} global + múltiples \texttt{Admin}) y RLS (\texttt{allowed\_projects}). \\ \hline
 \textbf{Entregables Asociados} & Arquitectura de Referencia (ADD), OpenAPI Specs (Swagger) y Matriz de Políticas IAM y Cifrado. \\ \hline
 \textbf{Criterios de Aceptación} & Validación y firma formal por parte de los Comités de Ciberseguridad y Arquitectura Empresarial. \\ \hline
 \textbf{Recursos Asignados} & 1 Arquitecto Cloud/Datos (100\%), 1 Ingeniero de Ciberseguridad (50\%). \\ \hline
@@ -189,7 +189,7 @@ El presente documento contiene la definición detallada de todos los paquetes de
 \textbf{Nombre del Paquete de Trabajo} & Desarrollo de Pipelines de Ingestión y Calidad de Datos \\ \hline
 \textbf{Cuenta de Control} & CC-DAT-01 \\ \hline
 \textbf{Líder Responsable} & Lead Data Engineer \\ \hline
-\textbf{Descripción del Trabajo} & Construcción de pipelines ETL modulares en Python (\texttt{etl/main.py}, 7 etapas) para extracción automatizada de APIs ERP/P6/SCADA/CMMS/HR, conectores CSV/Excel/XER y validaciones Pydantic/SQL con registro en \texttt{audit.data\_quality\_log}. \\ \hline
+\textbf{Descripción del Trabajo} & Construcción de pipelines ETL modulares en Python (\texttt{etl/main.py}, 7 etapas), Cron Scheduler, Dead-Letter Queue (\texttt{app.etl\_dlq\_entries}), subida directa de archivos CSV/XLSX/XER/JSON por \texttt{SuperAdmin} (\texttt{/api/v1/superadmin/upload-ingest}) y validaciones Pydantic/SQL en \texttt{audit.data\_quality\_log}. \\ \hline
 \textbf{Entregables Asociados} & Repositorio de pipelines ETL versionados, suite de tests de calidad de datos, y logs centralizados de ejecución. \\ \hline
 \textbf{Criterios de Aceptación} & Ingesta sin fallos de las 45 planillas históricas y ejecución de carga diaria completada antes de las 05:00 AM con tasa de error $< 0.1\%$. \\ \hline
 \textbf{Recursos Asignados} & 2 Data Engineers Senior (100\%). \\ \hline
@@ -258,7 +258,7 @@ El presente documento contiene la definición detallada de todos los paquetes de
 \textbf{Nombre del Paquete de Trabajo} & Analítica Avanzada, Modelos de Forecast y MLOps \\ \hline
 \textbf{Cuenta de Control} & CC-ML-01 \\ \hline
 \textbf{Líder Responsable} & Senior Data Scientist \\ \hline
-\textbf{Descripción del Trabajo} & Entrenamiento y validación cruzada (K-Fold CV) de modelos Scikit-Learn (Random Forest, Regresión Lineal, Isolation Forest), simulación Monte Carlo y cálculo de RUL; empaquetado en \texttt{joblib} + \texttt{registry.json} y APIs de inferencia REST. \\ \hline
+\textbf{Descripción del Trabajo} & Entrenamiento y validación cruzada (K-Fold CV sin data leakage) con AutoML Champion/Challenger (Random Forest vs Gradient Boosting), Holt-Winters Damped Trend, Isolation Forest SCADA, simulación Monte Carlo + Tornado ETC, optimización lineal (\texttt{scipy.linprog}), RUL y \textbf{AI Copilot RAG TF-IDF}; registro versionado con \texttt{run\_history} en \texttt{ml/artifacts/registry.json}. \\ \hline
 \textbf{Entregables Asociados} & Pipelines de entrenamiento en Python (\texttt{pipelines/ml\_training\_pipeline.py}), modelos versionados en \texttt{ml/artifacts/registry.json} y endpoints FastAPI. \\ \hline
 \textbf{Criterios de Aceptación} & Error porcentual absoluto medio (MAPE) $\leq 6.5\%$ en predicción presupuestaria y detección de anomalías de telemetría validada por ingeniería mecánica. \\ \hline
 \textbf{Recursos Asignados} & 1 Senior Data Scientist (100\%), 1 MLOps Engineer (50\%). \\ \hline
@@ -281,7 +281,7 @@ El presente documento contiene la definición detallada de todos los paquetes de
 \textbf{Nombre del Paquete de Trabajo} & Desarrollo de la Aplicación Web Empresarial \\ \hline
 \textbf{Cuenta de Control} & CC-DEV-01 \\ \hline
 \textbf{Líder Responsable} & Fullstack Tech Lead \\ \hline
-\textbf{Descripción del Trabajo} & Desarrollo del portal web unificado en React 18 + TypeScript + Vite y FastAPI; sistema de diseño centralizado (\texttt{frontend/src/theme/}), gestión RBAC, Gemelo Digital y generador de reportes PDF (FPDF2), Excel (OpenPyXL) y CSV. \\ \hline
+\textbf{Descripción del Trabajo} & Desarrollo del portal PWA en React 18 + TypeScript + Vite 5 (11 vistas, incl. \textbf{Consola SuperAdmin} \texttt{/superadmin}, ThemeProvider Light/Dark con 0\% hex, mapa interactivo \textbf{Leaflet} y cola offline \textbf{IndexedDB}) + FastAPI (11 routers + WebSocket SCADA) y generador de reportes PDF (ReportLab), Excel (OpenPyXL) y CSV filtrados. \\ \hline
 \textbf{Entregables Asociados} & Código fuente en monorepo, contenedores Docker productivos y documentación técnica de APIs. \\ \hline
 \textbf{Criterios de Aceptación} & Funcionamiento responsivo, soporte multilingüe inicial y auditoría Lighthouse con puntaje $\geq 90$ en accesibilidad y rendimiento. \\ \hline
 \textbf{Recursos Asignados} & 1 Frontend Engineer (100\%), 1 Backend Engineer (100\%). \\ \hline
@@ -304,7 +304,7 @@ El presente documento contiene la definición detallada de todos los paquetes de
 \textbf{Nombre del Paquete de Trabajo} & QA, Pruebas de Carga, Puesta en Producción y Capacitación \\ \hline
 \textbf{Cuenta de Control} & CC-OPS-01 \\ \hline
 \textbf{Líder Responsable} & DevOps \& QA Lead \\ \hline
-\textbf{Descripción del Trabajo} & Ejecución de pruebas automatizadas (Pytest + FastAPI TestClient), verificación TypeScript/Vite en GitHub Actions (\texttt{.github/workflows/ci.yml}), hardening de seguridad, despliegue en Docker Compose y talleres de formación. \\ \hline
+\textbf{Descripción del Trabajo} & Ejecución de pruebas automatizadas (\textbf{88 \texttt{pytest}}, \textbf{21 \texttt{dbt test}}, \textbf{6 \texttt{vitest}}), análisis estático/seguridad (\texttt{ruff}, \texttt{bandit}, \texttt{mypy}, \texttt{eslint}), verificación \texttt{ZERO\_HARDCODED\_HEX}, compilación TypeScript/Vite estricta, despliegue Docker Compose y manuales operativos. \\ \hline
 \textbf{Entregables Asociados} & Informe de certificación QA/PenTest, manual de operaciones (Runbook), grabaciones de capacitación y actas de aceptación. \\ \hline
 \textbf{Criterios de Aceptación} & 0 defectos críticos/bloqueantes en producción y conformidad de pase a producción firmada por el Sponsor. \\ \hline
 \textbf{Recursos Asignados} & 1 DevOps Engineer (100\%), 1 QA Engineer (100\%), 1 Formador/Capacitador (50\%). \\ \hline

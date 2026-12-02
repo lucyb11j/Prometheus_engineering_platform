@@ -8,15 +8,16 @@
 
 # Document Information
 
-| Field              | Value                                         |
-| ------------------ | --------------------------------------------- |
-| Project            | Prometheus Analytics Platform                 |
-| Document           | MLOps Architecture and Predictive Analytics   |
-| Version            | 1.0                                           |
-| Status             | Approved                                      |
-| Architecture Style | MLOps + Analytics Engineering                 |
-| ML Frameworks      | Scikit-Learn, XGBoost, Prophet                |
-| Future Support     | MLflow, Kubeflow, LLM Integration             |
+| Field              | Value                                                              |
+| ------------------ | ------------------------------------------------------------------ |
+| Project            | Prometheus Analytics Platform                                      |
+| Document           | MLOps Architecture and Predictive Analytics                        |
+| Version            | 2.0 (Aligned with Implemented Codebase)                            |
+| Status             | Implemented & Verified (2026-12-01)                                |
+| Architecture Style | MLOps + Analytics Engineering                                      |
+| ML Frameworks      | Scikit-Learn (AutoML RF vs GB, IsolationForest), Statsmodels (Holt-Winters Damped Trend), SciPy (`linprog`), TF-IDF Cosine RAG |
+| Registry & Control | `ml/artifacts/registry.json` (`run_history` + drift metrics) · Retraining restricted to `SuperAdmin` UI (`/superadmin`) |
+| Future Support     | MLflow, Kubeflow, External LLM Gateway                             |
 
 ---
 

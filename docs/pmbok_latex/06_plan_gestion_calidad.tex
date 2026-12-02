@@ -116,15 +116,14 @@ Para evitar la propagación de datos corruptos hacia las capas analíticas, se e
 \end{tabular}
 \end{table}
 
-\section{Pirámide y Niveles de Pruebas de Software}
-El aseguramiento de calidad de software implementa la metodología \textit{Shift-Left Testing} mediante la pirámide de pruebas automatizadas:
+\section{Pirámide y Niveles de Pruebas de Software (Verificados)}
+El aseguramiento de calidad de software implementa la metodología \textit{Shift-Left Testing} mediante la pirámide de pruebas automatizadas verificadas en el repositorio:
 
 \begin{itemize}[leftmargin=1.2cm]
-    \item \textbf{Pruebas Unitarias (Backend, ETL y ML):} Suite automatizada en \texttt{pytest} cubriendo conectores, dimensiones, hechos, modelos ML sin data leakage y fórmulas EVM (meta de cobertura $\geq 80\%$).
-    \item \textbf{Pruebas de Integración (APIs y Repositorios):} Validación de endpoints FastAPI mediante \texttt{FastAPI TestClient} sobre PostgreSQL 16.
-    \item \textbf{Pruebas de Regresión y Linaje dbt:} Ejecución de \texttt{dbt test} (21 data tests) validando integridad relacional, unicidad y consistencia matemática EVM.
-    \item \textbf{Pruebas de Frontend y Build Estricto:} Verificación estática con TypeScript (\texttt{tsc --noEmit}) y empaquetado de producción Vite en CI (\texttt{.github/workflows/ci.yml}); pruebas E2E (Playwright) planificadas para Fase 4.
-    \item \textbf{Pruebas de Carga y Ciberseguridad (Fase 4 / Hardening):} Validación de secretos de producción en \texttt{config.py}, whitelist SQL, pruebas de carga y escaneo SAST planificados previo al go-live cloud.
+    \item \textbf{Pruebas Unitarias e Integración Backend/ML (\texttt{pytest}):} Suite de \textbf{88 pruebas aprobadas} cubriendo conectores, ETL, DLQ con reintentos, fórmulas EVM, modelos AutoML/Holt-Winters sin data leakage, Copilot RAG TF-IDF, WebSocket SCADA, MFA TOTP RFC 6238, RLS, Consola \texttt{/superadmin} y aislamiento Multi-Admin por organización.
+    \item \textbf{Pruebas de Regresión y Linaje dbt:} Ejecución de \textbf{21 \texttt{dbt test} (21/21 PASS)} validando integridad relacional, unicidad, consistencia EVM y refresco automático de vistas mediante el macro \texttt{post\_hook}.
+    \item \textbf{Pruebas de Frontend, Estático y Diseño:} Suite \textbf{\texttt{vitest} (6/6 PASS)}, \texttt{eslint} (0 errores/0 warnings), \texttt{tsc --noEmit \&\& vite build} y auditoría automatizada \texttt{ZERO\_HARDCODED\_HEX} (100\% Design Tokens Light/Dark).
+    \item \textbf{Seguridad Estática y Tipado:} Validación continua con \texttt{ruff}, \texttt{bandit} (SAST sin alertas medias/altas), \texttt{mypy} y \texttt{validate\_production\_security()} en \texttt{backend/core/config.py} (incluyendo credenciales \texttt{SuperAdmin} y \texttt{Admin}).
 \end{itemize}
 
 \section{Métricas e Indicadores de Calidad (QA/QC)}
@@ -138,7 +137,7 @@ El desempeño del sistema se mide a través del siguiente cuadro de mando de cal
 \hline
 \rowcolor{primaryblue} \textcolor{white}{\textbf{Métrica de Calidad}} & \textcolor{white}{\textbf{Meta Objetivo}} & \textcolor{white}{\textbf{Frecuencia}} & \textcolor{white}{\textbf{Mecanismo de Monitoreo}} \\ \hline
 Cobertura de Código Backend & $\geq 80\%$ & Cada Pull Request & CI/CD Pipeline (GitHub Actions / GitLab CI) \\ \hline
-Tasa de Registros Rechazados & $< 1.5\%$ & Diaria / Batch & Dashboard de auditoría dbt (\texttt{audit.pipeline\_logs}) \\ \hline
+Tasa de Registros Rechazados & $< 1.5\%$ & Diaria / Batch & Auditoría ETL, Cuarentena y DLQ (\texttt{audit.pipeline\_execution\_log} / \texttt{app.etl\_dlq\_entries}) \\ \hline
 Latencia de Consulta BI (P95) & $< 1.8$ s & Continua & Prometheus + Grafana APM \\ \hline
 Disponibilidad de la Plataforma & $\geq 99.5\%$ & Mensual & Uptime Kuma / AWS CloudWatch \\ \hline
 Tiempo Medio de Recuperación (MTTR) & $< 60$ min & Por Incidente & Registro de incidentes Jira Service Management \\ \hline
@@ -155,7 +154,7 @@ Ningún entregable, modelo analítico o funcionalidad frontend se considerará f
         \item Código SQL versionado y formateado según la guía de estilo oficial de dbt.
         \item Documentación de esquema (\texttt{schema.yml}) completa con descripción de columnas y linaje visual en dbt docs.
         \item Pruebas de \texttt{unique}, \texttt{not\_null} y relaciones foráneas pasando al 100\% sin excepciones.
-        \item Registro de métricas de ejecución y recuento de filas en la tabla \texttt{audit.job\_executions}.
+        \item Registro de métricas de ejecución y recuento de filas en \texttt{audit.pipeline\_execution\_log} y \texttt{app.etl\_jobs}.
     \end{itemize}
     \item \textbf{Para Módulos Backend y APIs FastAPI:}
     \begin{itemize}[leftmargin=0.6cm]

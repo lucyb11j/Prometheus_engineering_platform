@@ -98,10 +98,10 @@ Las operaciones industriales enfrentaban tres desafíos críticos:
 \subsection{La Solución Desarrollada}
 PAP implementa una plataforma modular desacoplada basada en:
 \begin{itemize}[leftmargin=1.2cm]
-    \item Un \textbf{Data Warehouse Dimensional (PostgreSQL 16)} con modelos analíticos orquestados por \textbf{dbt-core 1.12} bajo esquemas Staging, Raw, Trusted y Curated.
-    \item Una \textbf{Capa de APIs REST de Alto Rendimiento (FastAPI)} con autenticación JWT (HS256 + bcrypt), control RBAC y contratos tipados Pydantic.
-    \item Una \textbf{Interfaz Web React 18 + TypeScript + Vite con diseño Bento Grid}, sistema de diseño centralizado (\texttt{frontend/src/theme/}), tarjetas KPI 3D interactuables con fórmulas EVM y un Gemelo Digital multi-sensor.
-    \item Modelos de \textbf{Machine Learning y Optimización (Scikit-Learn / SciPy / Joblib Registry)} para proyección de sobrecostos (Random Forest + Regresión Lineal), detección de anomalías SCADA (Isolation Forest), simulación Monte Carlo y estimación de Vida Útil Remanente (RUL).
+    \item Un \textbf{Data Warehouse Dimensional (PostgreSQL 16)} con modelos analíticos orquestados por \textbf{dbt-core 1.8} bajo esquemas Staging, Raw, Trusted y Curated (con coordenadas GPS nativas en \texttt{dim\_location} y macro \texttt{post\_hook} para vistas).
+    \item Una \textbf{Capa de APIs REST y WebSocket de Alto Rendimiento (FastAPI)} con autenticación JWT (HS256 + refresh rotativo \texttt{HttpOnly} + revocación), MFA TOTP (RFC 6238), cifrado Fernet, control \textbf{RBAC de 6 roles con jerarquía Multi-Admin por organización} (\texttt{SuperAdmin} global + múltiples \texttt{Admin} aislados) y Row-Level Security (\texttt{allowed\_projects}).
+    \item Una \textbf{Interfaz Web PWA React 18 + TypeScript + Vite 5 con 11 vistas}, centralizador \texttt{ThemeProvider} Modo Claro/Oscuro (\textbf{0\% colores hex hardcodeados}), tarjetas KPI 3D en CSS Grid sin desborde, mapa interactivo \textbf{Leaflet}, cola offline \textbf{IndexedDB} y \textbf{Consola SuperAdmin} (\texttt{/superadmin}).
+    \item Modelos de \textbf{Machine Learning, AI Copilot y Optimización (Scikit-Learn / Statsmodels / SciPy / Joblib Registry)} con AutoML Champion/Challenger (Random Forest vs Gradient Boosting), Holt-Winters Damped Trend, Isolation Forest SCADA, simulación Monte Carlo + Tornado ETC, optimización lineal (\texttt{linprog}), RUL y \textbf{Copilot RAG TF-IDF} sobre el Warehouse.
 \end{itemize}
 
 \subsection{Indicadores Financieros y Retorno de Inversión (ROI)}
@@ -158,7 +158,7 @@ Todos los planes y artefactos oficiales se encuentran compilados y versionados e
 \end{longtable}
 
 \section{Estado Actual de Desarrollo y Servicios en Ejecución}
-A la fecha, el proyecto ha completado con éxito los \textbf{Releases R1 a R3}, contando con una arquitectura 100\% funcional verificada en el código fuente:
+A la fecha, el proyecto ha completado con éxito los \textbf{Releases R1 a R7} junto con la \textbf{Consola SuperAdmin y Jerarquía Multi-Admin}, contando con una arquitectura 100\% funcional verificada en el código fuente:
 
 \begin{table}[h!]
 \centering
@@ -167,21 +167,21 @@ A la fecha, el proyecto ha completado con éxito los \textbf{Releases R1 a R3}, 
 \begin{tabular}{|>{\centering\arraybackslash}p{1.5cm}|p{3.2cm}|p{3.8cm}|p{4.2cm}|>{\centering\arraybackslash}p{2.3cm}|}
 \hline
 \rowcolor{primaryblue} \textcolor{white}{\textbf{Puerto}} & \textcolor{white}{\textbf{Servicio}} & \textcolor{white}{\textbf{Tecnología / Runtime}} & \textcolor{white}{\textbf{Funcionalidad Operativa}} & \textcolor{white}{\textbf{Estado}} \\ \hline
-\textbf{5432} & Data Warehouse & PostgreSQL 16 (\texttt{analytics\_db}) & Esquemas \texttt{staging}, \texttt{raw}, \texttt{curated}, \texttt{app}, \texttt{audit} & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
+\textbf{5432} & Data Warehouse & PostgreSQL 16 (\texttt{analytics\_db}) & Esquemas \texttt{staging}, \texttt{raw}, \texttt{trusted}, \texttt{curated}, \texttt{app}, \texttt{audit} & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
 \textbf{8000} & Source APIs & FastAPI + Uvicorn & 6 simuladores: SCADA, ERP, CMMS, P6, HR, Procura & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
-\textbf{8001} & Core Backend API & FastAPI + SQLAlchemy & 8 routers: Auth, Analytics, Digital Twin, ML, ETL & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
-\textbf{5173} & Frontend Web & React 18 + TS + Vite & 9 Vistas Bento Grid, KPI Cards 3D, Recharts, Modales & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
-\textbf{8080} & dbt Docs \& DAG & dbt-core 1.12 + dbt-postgres & Catálogo de metadatos y linaje de datos interactivo & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
+\textbf{8001} & Core Backend API & FastAPI + SQLAlchemy 2.0 & 11 routers v1 (incl. \texttt{/superadmin}, DLQ, MFA, WS SCADA) & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
+\textbf{5173} & Frontend Web PWA & React 18 + TS + Vite 5 & 11 Vistas, ThemeProvider Light/Dark, Leaflet, IndexedDB & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
+\textbf{8080} & dbt Docs \& DAG & dbt-core 1.8 + dbt-postgres & Catálogo de metadatos, 21 tests y linaje interactivo & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
 \textbf{8501} & Streamlit Demo & Streamlit + Plotly & Dashboard analítico de exploración y validación & \cellcolor{statusgreen}\textbf{Operativo} \\ \hline
 \end{tabular}
 \end{table}
 
 \subsection{Grado de Avance por Fases del Proyecto}
 \begin{itemize}[leftmargin=1.2cm]
-    \item \textbf{Fase 1: Ingesta y Conectores (R1):} \textbf{100\% Completado.} Conectores batch y micro-batch operativos para telemetría IoT, ERP contable y hojas de cálculo con validación de esquemas.
-    \item \textbf{Fase 2: Data Warehouse Dimensional dbt (R2):} \textbf{100\% Completado.} Modelo estrella implementado con tablas de hechos (\texttt{fct\_project\_costs}, \texttt{fct\_equipment\_telemetry}) y dimensiones SCD Tipo 2.
-    \item \textbf{Fase 3: Analítica Avanzada, Machine Learning y UI (R3):} \textbf{100\% Completado.} Vistas Bento Grid, autenticación JWT con roles RBAC, gemelo digital y modelos predictivos de sobrecostos.
-    \item \textbf{Fase 4: Pruebas E2E, Hardening y Despliegue Cloud (R4):} \textbf{En Planificación / Ejecución.} Pruebas de penetración (PenTest), migración a AWS RDS Fargate y plan de contingencia.
+    \item \textbf{Releases R1--R2 (Ingesta, DLQ, Cron \& Data Warehouse dbt):} \textbf{100\% Completado.} 7 etapas Medallion, Dead-Letter Queue (\texttt{app.etl\_dlq\_entries}), Cron scheduler, coordenadas GPS nativas en \texttt{dim\_location}, 21 \texttt{dbt test} y macro \texttt{post\_hook} de vistas.
+    \item \textbf{Release R3 (BI, PWA Offline, RBAC Multi-Admin \& SuperAdmin):} \textbf{100\% Completado.} 11 vistas React 18, ThemeProvider Light/Dark (0\% hex), Service Worker + IndexedDB, MFA TOTP, RLS, \textbf{Consola SuperAdmin} (\texttt{/superadmin}) y aislamiento Multi-Admin por organización.
+    \item \textbf{Releases R4--R6 (Forecasting, AutoML, Optimización \& AI Copilot RAG):} \textbf{100\% Completado.} Holt-Winters Damped Trend, AutoML Champion/Challenger (RF vs GB) con \texttt{run\_history}, Monte Carlo + Tornado ETC, \texttt{scipy.linprog} y Copilot RAG TF-IDF sobre Warehouse.
+    \item \textbf{Release R7 (Gemelo Digital SCADA en Tiempo Real):} \textbf{100\% Completado.} WebSocket autenticado (\texttt{WS /digital-twin/ws/telemetry}), mapa interactivo Leaflet, simulador de estrés y controles IoT/Alertas exclusivos de \texttt{SuperAdmin}.
 \end{itemize}
 
 \section{Estructura del Repositorio y Scripts Críticos}
@@ -194,17 +194,17 @@ El repositorio sigue una arquitectura de monorepo modular estructurado:
 \begin{tabular}{|p{3.5cm}|p{4.2cm}|p{7.5cm}|}
 \hline
 \rowcolor{primaryblue} \textcolor{white}{\textbf{Directorio}} & \textcolor{white}{\textbf{Tecnología Primaria}} & \textcolor{white}{\textbf{Descripción y Contenido Clave}} \\ \hline
-\texttt{backend/} & Python 3.12 / FastAPI & Núcleo de la API REST, autenticación JWT, conexión SQLAlchemy 2.0 y routers de negocio. \\ \hline
-\texttt{frontend/} & React 18 / TypeScript / Vite & Interfaz web responsiva con Bento Grid, sistema de diseño centralizado y Recharts. \\ \hline
-\texttt{dbt/} & dbt-core 1.12 / SQL & Modelos de transformación dimensional, macros EVM, pruebas de calidad y linaje DAG. \\ \hline
+\texttt{backend/} & Python 3.12 / FastAPI & 11 routers v1, JWT/MFA/Fernet, RBAC 6 roles + Multi-Admin, DLQ, Cron, WebSocket y \texttt{/superadmin}. \\ \hline
+\texttt{frontend/} & React 18 / TypeScript / Vite 5 & 11 vistas PWA, ThemeProvider Light/Dark (0\% hex), Recharts, Leaflet y cola offline IndexedDB. \\ \hline
+\texttt{dbt/} & dbt-core 1.8 / SQL & Modelos dimensionales, macro \texttt{post\_hook}, 21 pruebas de calidad y linaje DAG. \\ \hline
 \texttt{etl/}, \texttt{ingestion/} & Python / Pandas / Requests & Orquestación de pipelines ETL (7 etapas), extracción de fuentes industriales y staging. \\ \hline
 \texttt{connectors/} & Python OOP & Conectores especializados para APIs ERP, SCADA IoT, Primavera XER, CSV, Excel y PostgreSQL. \\ \hline
 \texttt{source\_apis/} & FastAPI & Microservicios simuladores de las 6 fuentes de datos industriales (puerto 8000). \\ \hline
-\texttt{ml/} & Scikit-Learn / SciPy / Joblib & Algoritmos RF, IsolationForest, Regresión Lineal, Monte Carlo, RUL y Model Registry JSON. \\ \hline
-\texttt{analytics/} & Streamlit / FPDF2 / OpenPyXL & Generador de reportes PDF/Excel/CSV, scripts DAX Power BI y dashboard demo (puerto 8501). \\ \hline
+\texttt{ml/} & Scikit-Learn / Statsmodels / SciPy & AutoML (RF/GB), Holt-Winters, IsolationForest, Monte Carlo, Tornado ETC, RUL, RAG TF-IDF y Registry. \\ \hline
+\texttt{analytics/} & Streamlit / ReportLab / OpenPyXL & Generador de reportes PDF/Excel/CSV, scripts DAX Power BI y dashboard demo (puerto 8501). \\ \hline
 \texttt{observability/} & Prometheus & Configuración de métricas APM (\texttt{/metrics}) y reglas de alerta de infraestructura. \\ \hline
 \texttt{docs/pmbok\_latex/} & LaTeX / TikZ / PDF & Portafolio documental completo PMBOK 8th Ed. e ISO compilado en alta calidad. \\ \hline
-\texttt{tests/} & Pytest / FastAPI TestClient & Suite de 78 pruebas unitarias, integración de APIs, validación ML y compuertas CI/CD. \\ \hline
+\texttt{tests/} & Pytest / Vitest / FastAPI Client & Suite de 88 pruebas \texttt{pytest}, 21 \texttt{dbt test}, 6 \texttt{vitest} y compuertas \texttt{ruff/bandit/mypy/eslint}. \\ \hline
 \end{tabular}
 \end{table}
 
@@ -244,13 +244,13 @@ El siguiente diagrama detalla el flujo de datos desde los sistemas fuente de ori
 \node[dwlayer, right=of ingest] (rawdw) {POSTGRESQL 16\\Esquemas: \texttt{staging / raw}\\Payloads originales\\Auditoría MD5};
 
 % 4. dbt Transformation / Trusted & Curated
-\node[service, right=of rawdw] (dbtrans) {TRANSFORMACIÓN DBT\\(dbt-core 1.12)\\$\bullet$ dbt tests \& linaje DAG\\$\bullet$ Esquema \texttt{trusted}\\$\bullet$ Star Schema \texttt{curated}};
+\node[service, right=of rawdw] (dbtrans) {TRANSFORMACIÓN DBT\\(dbt-core 1.8)\\$\bullet$ 21 dbt tests \& post\_hook\\$\bullet$ Esquema \texttt{trusted}\\$\bullet$ Star Schema \texttt{curated}};
 
 % 5. Capa Backend & ML
-\node[applayer, below=2cm of dbtrans] (backend) {CORE REST API (FastAPI)\\Puerto 8001\\$\bullet$ JWT Auth \& RBAC\\$\bullet$ Modelos ML (RF / IForest / RUL)\\$\bullet$ SQLAlchemy 2.0 / GZip};
+\node[applayer, below=2cm of dbtrans] (backend) {CORE API + WS (FastAPI)\\Puerto 8001 -- 11 Routers\\$\bullet$ JWT/MFA + RBAC Multi-Admin\\$\bullet$ AutoML / HW / RAG / Twin\\$\bullet$ Consola \texttt{/superadmin}};
 
 % 6. Capa de Presentación
-\node[applayer, left=of backend] (frontend) {APP WEB REACT 18 + TS\\Vite -- Puerto 5173\\$\bullet$ Bento Grid \& Design Tokens\\$\bullet$ 3D Flip KPI Cards EVM\\$\bullet$ Gemelo Digital Multi-Sensor};
+\node[applayer, left=of backend] (frontend) {APP PWA REACT 18 + TS\\Vite 5 -- Puerto 5173 (11 Vistas)\\$\bullet$ ThemeProvider Light/Dark\\$\bullet$ Mapa Leaflet \& IndexedDB\\$\bullet$ Consola SuperAdmin};
 
 % 7. BI & Model Registry
 \node[service, left=of frontend] (biexec) {CONSUMO ANALÍTICO\\$\bullet$ dbt Docs (Puerto 8080)\\$\bullet$ Streamlit Demo (Port 8501)\\$\bullet$ Model Registry (Joblib)};

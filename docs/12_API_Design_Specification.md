@@ -14,10 +14,10 @@
 | --------- | --------------------------------------------- |
 | Project   | Prometheus Analytics Platform                 |
 | Document  | API Design Specification                      |
-| Version   | 1.0                                           |
-| API Style | REST                                          |
+| Version   | 2.0 (Verified against FastAPI OpenAPI 3.1)    |
+| API Style | REST + WebSocket (SCADA Live Telemetry)       |
 | Standard  | OpenAPI 3.1                                   |
-| Status    | Approved                                      |
+| Status    | Implemented & Verified (2026-12-01)           |
 
 ---
 
@@ -88,11 +88,13 @@ Every endpoint documented through OpenAPI.
 
 # 3. Base URL
 
-Development
+Development (Core Backend API — `backend/main.py`)
 
 ```text
-http://localhost:8000/api/v1
+http://localhost:8001/api/v1
 ```
+
+*(Note: `http://localhost:8000` hosts the 6 simulated source APIs in `source_apis/main.py`.)*
 
 ---
 
@@ -116,7 +118,7 @@ https://api.eiap.company/api/v1
 
 Authentication Method:
 
-JWT Bearer Token
+JWT Bearer Token (`HS256`, 60 min Access Token) + Rotating Refresh Token (`HttpOnly` cookie, 7 days) + Persistent Revocation (`app.revoked_tokens`) + Optional MFA TOTP (RFC 6238).
 
 ---
 
@@ -125,11 +127,11 @@ Login Flow
 ```text
 User
  ↓
-Login
+POST /api/v1/auth/login (+ optional mfa_code)
  ↓
-JWT Token
+JWT Access Token + Refresh Cookie
  ↓
-Authenticated Requests
+Authenticated Requests (REST & WS ?token=...)
 ```
 
 ---
@@ -142,15 +144,33 @@ Authorization: Bearer <token>
 
 ---
 
-# 5. User Roles
+# 5. User Roles (Implemented RBAC + Multi-Admin Org Isolation + RLS)
 
-| Role      | Permissions                 |
-| --------- | --------------------------- |
-| Admin     | Full Access                 |
-| Executive | Read Executive Data         |
-| Director  | Read/Write Operational Data |
-| Analyst   | Read Analytics              |
-| Engineer  | Data Management             |
+| Role           | Scope / Isolation                                  | Permissions                                                                                                                |
+| -------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **SuperAdmin** | Global (`Platform Global`, no RLS limit)           | Exclusive `/api/v1/superadmin/*` console (direct file upload-ingest, platform overview, timed ML retrain), multi-org `Admin` management, `ml:manage`, `digital_twin:manage`, `sources:write`, `etl:run`, full access. |
+| **Admin**      | Isolated to own `organization` (no internal RLS)   | Manage subordinate users (`Executive`, `Director`, `Analyst`, `Engineer`) inside own organization only (`403` across orgs or on `Admin`/`SuperAdmin`), full org analytics & exports. |
+| **Executive**  | Scoped by `allowed_projects` (RLS)                 | Read Executive/Portfolio/Forecast/Copilot analytics & Export PDF/Excel/CSV.                                                |
+| **Director**   | Scoped by `allowed_projects` (RLS)                 | Read Executive, Operations (Costs/WBS/Risks), Assets, Forecasts & Export PDF/Excel/CSV.                                    |
+| **Analyst**    | Scoped by `allowed_projects` (RLS)                 | Read Analytics, Forecasts, Simulation/Copilot & Export PDF/Excel/CSV.                                                      |
+| **Engineer**   | Scoped by `allowed_projects` (RLS)                 | Read Operations, Assets/Maintenance, Forecasts & Digital Twin telemetry monitoring.                                        |
+
+### 5.1 Implemented API v1 Routers (Verified in Live OpenAPI)
+
+| Prefix | Key Implemented Endpoints |
+| :--- | :--- |
+| `/api/v1/auth` | `POST /login`, `POST /refresh`, `POST /logout`, `GET /me`, `POST /change-password`, `POST /mfa/setup`, `POST /mfa/verify`, `POST /mfa/disable` |
+| `/api/v1/superadmin` | `GET /overview`, `POST /upload-ingest`, `POST /ml/retrain` (**SuperAdmin only**) |
+| `/api/v1/users` | `GET /`, `POST /`, `PUT /{user_id}`, `PATCH /{user_id}`, `DELETE /{user_id}`, `GET /audit` (Multi-Admin org isolated) |
+| `/api/v1/analytics` | `GET /executive-summary`, `GET /projects`, `GET /projects/{id}`, `GET /portfolio-trends`, `GET /costs`, `GET /wbs-costs`, `GET /cashflow`, `GET /risks`, `GET /maintenance`, `GET /workforce` |
+| `/api/v1/forecasts` | `GET /portfolio`, `GET /projects/{id}`, `GET /ml/status`, `POST /ml/train` |
+| `/api/v1/advanced` | `POST /monte-carlo`, `POST /scenarios`, `POST /optimize-resources`, `POST /copilot` |
+| `/api/v1/digital-twin` | `GET /overview`, `GET /assets/{id}`, `POST /telemetry`, `POST /alerts/{id}/acknowledge`, `WS /ws/telemetry` |
+| `/api/v1/etl` | `GET /sync-state`, `GET /history`, `GET /quality`, `GET /observability`, `POST /run`, `GET /jobs/{id}`, `POST /schedules`, `PATCH /schedules/{id}/toggle`, `GET/POST /dlq`, `POST /dlq/{id}/retry`, `POST /dlq/sync-quarantine` |
+| `/api/v1/sources` | `GET/POST /`, `PUT/DELETE /{id}`, `POST /{id}/test-connection`, `POST /{id}/preview` |
+| `/api/v1/alerts` | `GET /`, `POST /evaluate` |
+| `/api/v1/reports` | `GET /executive/pdf`, `GET /executive/excel`, `GET /executive/csv`, `GET /costs/csv`, `GET /risks/csv` |
+| Root | `GET /health`, `GET /metrics` (Prometheus) |
 
 ---
 

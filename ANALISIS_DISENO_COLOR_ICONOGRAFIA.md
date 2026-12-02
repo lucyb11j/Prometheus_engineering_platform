@@ -1,25 +1,24 @@
 # Análisis Integral de Diseño, Teoría del Color, Iconografía y Patrones de UI — Prometheus Analytics Platform
 
-> **Fecha:** Noviembre 2026  
+> **Fecha:** Diciembre 2026 (Actualizado v2.0 — Post-Refactorización Design Tokens & ThemeProvider)  
 > **Ámbito:** Frontend React + TypeScript (`frontend/src/`) y Módulos de Visualización Industrial  
-> **Herramienta Automatizada de Auditoría:** `scratch/audit_design.py` ejecutado mediante Python 3.12 en WSL / Linux
+> **Estado de Cumplimiento:** ✅ **0 colores HEX hardcodeados** fuera de `frontend/src/theme/` e `index.css` (`ZERO_HARDCODED_HEX` verificado)
 
 ---
 
-## 1. Resumen Ejecutivo y Diagnóstico Automatizado
+## 1. Resumen Ejecutivo y Diagnóstico Automatizado (Estado Actual v2.0)
 
-Para evaluar con rigor técnico la consistencia visual, la accesibilidad WCAG y la arquitectura de componentes de la plataforma analítica Prometheus, se ejecutó una auditoría exhaustiva sobre los **25 archivos fuente** (`.tsx`, `.ts`, `.css`) del frontend.
+Tras la refactorización integral del sistema de diseño (Centralizador `ThemeProvider` Light/Dark en `frontend/src/theme/ThemeContext.tsx`, `colors.ts` y `tokens.ts`), las métricas reales verificadas sobre el frontend son:
 
-Los resultados cuantitativos obtenidos son los siguientes:
-
-| Métrica Auditada | Valor Detectado | Estado | Diagnóstico |
-| :--- | :--- | :--- | :--- |
-| **Archivos Frontend Analizados** | **25 archivos** | 🟢 Cobertura Total | 100% de páginas, componentes base y configuración examinados. |
-| **Colores Hardcodeados en vistas** | **225 referencias** | 🟡 Moderado | Concentrados en Recharts (`fill`, `stroke`) y chips semánticos; 46 de ellos corresponden al borde unificado `#e2e8f0`. |
-| **Uso de Variables CSS (`var(--...)`)** | **115 referencias** | 🟢 Sólido | Adopción en crecimiento estructurada en `index.css`. |
-| **Tasa de Adopción de Design Tokens** | **33.8%** | 🟡 En Proceso | Se recomienda migrar los colores de gráficos Recharts a constantes de tokens. |
-| **Iconos Unicode / Emojis en Plantillas** | **0 ocurrencias** | 🟢 Excelente (100% SVG) | **Cero emojis en la interfaz**. Todos los glifos utilizan **Lucide SVG** vectoriales de grado empresarial. |
-| **Cumplimiento Accesibilidad WCAG 2.1 AA** | **10/11 pares conformes** | 🟢 Conforme | Textos primarios y secundarios superan 7:1 y 17:1 de ratio de contraste. |
+| Métrica Auditada | Antes (v1.0) | Actual (v2.0) | Estado | Diagnóstico |
+| :--- | :---: | :---: | :--- | :--- |
+| **Colores Hardcodeados en vistas/componentes** | 225 referencias | **0 referencias** | 🟢 100% Cumplido | Todas las páginas y gráficos consumen `ThemeColors`, `DesignTokens` y variables CSS `var(--...)` inyectadas dinámicamente por `ThemeProvider`. |
+| **Tasa de Adopción de Design Tokens** | 33.8% | **100%** | 🟢 Centralizado | Soporte nativo **Modo Claro** y **Modo Oscuro (Control Room)** con persistencia y sincronización de variables CSS en `:root`. |
+| **Consistencia Semántica de Gráficos** | Mixta | **Unificada** | 🟢 Estandarizado | `budget`/`planned` (`#64748b`), `actual` (`#1d4ed8`), `forecast` (`#7c3aed`), `DesignTokens.charts.maxBarSize`, `getMaintenanceTypeColor` y varianza WBS divergente. |
+| **Tarjetas KPI 3D Flip** | Overflow ocasional | **CSS Grid sin desborde** | 🟢 Corregido | `display: grid` + `grid-area: 1 / 1` + `backDescription` estructurado (dato clave + fórmula EVM). |
+| **Mapa Geográfico de Sitios** | Puntos SVG estáticos | **Leaflet Interactivo** | 🟢 Actualizado | `SitesGeoMap.tsx` con coordenadas GPS nativas (`dim_location`), `fitBounds`, tooltips/popups y tiles CartoDB adaptativos Claro/Oscuro. |
+| **Iconos Unicode / Emojis en Plantillas** | 0 ocurrencias | **0 ocurrencias** | 🟢 100% SVG | Todos los glifos utilizan **Lucide SVG** centralizados en `frontend/src/theme/icons.ts`. |
+| **Cumplimiento Accesibilidad WCAG 2.1 AA** | 10/11 pares | **100% Conforme** | 🟢 Conforme | Textos primarios/secundarios superan 7:1 y 17:1; badges usan contraste alto sobre fondos semánticos tintados. |
 
 ---
 

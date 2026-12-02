@@ -973,23 +973,23 @@ Administration & Configuraci\'on, logs de auditor\'ia, backups & FR-067 a FR-070
 \textbf{ID} & \textbf{Nombre} & \textbf{Descripci\'on} & \textbf{M\'odulo} \\
 \hline
 \endhead
-FR-001 & Autenticaci\'on de Usuario & El sistema autentica usuarios con credenciales usuario/contrase\~na & Auth \& User Mgmt \\
+FR-001 & Autenticaci\'on y MFA & El sistema autentica usuarios (usuario/contrase\~na) con soporte MFA TOTP RFC 6238 & Auth \& User Mgmt \\
 \hline
-FR-002 & Generaci\'on JWT & El sistema genera tokens JWT de acceso tras autenticaci\'on exitosa & Auth \& User Mgmt \\
+FR-002 & Generaci\'on y Rotaci\'on JWT & El sistema genera Access/Refresh JWT (\texttt{HttpOnly}) con revocaci\'on persistente & Auth \& User Mgmt \\
 \hline
-FR-003 & Encriptaci\'on de Contrase\~na & El sistema almacena contrase\~nas con algoritmos hash seguros & Auth \& User Mgmt \\
+FR-003 & Encriptaci\'on Segura & Contrase\~nas con PBKDF2-SHA256 y secretos de fuentes/MFA cifrados con Fernet & Auth \& User Mgmt \\
 \hline
-FR-004 & Recuperaci\'on de Contrase\~na & Los usuarios pueden restablecer contrase\~nas olvidadas & Auth \& User Mgmt \\
+FR-004 & Cambio de Contrase\~na & Los usuarios pueden actualizar contrase\~nas de forma segura & Auth \& User Mgmt \\
 \hline
-FR-005 & Control de Acceso RBAC & El sistema aplica permisos seg\'un roles de usuario & Auth \& User Mgmt \\
+FR-005 & Control RBAC Multi-Admin y RLS & 6 roles (\texttt{SuperAdmin}, \texttt{Admin} aislado por organizaci\'on, \texttt{Executive}, \texttt{Director}, \texttt{Analyst}, \texttt{Engineer}) + RLS \texttt{allowed\_projects} & Auth \& User Mgmt \\
 \hline
-FR-006 & Crear Usuario & Los administradores pueden crear usuarios & User Management \\
+FR-006 & Crear Usuario & \texttt{SuperAdmin} crea cualquier rol/org; \texttt{Admin} crea solo subordinados en su organizaci\'on & User Management \\
 \hline
-FR-007 & Editar Usuario & Los administradores pueden modificar informaci\'on de usuario & User Management \\
+FR-007 & Editar Usuario & Modificaci\'on de perfil, rol y RLS respetando aislamiento organizacional (\texttt{PUT}/\texttt{PATCH}) & User Management \\
 \hline
-FR-008 & Deshabilitar Usuario & Los administradores pueden desactivar usuarios & User Management \\
+FR-008 & Deshabilitar Usuario & Desactivaci\'on controlada por \texttt{SuperAdmin} o \texttt{Admin} de la misma organizaci\'on & User Management \\
 \hline
-FR-009 & Ver Lista de Usuarios & Los administradores pueden ver todos los usuarios registrados & User Management \\
+FR-009 & Ver Lista y Jerarqu\'ia & Vista global en \texttt{/superadmin} y vista aislada por organizaci\'on en \texttt{/users} & User Management \\
 \hline
 FR-010 & Registro de Fuentes & El sistema registra fuentes de datos (ERP, Primavera, Excel, APIs) & Data Integration \\
 \hline
@@ -1105,13 +1105,13 @@ FR-065 & Reportes Programados & El sistema genera reportes autom\'aticamente & R
 \hline
 FR-066 & Historial de Reportes & El sistema almacena reportes generados & Reporting \\
 \hline
-FR-067 & Configuraci\'on del Sistema & Administradores configuran par\'ametros de la plataforma & Administration \\
+FR-067 & Consola SuperAdmin & \texttt{SuperAdmin} gestiona subida directa de archivos, fechas de carga/modificaci\'on, fallos y tiempos ETL/ML/SCADA (\texttt{/superadmin}) & Administration \\
 \hline
-FR-068 & Logs de Auditor\'ia & El sistema registra acciones de usuarios & Administration \\
+FR-068 & Logs de Auditor\'ia & El sistema registra eventos de autenticaci\'on, cambios de usuarios y operaciones en \texttt{app.user\_activity\_audit} & Administration \\
 \hline
-FR-069 & Gesti\'on de Backups & El sistema soporta ejecuci\'on de backups & Administration \\
+FR-069 & Gesti\'on de Backups y DLQ & Respaldos PostgreSQL y recuperaci\'on de registros fallidos en Dead-Letter Queue (\texttt{app.etl\_dlq\_entries}) & Administration \\
 \hline
-FR-070 & Monitoreo de Salud & El sistema monitorea disponibilidad del sistema & Administration \\
+FR-070 & Monitoreo y Exportaci\'on & M\'etricas Prometheus (\texttt{/metrics}), latencias ML/Twin y exportaci\'on PDF/Excel/CSV filtrada & Administration \\
 \hline
 \end{longtable}
 

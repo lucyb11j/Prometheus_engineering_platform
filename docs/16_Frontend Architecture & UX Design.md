@@ -8,18 +8,18 @@
 
 # Document Information
 
-| Field              | Value                                         |
-| ------------------ | --------------------------------------------- |
-| Project            | Prometheus Analytics Platform                 |
-| Document           | Frontend Architecture & UX Design             |
-| Version            | 1.0                                           |
-| Status             | Approved                                      |
-| Frontend Framework | React                                         |
-| Language           | TypeScript                                    |
-| UI Library         | Material UI                                   |
-| State Management   | Redux Toolkit                                 |
-| Charts             | Apache ECharts                                |
-| Maps               | Mapbox                                        |
+| Field              | Value                                                             |
+| ------------------ | ----------------------------------------------------------------- |
+| Project            | Prometheus Analytics Platform                                     |
+| Document           | Frontend Architecture & UX Design                                 |
+| Version            | 2.0 (Aligned with Implemented Codebase)                           |
+| Status             | Implemented & Verified (2026-12-01)                               |
+| Frontend Framework | React 18 + Vite 5 + React Router 6 (PWA + IndexedDB Offline Queue)|
+| Language           | TypeScript 5                                                      |
+| UI & Styling       | Custom Industrial Design System + `ThemeContext` Light/Dark (`0` hardcoded hex) + Lucide SVG |
+| State Management   | React Context (`ThemeContext`, Auth State) + Typed REST/WS Client |
+| Charts             | Recharts (`DesignTokens.charts.maxBarSize` & unified palette)     |
+| Maps               | Leaflet (`SitesGeoMap.tsx` + adaptive Light/Dark CartoDB tiles)   |
 
 ---
 
@@ -124,12 +124,22 @@ Needs:
 
 ---
 
-## Administrator
+## `SuperAdmin` (Global Platform Owner)
 
 Needs:
 
-* User management
-* Security controls
+* Exclusive **SuperAdmin Console (`/superadmin`)**: direct file upload-ingest (CSV/Excel/XER/JSON), data upload/modification date verification, platform failure & execution timing telemetry (ETL, ML, Digital Twin)
+* Exclusive ML retrain (`ml:manage`) and SCADA IoT/Alert controls (`digital_twin:manage`)
+* Multi-organization `Admin` provisioning and global user hierarchy governance
+
+---
+
+## `Admin` (Organization Administrator)
+
+Needs:
+
+* Isolated user management (`Executive`, `Director`, `Analyst`, `Engineer`) and RLS (`allowed_projects`) strictly inside its assigned `organization`
+* Organization-wide monitoring across Control Tower dashboards and exports
 
 ---
 

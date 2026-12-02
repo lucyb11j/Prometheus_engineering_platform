@@ -15,9 +15,9 @@
 | Project Name  | Prometheus Analytics Platform                 |
 | Acronym       | PAP                                           |
 | Document Type | Product Roadmap                               |
-| Version       | 1.0                                           |
-| Status        | Approved                                      |
-| Product Owner | Analytics Engineering Lead                                           |
+| Version       | 2.0 (Releases 1–7 Implemented & Verified)     |
+| Status        | Completed through Release 7 + SuperAdmin Multi-Admin Governance |
+| Product Owner | Analytics Engineering Lead                    |
 | Sponsor       | COO                                           |
 | Date          | 2026-12-01                                    |
 

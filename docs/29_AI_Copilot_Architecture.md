@@ -8,15 +8,16 @@
 
 # Document Information
 
-| Field             | Value                                         |
-| ----------------- | --------------------------------------------- |
-| Project           | Prometheus Analytics Platform                 |
-| Document          | AI Copilot Architecture                       |
-| Version           | 1.0                                           |
-| Status            | Approved                                      |
-| Architecture Type | AI Assistant + RAG Platform                   |
-| Audience          | Executives, Engineers, Data Teams             |
-| AI Maturity Level | Enterprise AI Ready                           |
+| Field             | Value                                                               |
+| ----------------- | ------------------------------------------------------------------- |
+| Project           | Prometheus Analytics Platform                                       |
+| Document          | AI Copilot Architecture                                             |
+| Version           | 2.0 (Implemented — TF-IDF Cosine RAG over Live Data Warehouse)      |
+| Status            | Implemented & Verified (2026-12-01)                                 |
+| Architecture Type | Deterministic Intent + TF-IDF Vector RAG over PostgreSQL 16 (`ml/copilot.py`) |
+| Endpoint          | `POST /api/v1/advanced/copilot` (RLS-enforced per user)             |
+| Audience          | `SuperAdmin`, `Admin`, `Executive`, `Director`, `Analyst`           |
+| AI Maturity Level | Production Live RAG (`[RAG Warehouse]` citations verified in tests) |
 
 ---
 

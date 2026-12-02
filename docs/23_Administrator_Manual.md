@@ -12,59 +12,58 @@
 |---------|---------|
 | Project | Prometheus Analytics Platform |
 | Document | Administrator Manual |
-| Version | 1.0 |
-| Audience | System Administrators |
-| Status | Approved |
+| Version | 2.0 (SuperAdmin & Multi-Admin Org Hierarchy) |
+| Audience | `SuperAdmin` & Organization `Admin` Users |
+| Status | Implemented & Verified (2026-12-01) |
 
 ---
 
 # 1. Introduction
 
-This document describes platform administration procedures.
+This document describes platform administration procedures under the implemented **two-tier administrative hierarchy** (`SuperAdmin` global + multiple isolated `Admin` accounts by `organization`).
 
 Responsibilities include:
 
-- User Management
-- Security Administration
-- Monitoring
-- Data Management
-- Backup Management
-- Incident Response
+- Multi-Organization User & Role Management (`organization`, `managed_by`, `allowed_projects` RLS)
+- Security Administration (JWT revocation, MFA TOTP RFC 6238, Fernet encryption)
+- Platform Monitoring, Failure Auditing & Execution Timings (`/superadmin`)
+- Data Ingestion, Direct File Uploads, ETL Scheduling & Dead-Letter Queue (DLQ)
+- Exclusive ML Retraining & Digital Twin SCADA Operational Controls (`SuperAdmin`)
+- Backup Management & Incident Response
 
 ---
 
-# 2. Administrator Roles
+# 2. Implemented Administrator Hierarchy
 
-Roles:
+Two administrative roles govern the platform (`backend/services/auth_service.py` & `frontend/src/config/rbac.ts`):
 
-- System Administrator
-- Security Administrator
-- Data Administrator
-- Operations Administrator
+- **`SuperAdmin` (Global Platform Owner — `Platform Global`):**
+  - Exclusive access to **Consola SuperAdmin (`/superadmin`)** and `/api/v1/superadmin/*`.
+  - Can create and manage multiple **`Admin`** accounts across distinct organizations (e.g., `Prometheus Corporate`, `Minera Sur`) as well as any subordinate role.
+  - Exclusive UI control over direct file upload-ingest (`.csv/.xlsx/.xls/.xer/.json`), data source creation, ETL execution, DLQ retries, ML retraining (`ml:manage`), and SCADA IoT telemetry/alert closure (`digital_twin:manage`).
+- **`Admin` (Organization Administrator — Multi-Admin Isolated):**
+  - Scoped strictly to its own `organization`.
+  - Can create, update (`PUT`/`PATCH`), assign RLS (`allowed_projects`), and disable **only** subordinate roles (`Executive`, `Director`, `Analyst`, `Engineer`) inside its own organization (`managed_by` recorded automatically).
+  - Blocked (`403 Forbidden`) from accessing `/superadmin`, creating `Admin`/`SuperAdmin`, or viewing/modifying users in other organizations.
 
 ---
 
-# 3. Administration Console
+# 3. Administration Consoles
 
-Main Areas:
-
-- Users
-- Roles
-- Security
-- Monitoring
-- Data Sources
-- System Settings
+- **SuperAdmin Console (`/superadmin` — `SuperAdmin` only):**
+  - Tab 1: Data Ingestion, Direct File Upload & Upload/Modification Date Verification (`audit.sync_state` + `app.data_sources`).
+  - Tab 2: ETL Execution Timings, Failed Jobs, Quarantine, DLQ & Auth Error Audit.
+  - Tab 3: Exclusive ML Monitoring/Retraining (`ml_check_ms`, drift, `run_history`) & Digital Twin SCADA Health (`dt_compute_ms`, sensors, alerts).
+  - Tab 4: Multi-Admin Organization Hierarchy & Role Distribution.
+- **Users Console (`/users` — `SuperAdmin` global / `Admin` own organization):**
+  - Columns: User, Role, Organization, Admin/Manager (`managed_by`), RLS (`allowed_projects`), MFA status, Active state & Activity Audit Log.
 
 ---
 
 # 4. User Management
 
-Administrators can:
-
-- Create Users
-- Modify Users
-- Disable Users
-- Delete Users
+- **`SuperAdmin`** can create/modify/disable users across all organizations and roles (`SuperAdmin`, `Admin`, `Executive`, `Director`, `Analyst`, `Engineer`).
+- **`Admin`** can create/modify/disable subordinate users (`Executive`, `Director`, `Analyst`, `Engineer`) strictly within their own `organization`.
 
 ---
 
@@ -72,65 +71,62 @@ Administrators can:
 
 Steps:
 
-1. Open Administration.
-2. Select Users.
-3. Click Create User.
-4. Complete required fields.
-5. Assign role.
+1. Open **Usuarios (`/users`)**.
+2. Click **Crear Usuario**.
+3. Complete username, email, full name, password, and optional `allowed_projects` (RLS).
+4. Assign role (and `organization` if logged in as `SuperAdmin`; for `Admin`, organization is automatically enforced to the admin's own organization).
 
 ---
 
 # 6. Role Management
 
-Supported Roles:
+Implemented RBAC Roles (`backend/schemas/auth.py`):
 
-- Executive
-- Project Director
-- Financial Controller
-- Maintenance Manager
-- Data Analyst
-- Analytics Engineer
-- Administrator
+- `SuperAdmin`
+- `Admin`
+- `Executive`
+- `Director`
+- `Analyst`
+- `Engineer`
 
 ---
 
 # 7. Permission Management
 
-Permissions include:
+Implemented Frontend & API Permissions (`frontend/src/config/rbac.ts`):
 
-- Read
-- Write
-- Delete
-- Export
-- Admin
+- `platform:superadmin` (`SuperAdmin` only)
+- `ml:manage` & `digital_twin:manage` (`SuperAdmin` only in UI)
+- `sources:write` & `etl:run` (`SuperAdmin` only in UI)
+- `users:manage` (`SuperAdmin` global, `Admin` own organization subordinates only)
+- `reports:export` (`SuperAdmin`, `Admin`, `Executive`, `Director`, `Analyst`)
+- `analytics:read` (all roles, filtered by `allowed_projects` RLS for non-admins)
 
 ---
 
 # 8. Access Control
 
-RBAC Model:
+Hierarchical RBAC + Org Isolation + RLS Model:
 
-User → Role → Permission
+`User (organization, managed_by, allowed_projects)` → `Role` → `Permission`
 
 ---
 
 # 9. MFA Administration
 
-Administrators can:
+Implemented RFC 6238 TOTP (`/api/v1/auth/mfa/setup`, `/verify`, `/disable`):
 
-- Enforce MFA
-- Reset MFA
-- Audit MFA Usage
+- Users enroll with Authenticator Apps (Google/Microsoft Authenticator) via `otpauth://totp/...` URI.
+- MFA status is audited per organization inside `/superadmin` and `/users`.
 
 ---
 
 # 10. Authentication Management
 
-Supported Providers:
+Implemented Providers:
 
-- Local Authentication
-- Azure AD
-- Google OAuth
+- Local Authentication (JWT `HS256` Access + Rotating `HttpOnly` Refresh + `app.revoked_tokens` blacklist + MFA TOTP).
+- Future Roadmap: Azure AD / Google OAuth / OIDC SSO.
 
 ---
 

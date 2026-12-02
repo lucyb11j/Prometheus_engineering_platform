@@ -12,9 +12,9 @@
 |---------|---------|
 | Project | Prometheus Analytics Platform |
 | Document | User Manual |
-| Version | 1.0 |
-| Audience | End Users |
-| Status | Approved |
+| Version | 2.0 (Aligned with Implemented UI & RBAC) |
+| Audience | `SuperAdmin`, `Admin`, `Executive`, `Director`, `Analyst`, `Engineer` |
+| Status | Implemented & Verified (2026-12-01) |
 
 ---
 
@@ -74,20 +74,20 @@ The Executive Dashboard displays:
 
 ---
 
-# 4. Navigation Menu
+# 4. Navigation Menu (Implemented Routes & Role Visibility)
 
-Main Sections:
+Main Sections (`frontend/src/config/rbac.ts`):
 
-- Dashboard
-- Projects
-- Financials
-- Equipment
-- Workforce
-- Risk
-- Forecasting
-- Reports
-- Notifications
-- Profile
+- **Resumen Ejecutivo** (`/dashboard`) & **Ficha 360°** (`/projects/:projectId`) — All roles (RLS applied)
+- **Costos & Riesgos** (`/operations`) — `SuperAdmin`, `Admin`, `Director`, `Analyst`, `Engineer`
+- **Activos & Personal** (`/assets`) — `SuperAdmin`, `Admin`, `Director`, `Analyst`, `Engineer`
+- **Analítica Predictiva (ML)** (`/forecasting`) — All roles (ML retrain restricted to `SuperAdmin`)
+- **Simulación & Copilot AI** (`/advanced`) — `SuperAdmin`, `Admin`, `Executive`, `Director`, `Analyst`
+- **Gemelo Digital SCADA** (`/digital-twin`) — `SuperAdmin`, `Admin`, `Engineer` (Leaflet map, WebSocket Live, Offline IndexedDB Queue; IoT/Alert actions restricted to `SuperAdmin`)
+- **Fuentes, ETL & DLQ** (`/sources-etl`) — `SuperAdmin` (RW), `Admin`/`Analyst`/`Engineer` (Read)
+- **Usuarios (Multi-Admin)** (`/users`) — `SuperAdmin` (global, all roles) & `Admin` (own organization subordinates only)
+- **Consola SuperAdmin** (`/superadmin`) — **`SuperAdmin` exclusive** (file upload-ingest, data verification dates, platform failures & execution timings, ML/Twin control, org hierarchy)
+- **Topbar Controls:** Light / Dark Control Room theme toggle, Alerts Center modal, MFA TOTP setup & Profile.
 
 ---
 

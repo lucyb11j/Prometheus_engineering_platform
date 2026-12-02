@@ -8,14 +8,16 @@
 
 # Document Information
 
-| Field             | Value                                           |
-| ----------------- | ----------------------------------------------- |
-| Project           | Prometheus Analytics Platform                   |
-| Document          | Digital Twin Architecture                       |
-| Version           | 1.0                                             |
-| Status            | Strategic Future Architecture                   |
-| Architecture Type | Industrial Digital Twin Platform                |
-| Audience          | Engineering, Operations, Executives, Data Teams |
+| Field             | Value                                                               |
+| ----------------- | ------------------------------------------------------------------- |
+| Project           | Prometheus Analytics Platform                                       |
+| Document          | Digital Twin Architecture                                           |
+| Version           | 2.0 (Implemented — Leaflet GPS + WebSocket Live + Offline IndexedDB)|
+| Status            | Implemented & Verified (2026-12-01)                                 |
+| Architecture Type | Industrial Digital Twin SCADA Platform (`ml/digital_twin.py` + `DigitalTwinPage.tsx`) |
+| Real-Time & Geo   | `WS /api/v1/digital-twin/ws/telemetry`, `curated.dim_location` GPS, Leaflet `SitesGeoMap.tsx`, IndexedDB `offlineQueue.ts` |
+| RBAC Control      | View: `SuperAdmin`, `Admin`, `Engineer` · IoT Ingest & Alert Ack UI: **`SuperAdmin` Exclusive** (`digital_twin:manage`) |
+| Audience          | `SuperAdmin`, `Admin`, `Engineer`, Operations & Data Teams          |
 
 ---
 

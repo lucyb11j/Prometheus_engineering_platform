@@ -56,7 +56,7 @@
     {\LARGE\bfseries\color{darkgray} (REQUIREMENTS MANAGEMENT PLAN)}\\[0.2cm]
     {\Large\color{primaryblue} Prometheus Analytics Platform (PAP)}\\[0.5cm]
     \textbf{Estándares:} PMI / PMBOK 8th Edition \& IEEE 830 / ISO/IEC/IEEE 29148\\[0.2cm]
-    \textbf{Versión:} 1.0 \quad | \quad \textbf{Fecha:} Octubre 2026
+    \textbf{Versión:} 2.0 (Actualizada con R1--R7 y Jerarquía SuperAdmin Multi-Admin) \quad | \quad \textbf{Fecha:} Diciembre 2026
 \end{center}
 
 \vspace{0.5cm}
@@ -105,18 +105,19 @@ Todos los requerimientos se clasifican de acuerdo al marco de priorización MoSC
 \endhead
 \hline
 \endfoot
-\textbf{FR-001} & Autenticación & Soporte de Single Sign-On (SSO) mediante OAuth2 / OpenID Connect y MFA. & Must Have & R1 \\ \hline
-\textbf{FR-002} & Control Acceso & Control de accesos granular basado en roles (RBAC) y filas (Row-Level Security). & Must Have & R1 \\ \hline
-\textbf{FR-010} & Pipeline Ingesta & Conectores automatizados batch y micro-batch para ERP, telemetría y ficheros Excel. & Must Have & R1 \\ \hline
-\textbf{FR-012} & Calidad de Datos & Motor de validación de reglas de datos (Data Quality) con rechazo y cuarentena. & Must Have & R1 \\ \hline
-\textbf{FR-020} & Data Warehouse & Modelado dimensional estrella con tablas de hechos y dimensiones con SCD Tipo 2. & Must Have & R2 \\ \hline
-\textbf{FR-030} & Dashboard Ej. & Visualización de KPIs ejecutivos: Margen operativo, Cash-flow y Avance físico de obra. & Must Have & R2 \\ \hline
-\textbf{FR-035} & Módulo Costos & Análisis de desviaciones de costo real vs presupuesto proyectado a nivel de WBS. & Must Have & R2 \\ \hline
-\textbf{FR-040} & Analítica Equipos & Monitoreo de utilización, horómetro, consumo de combustible y paradas no programadas. & Should Have & R3 \\ \hline
-\textbf{FR-050} & Forecast ML & Modelo predictivo de proyección de sobrecostos de proyectos a 30, 60 y 90 días. & Should Have & R3 \\ \hline
-\textbf{FR-055} & Predictive Maint. & Algoritmo de cálculo de Remaining Useful Life (RUL) para maquinaria pesada crítica. & Could Have & R4 \\ \hline
-\textbf{FR-060} & Alertas Push & Sistema de alertas multi-canal (Email, Slack, Webhooks) ante transgresión de umbrales. & Should Have & R3 \\ \hline
-\textbf{FR-070} & Exportación & Exportación de informes consolidados en formatos PDF ejecutivo, Excel analítico y CSV. & Must Have & R2 \\ \hline
+\textbf{FR-001} & Autenticación & Autenticación JWT (HS256 + Refresh rotativo \texttt{HttpOnly} + revocación) y MFA TOTP (RFC 6238). & Must Have & R1 \\ \hline
+\textbf{FR-002} & Control Acceso & RBAC de 6 roles con jerarquía Multi-Admin aislada por \texttt{organization}, \texttt{SuperAdmin} global y RLS (\texttt{allowed\_projects}). & Must Have & R1 \\ \hline
+\textbf{FR-003} & Consola SuperAdmin & Panel exclusivo \texttt{/superadmin}: subida directa de archivos, verificación de fechas de carga/modificación, fallos, tiempos ETL/ML/SCADA y control exclusivo de reentrenamiento ML e IoT. & Must Have & R7 \\ \hline
+\textbf{FR-010} & Pipeline Ingesta & Conectores automatizados batch y micro-batch (ERP, P6, SCADA, CMMS, HR, Procura), subida directa CSV/XLSX/XER/JSON y Cron Scheduler. & Must Have & R1 \\ \hline
+\textbf{FR-012} & Calidad y DLQ & Motor de validación (Data Quality) con cuarentena (\texttt{audit.rejected\_records}) y Dead-Letter Queue (\texttt{app.etl\_dlq\_entries}) con reintentos. & Must Have & R1 \\ \hline
+\textbf{FR-020} & Data Warehouse & Modelado dimensional estrella en PostgreSQL 16 + dbt-core 1.8 con SCD Tipo 2, GPS nativo en \texttt{dim\_location} y macro \texttt{post\_hook}. & Must Have & R2 \\ \hline
+\textbf{FR-030} & Dashboard Ej. & Control Tower EVM, Margen operativo, Cash-Flow, Ficha 360$^\circ$, ThemeProvider Light/Dark (0\% hex) y PWA con cola offline IndexedDB. & Must Have & R2--R3 \\ \hline
+\textbf{FR-035} & Módulo Costos & Análisis de desviaciones real vs planificado por contratista y gráfico divergente de varianza WBS. & Must Have & R2 \\ \hline
+\textbf{FR-040} & Analítica Equipos & Confiabilidad ISO 14224 (Disponibilidad, MTTR, MTBF, PM/CM), horómetros, combustible y paradas. & Should Have & R3 \\ \hline
+\textbf{FR-050} & Forecast AutoML & Proyección EAC con Holt-Winters Damped Trend y AutoML Champion/Challenger (RF vs GB) + \texttt{run\_history}. & Should Have & R4--R5 \\ \hline
+\textbf{FR-055} & Predictive \& Twin & RUL de maquinaria, Monte Carlo + Tornado ETC, Copilot RAG TF-IDF y Gemelo Digital WebSocket + mapa Leaflet. & Should Have & R5--R7 \\ \hline
+\textbf{FR-060} & Alertas Push & Alertas multi-canal (In-App + Webhooks) ante transgresión de umbrales EVM y SCADA con reconocimiento auditado. & Should Have & R3 \\ \hline
+\textbf{FR-070} & Exportación & Exportación de informes filtrados en PDF ejecutivo (ReportLab), Excel analítico (OpenPyXL) y CSV. & Must Have & R2 \\ \hline
 \end{longtable}
 
 \section{Requerimientos No Funcionales (NFR)}
@@ -151,12 +152,12 @@ La trazabilidad vincula cada requerimiento con el objetivo de negocio, módulo d
 \endhead
 \hline
 \endfoot
-FR-001 & OE-04 & 1.2 Arquitectura \& IAM & FastAPI JWT (HS256) + bcrypt (SSO/MFA en R4) & TC-SEC-001: Auth JWT \& RBAC \\ \hline
-FR-010 & OE-01 & 1.3 Framework Ingesta & Python ETL CLI + Conectores OOP (\texttt{etl/}) & TC-ETL-004: Ingesta ERP diaria \\ \hline
-FR-020 & OE-01 & 1.4 Data Warehouse & Star Schema / dbt-core 1.12 models & TC-DW-002: Val. SCD Tipo 2 \\ \hline
-FR-030 & OE-02 & 1.5 Plataforma BI & React 18 + Vite / Streamlit / DAX PBI & TC-BI-001: Carga Dashboard $<$2s \\ \hline
-FR-050 & OE-02 & 1.6 Machine Learning & Scikit-Learn (RF/LR) + Joblib Registry & TC-ML-003: Validación K-Fold CV \\ \hline
-FR-055 & OE-03 & 1.6 Machine Learning & Confiabilidad ISO 14224 (MTBF/MTTR/RUL) & TC-ML-008: Estimación RUL activos \\ \hline
+FR-001/003 & OE-04 & 1.2 Arquitectura \& IAM & FastAPI JWT + MFA TOTP + RBAC 6 roles Multi-Admin + \texttt{/superadmin} & TC-SEC: MFA, RLS \& Multi-Admin (\texttt{pytest}) \\ \hline
+FR-010/012 & OE-01 & 1.3 Framework Ingesta & Python ETL (7 etapas) + Cron + DLQ + Upload SuperAdmin & TC-ETL: Ingesta, DLQ retry \& Upload \\ \hline
+FR-020 & OE-01 & 1.4 Data Warehouse & Star Schema / dbt-core 1.8 + GPS + \texttt{post\_hook} & TC-DW: 21 \texttt{dbt test} PASS \\ \hline
+FR-030/035 & OE-02 & 1.5 Plataforma BI & React 18 PWA + ThemeProvider Light/Dark + Leaflet & TC-BI: Vitest 6/6, ESLint 0, 0\% hex \\ \hline
+FR-050 & OE-02 & 1.6 Machine Learning & AutoML (RF/GB) + Holt-Winters + Registry \texttt{run\_history} & TC-ML: K-Fold CV sin leakage \\ \hline
+FR-055 & OE-03 & 1.6 ML \& Twin & ISO 14224 RUL + RAG TF-IDF + WS SCADA + IndexedDB & TC-TWIN: WebSocket \& RAG verified \\ \hline
 \end{longtable}
 
 \section{Gestión de Cambios de Requerimientos}

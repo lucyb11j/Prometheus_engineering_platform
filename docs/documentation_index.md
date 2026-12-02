@@ -328,25 +328,25 @@ Reference Framework:
 
 ---
 
-## Phase 13 — Scientific Computing Layer
+## Phase 13 — Operations, Governance, AI Copilot & Digital Twin (Implemented)
 
-### 21_Scientific_Computing_Design.md
-
-Defines:
-
-- Mathematical foundations
-- Forecasting algorithms
-- Optimization models
-- Simulation techniques
-- Engineering analytics
-
-This document represents the main differentiator of the platform.
+- `21_Deployment & Infrastructure Guide.md` — Containerization & deployment guide
+- `22_User_Manual.md` & `MANUAL_USUARIO.md` — End-user guide (6 RBAC roles, Multi-Admin & Consola SuperAdmin `/superadmin`)
+- `23_Administrator_Manual.md` — Administration guide (`SuperAdmin` global + Multi-`Admin` org isolation + MFA TOTP + RLS)
+- `24_Operations_Runbook.md` & `RUNBOOK_OPERACIONES.md` — Operational SOPs, health checks, DLQ, dbt `post_hook`, backups & incident runbook
+- `25_Architecture_Decision_Records_(ADR).md` — Architecture Decision Records
+- `26_Data_Governance_and_Data_Catalog_Strategy.md` — Governance & data quality
+- `27_Business_Continuity_and_Disaster_Recovery_Plan.md` — RPO/RTO & DR plan
+- `28_DataOps_Operating_Model.md` — DataOps & Medallion pipeline model
+- `29_AI_Copilot_Architecture.md` — Implemented TF-IDF Cosine RAG Copilot (`ml/copilot.py`)
+- `30_Digital_Twin_Architecture.md` — Implemented Digital Twin SCADA (Leaflet GPS, WebSocket Live, Offline IndexedDB Queue & `SuperAdmin` IoT controls)
+- Root technical references: `README.md`, `ARQUITECTURA_SISTEMA.md`, `IMPLEMENTACION.md`, `ANALISIS_DISENO_COLOR_ICONOGRAFIA.md`, `PLAN_ARQUITECTURA_PWA.md`
 
 ---
 
 # Expected Deliverables
 
-The complete documentation package will provide:
+The complete documentation package provides:
 
 - Enterprise Project Documentation
 - Analytics Engineering Documentation
@@ -354,30 +354,27 @@ The complete documentation package will provide:
 - Data Engineering Documentation
 - Data Governance Documentation
 - Machine Learning Documentation
-- Scientific Computing Documentation
+- Scientific Computing, AI Copilot & Digital Twin Documentation
 
 ---
 
 # Intended Audience
 
-- Executive Sponsors
-- Product Owners
-- Project Managers
-- Analytics Engineers
-- Data Engineers
-- Software Engineers
-- Data Scientists
-- Infrastructure Engineers
-- Researchers
+- SuperAdmins & Organization Admins
+- Executive Sponsors & Product Owners
+- Project Managers & Directors
+- Analytics Engineers & Data Engineers
+- Software Engineers & Data Scientists
+- Reliability / SCADA Engineers & Operations Teams
 
 ---
 
 # Documentation Status
 
-Current Version: 1.0
+Current Version: 2.0
 
-Project Phase: Planning & Architecture
+Project Phase: Releases 1–7 Implemented & Verified (SuperAdmin Multi-Admin Governance)
 
 Document Classification: Internal / Portfolio Project
 
-Last Update: 2026-05-29
+Last Update: 2026-12-01

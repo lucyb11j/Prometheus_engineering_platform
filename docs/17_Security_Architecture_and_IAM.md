@@ -12,12 +12,12 @@
 
 | Field              | Value                                         |
 | ------------------ | --------------------------------------------- |
-| Project            | Prometheus Analytics Platform |
+| Project            | Prometheus Analytics Platform                 |
 | Document           | Security Architecture & IAM                   |
-| Version            | 1.0                                           |
-| Status             | Approved                                      |
+| Version            | 2.0 (Aligned with Implemented Codebase)       |
+| Status             | Implemented & Verified (2026-12-01)           |
 | Security Framework | Zero Trust Architecture                       |
-| IAM Model          | RBAC + ABAC                                   |
+| IAM Model          | Hierarchical Multi-Admin RBAC + RLS (`allowed_projects`) + MFA TOTP |
 | Compliance Targets | ISO 27001, SOC 2, NIST CSF                    |
 
 ---
@@ -269,12 +269,12 @@ Last 12 passwords
 
 ---
 
-# 10. JWT Security Design
+# 10. JWT Security Design (Implemented in `backend/core/security.py`)
 
 Access Token
 
 ```text
-15 minutes
+60 minutes (configurable via ACCESS_TOKEN_EXPIRE_MINUTES)
 ```
 
 ---
@@ -282,7 +282,7 @@ Access Token
 Refresh Token
 
 ```text
-7 days
+7 days (10080 minutes, rotated on every /auth/refresh and persisted in app.revoked_tokens on rotation/logout)
 ```
 
 ---
@@ -290,27 +290,29 @@ Refresh Token
 Token Signing
 
 ```text
-RS256
+HS256 (JWT_SECRET_KEY validated by validate_production_security(); RS256 planned for federated IdP SSO)
 ```
 
 ---
 
-Storage
+Storage & Credential Protection
 
 ```text
-HTTP Only Cookies
+Refresh Token: HTTPOnly Cookie (COOKIE_SECURE=true in production)
+Sensitive Source Secrets & MFA Secrets: Fernet AES-128-CBC + HMAC-SHA256 (CREDENTIAL_ENCRYPTION_KEY)
+Passwords: PBKDF2-HMAC-SHA256 salted hashes
 ```
 
 ---
 
 # 11. Session Management
 
-Features
+Features (Implemented)
 
-* Session Revocation
-* Session Timeout
-* Device Tracking
-* Login History
+* Persistent Session Revocation (`app.revoked_tokens` checked by `jti`)
+* Refresh Token Rotation (`/api/v1/auth/refresh`)
+* MFA TOTP Enrollment, Verification & Disablement (RFC 6238 — `/api/v1/auth/mfa/*`)
+* Login & Security Audit Trail (`app.user_activity_audit`, surfaced in `/superadmin`)
 
 ---
 
@@ -319,83 +321,57 @@ Features
 Architecture:
 
 ```text
-User
+User (organization, managed_by, allowed_projects)
  |
-Role
+Role (SuperAdmin | Admin | Executive | Director | Analyst | Engineer)
  |
-Permissions
+Permissions (RBAC + Multi-Admin Org Isolation + Project RLS)
  |
-Resources
+Resources (REST API, WebSocket SCADA & Frontend Views)
 ```
 
 ---
 
-# 13. RBAC Roles
+# 13. Implemented RBAC Roles & Multi-Admin Hierarchy
 
-## System Administrator
+## `SuperAdmin` (Global Platform Owner)
+* Global scope (`organization = "Platform Global"`, unrestricted RLS).
+* Exclusive access to **Consola SuperAdmin** (`/superadmin` & `/api/v1/superadmin/*`): direct file upload-ingest, data freshness/modification verification, platform failure & execution timing telemetry (ETL, ML, Digital Twin).
+* Exclusive UI management of ML retraining (`ml:manage`), SCADA IoT/Alerts (`digital_twin:manage`), data source registration (`sources:write`) and ETL execution (`etl:run`).
+* Only role allowed to create/manage `Admin` and `SuperAdmin` accounts across multiple organizations.
 
-Full Access
+## `Admin` (Organization Administrator — Multi-Admin Isolated)
+* Scoped strictly to its assigned `organization` (e.g., `Prometheus Corporate`, `Minera Sur`).
+* Can list, create, update (`PUT`/`PATCH`) and disable **only** subordinate roles (`Executive`, `Director`, `Analyst`, `Engineer`) inside its own organization (`managed_by` tracked automatically).
+* Receives `403 Forbidden` if attempting to access `/superadmin`, create `Admin`/`SuperAdmin`, or view/modify users from another organization.
 
----
+## `Executive`
+* Read Executive, Portfolio, Forecasts, Simulation/Copilot dashboards + Export PDF/Excel/CSV (subject to `allowed_projects` RLS).
 
-## Executive
+## `Director`
+* Read Executive, Operations (Costs/WBS/Risks), Assets/Workforce, Forecasts, Simulation/Copilot + Export PDF/Excel/CSV (subject to `allowed_projects` RLS).
 
-Read Executive Analytics
+## `Analyst`
+* Read Analytics, Operations, Assets, Forecasts, Simulation/Copilot + Export PDF/Excel/CSV (subject to `allowed_projects` RLS).
 
----
-
-## Project Director
-
-Manage Projects
-
----
-
-## Financial Controller
-
-Financial Analytics
-
----
-
-## Maintenance Manager
-
-Equipment Analytics
+## `Engineer`
+* Read Operations, Assets/Maintenance (ISO 14224), Forecasts and Digital Twin telemetry monitoring (subject to `allowed_projects` RLS).
 
 ---
 
-## Data Analyst
+# 14. Permission Matrix (Implemented)
 
-Read Analytics Data
-
----
-
-## Analytics Engineer
-
-Data Platform Management
-
----
-
-## Auditor
-
-Read Only Audit Access
-
----
-
-# 14. Permission Matrix
-
-| Resource  | Admin | Executive | Analyst |
-| --------- | ----- | --------- | ------- |
-| Dashboard | RW    | R         | R       |
-| Projects  | RW    | R         | R       |
-| Costs     | RW    | R         | R       |
-| Equipment | RW    | R         | R       |
-| Reports   | RW    | R         | R       |
-| Security  | RW    | -         | -       |
-
-Legend:
-
-R = Read
-
-W = Write
+| Resource / Capability | SuperAdmin | Admin (Own Org) | Executive | Director | Analyst | Engineer |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Executive / Portfolio Dashboards | RW | R (Org) | R (RLS) | R (RLS) | R (RLS) | R (RLS) |
+| Operations (Costs, WBS, Risks) | RW | R (Org) | - | R (RLS) | R (RLS) | R (RLS) |
+| Assets, Maintenance & Workforce | RW | R (Org) | - | R (RLS) | R (RLS) | R (RLS) |
+| Forecasts & AI Copilot / Simulation | RW + Retrain | R (Org) | R (RLS) | R (RLS) | R (RLS) | R (RLS) |
+| Digital Twin SCADA (IoT / Ack Controls) | RW (Exclusive UI) | R (Org) | - | - | - | R (RLS) |
+| Reports Export (PDF/Excel/CSV) | Yes | Yes | Yes | Yes | Yes | No |
+| Sources, ETL Run, Cron & DLQ | RW (Exclusive UI) | R | - | - | R | R |
+| User Management (`/users`) | Global (All Roles) | Own Org Subordinates Only | - | - | - | - |
+| SuperAdmin Console (`/superadmin`) | **Exclusive** | `403` | `403` | `403` | `403` | `403` |
 
 ---
 

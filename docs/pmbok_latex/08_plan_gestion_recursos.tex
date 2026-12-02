@@ -114,12 +114,12 @@ Para asegurar la cobertura de todas las capacidades tecnológicas del repositori
 \hline
 \rowcolor{primaryblue} \textcolor{white}{\textbf{Dominio Técnico}} & \textcolor{white}{\textbf{Tecnologías Clave}} & \textcolor{white}{\textbf{Rol Principal Asignado}} & \textcolor{white}{\textbf{Nivel Requerido}} \\ \hline
 Bases de Datos \& DW & PostgreSQL 16, Star Schema, SCD Tipo 2 & Analytics / Data Engineer & Senior / Experto \\ \hline
-Transformación dbt & dbt-core 1.12, dbt tests, documentación & Analytics Engineer & Senior \\ \hline
-Backend APIs & Python 3.12, FastAPI, SQLAlchemy 2.0, Pydantic & Backend Engineer & Senior \\ \hline
-Frontend Web & React 18, TypeScript, Vite, Recharts, CSS Tokens & Frontend Engineer & Senior \\ \hline
-Machine Learning & Scikit-Learn, SciPy, Pandas, Joblib Registry & MLOps / Data Scientist & Senior \\ \hline
-Infraestructura & Docker, Docker Compose, Linux Ubuntu, Nginx & Solution Architect & Intermedio / Senior \\ \hline
-Calidad y Testing & Pytest, dbt tests, TypeScript, GitHub Actions & QA Lead & Senior \\ \hline
+Transformación dbt & dbt-core 1.8, 21 dbt tests, macro \texttt{post\_hook}, GPS & Analytics Engineer & Senior \\ \hline
+Backend APIs & Python 3.12, FastAPI, SQLAlchemy 2.0, WebSocket, RBAC Multi-Admin & Backend Engineer & Senior \\ \hline
+Frontend Web PWA & React 18, TS, Vite 5, Recharts, Leaflet, ThemeProvider, IndexedDB & Frontend Engineer & Senior \\ \hline
+Machine Learning & Scikit-Learn (AutoML), Statsmodels (HW), SciPy, RAG TF-IDF & MLOps / Data Scientist & Senior \\ \hline
+Infraestructura & Docker, Docker Compose, Linux Ubuntu, Nginx (REST + WS) & Solution Architect & Intermedio / Senior \\ \hline
+Calidad y Testing & Pytest (88), dbt (21), Vitest (6), Ruff, Bandit, Mypy, ESLint & QA Lead & Senior \\ \hline
 \end{tabular}
 \end{table}
 
@@ -161,11 +161,12 @@ Para fomentar una cultura de alto desempeño y colaboración transparente, el eq
 Para mitigar el riesgo de baja adopción en las plantas de producción y proyectos de infraestructura:
 \begin{enumerate}[leftmargin=1.2cm]
     \item \textbf{Programa de Data Champions:} Selección y formación intensiva de 2 supervisores por cada frente de obra clave durante el Mes 3.
-    \item \textbf{Talleres Prácticos por Rol:} Sesiones de 90 minutos adaptadas a cada perfil:
+    \item \textbf{Talleres Prácticos por Rol del Sistema (6 Roles RBAC Implementados):} Sesiones de 90 minutos adaptadas a cada perfil:
     \begin{itemize}[leftmargin=0.6cm]
-        \item Directores Ejecutivos: Lectura e interpretación de KPIs financieros y matrices de riesgo en el Executive Dashboard.
-        \item Jefes de Planta / Maquinaria: Manejo del módulo de telemetría de activos y respuesta a alertas predictivas de mantenimiento.
-        \item Supervisores de Obra: Verificación de consistencia en el registro diario de avances y costos de contratistas.
+        \item \textbf{\texttt{SuperAdmin} (Gobierno Global):} Operación de la Consola \texttt{/superadmin}, subida directa de archivos, verificación de fechas de carga/modificación, auditoría de fallos/tiempos ETL/ML/SCADA, reentrenamiento ML, controles IoT y alta de múltiples \texttt{Admin} por organización.
+        \item \textbf{\texttt{Admin} de Organización:} Gestión aislada de usuarios subordinados (\texttt{Executive}, \texttt{Director}, \texttt{Analyst}, \texttt{Engineer}) dentro de su \texttt{organization}, asignación RLS (\texttt{allowed\_projects}) y adopción de MFA TOTP.
+        \item \textbf{\texttt{Executive} y \texttt{Director}:} Lectura de KPIs EVM 3D, Ficha 360$^\circ$, Cash-Flow, varianza WBS, matrices de riesgo $5\times 5$, Simulación/Copilot y exportación PDF/Excel/CSV.
+        \item \textbf{\texttt{Analyst} y \texttt{Engineer}:} Análisis de costos, confiabilidad de flota (ISO 14224), proyecciones ML, mapa interactivo Leaflet y monitoreo en vivo del Gemelo Digital SCADA (incluyendo uso PWA offline en campo).
     \end{itemize}
     \item \textbf{Materiales de Autoaprendizaje:} Guías rápidas en formato infografía, videos interactivos de 3 minutos y manual de usuario integrado en la plataforma web.
 \end{enumerate}

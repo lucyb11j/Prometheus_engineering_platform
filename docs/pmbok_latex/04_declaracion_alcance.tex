@@ -56,7 +56,7 @@
     {\LARGE\bfseries\color{darkgray} (PROJECT SCOPE STATEMENT)}\\[0.2cm]
     {\Large\color{primaryblue} Prometheus Analytics Platform (PAP)}\\[0.5cm]
     \textbf{Estándar:} PMI / PMBOK 8th Edition -- Gestión del Alcance y Entrega de Valor\\[0.2cm]
-    \textbf{Versión:} 1.0 \quad | \quad \textbf{Fecha:} Octubre 2026
+    \textbf{Versión:} 2.0 (Actualizada con Releases R1--R7 y Consola SuperAdmin Multi-Admin) \quad | \quad \textbf{Fecha:} Diciembre 2026
 \end{center}
 
 \vspace{0.5cm}
@@ -89,12 +89,12 @@ La \textbf{Prometheus Analytics Platform (PAP)} es una plataforma integral de in
 \hline
 \endfoot
 \textbf{D-01} & Documentación de Arquitectura e Infraestructura & Blueprint de arquitectura cloud/on-premise, diagramas C4 y especificaciones de seguridad validadas. \\ \hline
-\textbf{D-02} & Framework de Ingesta y Pipelines ETL & Pipelines modulares en Python (\texttt{etl/main.py}, 7 etapas) con validación Pydantic y reglas SQL en \texttt{audit.data\_quality\_log}. \\ \hline
-\textbf{D-03} & Data Warehouse Dimensional & Esquema estrella desplegado en PostgreSQL 16 + dbt-core 1.12 con hechos EVM, mantenimiento, riesgos y dimensiones SCD Tipo 2. \\ \hline
-\textbf{D-04} & Módulo de Dashboards Ejecutivos y Operativos & Conjunto de tableros interactivos (React 18 + Vite + Recharts y demo Streamlit) con métricas EVM (EV/CPI/SPI/EAC/TCPI), confiabilidad y Heatmap 5$\times$5. \\ \hline
-\textbf{D-05} & Modelos de Analítica Predictiva y MLOps & Modelos Scikit-Learn (Random Forest, Regresión Lineal, Isolation Forest) + SciPy empaquetados en \texttt{joblib} + \texttt{registry.json} con cálculo de RUL. \\ \hline
-\textbf{D-06} & Aplicación Web Corporativa PAP & Portal seguro React 18 + FastAPI con autenticación JWT/bcrypt, RBAC (5 roles) y exportación automática en PDF, Excel y CSV (SSO/MFA en fase cloud). \\ \hline
-\textbf{D-07} & Suite de Calidad y Pruebas (QA) & Batería de pruebas unitarias e integración en Pytest + FastAPI TestClient, compilación TypeScript estricta y pipeline CI en GitHub Actions. \\ \hline
+\textbf{D-02} & Framework de Ingesta, DLQ y Cron & Pipelines modulares en Python (\texttt{etl/main.py}, 7 etapas), Cron Scheduler, Dead-Letter Queue (\texttt{app.etl\_dlq\_entries}), subida directa de archivos por \texttt{SuperAdmin} y reglas SQL en \texttt{audit.data\_quality\_log}. \\ \hline
+\textbf{D-03} & Data Warehouse Dimensional & Esquema estrella desplegado en PostgreSQL 16 + dbt-core 1.8 con hechos EVM, mantenimiento, riesgos, dimensiones SCD Tipo 2, GPS nativo en \texttt{dim\_location} y macro \texttt{post\_hook} de vistas. \\ \hline
+\textbf{D-04} & Módulo de Dashboards Ejecutivos y Operativos & 11 vistas interactivas (React 18 + Vite 5 + Recharts + Leaflet + ThemeProvider Light/Dark con 0\% hex) con métricas EVM (EV/CPI/SPI/EAC/TCPI), varianza WBS divergente, confiabilidad y Heatmap 5$\times$5. \\ \hline
+\textbf{D-05} & Modelos de Analítica Predictiva, RAG y MLOps & AutoML Champion/Challenger (Random Forest vs Gradient Boosting), Holt-Winters Damped Trend, Isolation Forest SCADA, Monte Carlo + Tornado ETC, \texttt{scipy.linprog}, Copilot RAG TF-IDF y \texttt{registry.json} con \texttt{run\_history}. \\ \hline
+\textbf{D-06} & Aplicación Web PWA y Consola SuperAdmin & Portal seguro React 18 PWA (Service Worker + cola IndexedDB) + FastAPI (11 routers + WebSocket SCADA) con JWT/MFA TOTP RFC 6238, Fernet, \textbf{RBAC de 6 roles con jerarquía Multi-Admin por organización}, RLS, Consola \texttt{/superadmin} y exportación PDF/Excel/CSV. \\ \hline
+\textbf{D-07} & Suite de Calidad y Pruebas (QA) & Suite automatizada verificada: 88 pruebas \texttt{pytest}, 21 \texttt{dbt test}, 6 \texttt{vitest}, compilación TypeScript/Vite estricta, \texttt{ruff/bandit/mypy/eslint} en cero errores y verificación \texttt{ZERO\_HARDCODED\_HEX}. \\ \hline
 \textbf{D-08} & Manuales y Programa de Capacitación & Manual de usuario, runbook de operaciones y ejecución de 4 talleres de capacitación a usuarios clave. \\ \hline
 \end{longtable}
 

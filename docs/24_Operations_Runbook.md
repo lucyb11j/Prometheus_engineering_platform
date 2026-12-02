@@ -12,12 +12,12 @@
 
 | Field       | Value                                         |
 | ----------- | --------------------------------------------- |
-| Project     | Prometheus Analytics Platform |
+| Project     | Prometheus Analytics Platform                 |
 | Document    | Operations Runbook                            |
-| Version     | 1.0                                           |
-| Status      | Approved                                      |
-| Audience    | Operations, SRE, DevOps, DataOps              |
-| Environment | Production                                    |
+| Version     | 2.0 (Aligned with Implemented Stack & Endpoints) |
+| Status      | Implemented & Verified (2026-12-01)           |
+| Audience    | `SuperAdmin`, Operations, SRE, DevOps, DataOps |
+| Environment | Development / Docker / Production             |
 
 ---
 
@@ -100,38 +100,47 @@ Every Morning
 
 ---
 
-# 6. Platform Health Verification
+# 6. Platform Health Verification (Implemented Stack)
 
 Verify:
 
-* Frontend Status
-* Backend Status
-* PostgreSQL
-* Redis
-* Airflow
-* ML Services
-* Monitoring Stack
+* Frontend PWA (`React 18 + Vite / Nginx` on `:5173`)
+* Core Backend API (`FastAPI + Uvicorn` on `:8001`)
+* Source APIs Simulators (`:8000`)
+* PostgreSQL 16 Data Warehouse (`:5432`) + dbt Marts (`21/21 tests`)
+* Background Cron Scheduler (`backend/services/scheduler_service.py`) & DLQ (`app.etl_dlq_entries`)
+* ML Models & Registry (`ml/artifacts/registry.json` + `/api/v1/forecasts/ml/status`)
+* Digital Twin WebSocket (`WS /api/v1/digital-twin/ws/telemetry`)
+* Prometheus Monitoring Stack (`:9090` scraping `/metrics`)
+* SuperAdmin Consolidated Operations Console (`GET /api/v1/superadmin/overview`)
 
 ---
 
-# 7. Health Check URLs
+# 7. Health Check & Observability URLs (Verified)
 
 Frontend
 
 ```text
-https://platform.company.com
+http://localhost:5173/
 ```
 
-Backend
+Backend Health & Prometheus Metrics
 
 ```text
-/api/health
+GET http://localhost:8001/health
+GET http://localhost:8001/metrics
 ```
 
-Forecast Service
+SuperAdmin Operations Overview (`SuperAdmin` JWT required)
 
 ```text
-/forecast/health
+GET http://localhost:8001/api/v1/superadmin/overview
+```
+
+ML Status & Run History
+
+```text
+GET http://localhost:8001/api/v1/forecasts/ml/status
 ```
 
 ---
