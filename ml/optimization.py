@@ -94,7 +94,17 @@ def run_scenario_and_sensitivity_analysis(
 
     total_budget = float(projects_df["budget"].astype(float).sum())
     total_actual = float(projects_df["total_actual_cost"].astype(float).sum())
-    remaining = max(total_budget - total_actual, 0.0)
+    # Costo remanente realista basado en ETC (EAC - AC) por proyecto para no colapsar a $0 cuando AC > BAC
+    etc_per_proj = []
+    for _, row in projects_df.iterrows():
+        b = float(row.get("budget", 0) or 0)
+        ac = float(row.get("total_actual_cost", 0) or 0)
+        cpi = float(row.get("cpi", 1.0) or 1.0)
+        prog = float(row.get("latest_actual_progress", 50.0) or 50.0)
+        eac_est = max(ac, b / max(cpi, 0.25)) if b > 0 else ac
+        proj_etc = max(eac_est - ac, b * max(0.0, (100.0 - prog) / 100.0) * 0.25)
+        etc_per_proj.append(proj_etc)
+    remaining = max(float(sum(etc_per_proj)), total_budget * 0.12)
     total_emv = float((risk_df["probability"].astype(float) * risk_df["impact_cost"].astype(float)).sum()) if not risk_df.empty else 0.0
     avg_spi = float(projects_df["avg_spi"].astype(float).mean() or 1.0)
 

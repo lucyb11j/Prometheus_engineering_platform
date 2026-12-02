@@ -4,5 +4,7 @@ SELECT
     country,
     region,
     city,
-    site_name
+    site_name,
+    latitude,
+    longitude
 FROM {{ source('curated', 'dim_location') }}

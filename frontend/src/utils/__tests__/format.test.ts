@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AppIcons, DesignTokens, ThemeColors, getCpiColor, getSpiColor } from "../../theme";
 import { formatCompactUsd, formatModelMetrics, formatUsd } from "../format";
+import { enqueueOfflineMutation, flushOfflineMutations, listOfflineMutations } from "../offlineQueue";
 
 describe("Format utilities", () => {
   it("formats USD currency without decimals", () => {
@@ -38,5 +39,21 @@ describe("Centralized Design System (ThemeColors, DesignTokens, AppIcons)", () =
     expect(AppIcons.nav.dashboard).toBeDefined();
     expect(AppIcons.nav.menu).toBeDefined();
     expect(AppIcons.actions.expand).toBeDefined();
+  });
+});
+
+describe("Offline Mutation Queue (PWA Fase 3)", () => {
+  it("enqueues and flushes pending mutations FIFO when online", async () => {
+    await enqueueOfflineMutation({ path: "/digital-twin/telemetry", method: "POST", body: '{"reading_value":80}' });
+    const queued = await listOfflineMutations();
+    expect(queued.length).toBeGreaterThanOrEqual(1);
+
+    const sent: string[] = [];
+    const res = await flushOfflineMutations(async (path) => {
+      sent.push(path);
+    });
+    expect(res.synced).toBeGreaterThanOrEqual(1);
+    expect(res.remaining).toBe(0);
+    expect(sent).toContain("/digital-twin/telemetry");
   });
 });

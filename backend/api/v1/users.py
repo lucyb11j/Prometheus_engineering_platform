@@ -13,12 +13,16 @@ router = APIRouter(prefix="/users", tags=["User Administration (E02)"])
 
 @router.get("", response_model=ApiResponse[list[UserOut]])
 def get_users(
-    search: str | None = Query(default=None, description="Filtrar por username, email o nombre"),
+    search: str | None = Query(default=None, description="Filtrar por username, email, nombre u organización"),
+    organization: str | None = Query(default=None, description="Filtrar por organización (solo SuperAdmin)"),
     db: Session = Depends(get_db),
-    _: PlatformUser = Depends(require_roles("Admin")),
+    current_user: PlatformUser = Depends(require_roles("SuperAdmin", "Admin")),
 ):
-    """US-008: Lista y busca usuarios de plataforma (solo Admin)."""
-    users = [UserOut.model_validate(u) for u in list_users(db, search=search)]
+    """US-008: Lista usuarios con aislamiento por organización (SuperAdmin ve todo; Admin solo su org)."""
+    users = [
+        UserOut.model_validate(u)
+        for u in list_users(db, search=search, actor_user=current_user, organization=organization)
+    ]
     return ApiResponse(data=users, message=f"{len(users)} users found")
 
 
@@ -26,22 +30,23 @@ def get_users(
 def post_user(
     payload: UserCreate,
     db: Session = Depends(get_db),
-    current_user: PlatformUser = Depends(require_roles("Admin")),
+    current_user: PlatformUser = Depends(require_roles("SuperAdmin", "Admin")),
 ):
-    """US-004 / US-005: Crea un nuevo usuario y asigna su rol."""
-    user = create_user(db, payload, actor=current_user.username)
+    """US-004 / US-005: Crea un nuevo usuario respetando jerarquía SuperAdmin -> Admin -> Usuarios."""
+    user = create_user(db, payload, actor=current_user.username, actor_user=current_user)
     return ApiResponse(data=UserOut.model_validate(user), message="User created")
 
 
 @router.put("/{user_id}", response_model=ApiResponse[UserOut])
+@router.patch("/{user_id}", response_model=ApiResponse[UserOut])
 def put_user(
     user_id: int,
     payload: UserUpdate,
     db: Session = Depends(get_db),
-    current_user: PlatformUser = Depends(require_roles("Admin")),
+    current_user: PlatformUser = Depends(require_roles("SuperAdmin", "Admin")),
 ):
-    """US-006: Actualiza datos o rol de un usuario."""
-    user = update_user(db, user_id, payload, actor=current_user.username)
+    """US-006: Actualiza datos, rol, organización o alcance RLS de un usuario."""
+    user = update_user(db, user_id, payload, actor=current_user.username, actor_user=current_user)
     return ApiResponse(data=UserOut.model_validate(user), message="User updated")
 
 
@@ -49,10 +54,10 @@ def put_user(
 def delete_user(
     user_id: int,
     db: Session = Depends(get_db),
-    current_user: PlatformUser = Depends(require_roles("Admin")),
+    current_user: PlatformUser = Depends(require_roles("SuperAdmin", "Admin")),
 ):
-    """US-007: Deshabilita lógicamente un usuario."""
-    user = disable_user(db, user_id, actor=current_user.username)
+    """US-007: Deshabilita lógicamente un usuario dentro de la jerarquía permitida."""
+    user = disable_user(db, user_id, actor=current_user.username, actor_user=current_user)
     return ApiResponse(data=UserOut.model_validate(user), message="User disabled")
 
 
@@ -60,7 +65,7 @@ def delete_user(
 def get_user_audit(
     limit: int = Query(default=50, ge=1, le=200),
     db: Session = Depends(get_db),
-    _: PlatformUser = Depends(require_roles("Admin")),
+    _: PlatformUser = Depends(require_roles("SuperAdmin", "Admin")),
 ):
     """US-009: Consulta bitácora de auditoría de usuarios."""
     logs = (

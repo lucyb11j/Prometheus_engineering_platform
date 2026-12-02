@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Bot, Send, Sliders, Sparkles } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { apiRequest } from "../api/client";
 import { ColumnDef, DataTable } from "../components/ui/DataTable";
 import { KpiCard } from "../components/ui/KpiCard";
@@ -13,7 +13,7 @@ import {
   ScenarioOut,
 } from "../types/api";
 import { formatCompactUsd, formatUsd } from "../utils/format";
-import { ThemeColors } from "../theme";
+import { DesignTokens, ThemeColors } from "../theme";
 
 function renderCleanCopilotText(text: string): React.ReactNode {
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
@@ -182,12 +182,12 @@ export const AdvancedAnalyticsPage: React.FC = () => {
                   <h3 className="card-title">Distribución Estocástica Monte Carlo ({mc.iterations.toLocaleString()} corridas)</h3>
                   <div style={{ width: "100%", height: 260 }}>
                     <ResponsiveContainer>
-                      <BarChart data={mc.histogram}>
+                      <BarChart data={mc.histogram} barCategoryGap={DesignTokens.charts.barCategoryGap}>
                         <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                         <XAxis dataKey="bin_label" tick={{ fontSize: 11 }} />
                         <YAxis tick={{ fontSize: 11 }} />
                         <Tooltip />
-                        <Bar dataKey="frequency" name="Frecuencia" fill={ThemeColors.charts.planned} radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="frequency" name="Frecuencia" fill={ThemeColors.charts.forecast} maxBarSize={DesignTokens.charts.maxBarSize} radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -198,12 +198,19 @@ export const AdvancedAnalyticsPage: React.FC = () => {
                     <h3 className="card-title">Análisis Tornado de Sensibilidad (Impacto en Costo Final)</h3>
                     <div style={{ width: "100%", height: 260 }}>
                       <ResponsiveContainer>
-                        <BarChart data={scenarios.sensitivity} layout="vertical">
+                        <BarChart data={scenarios.sensitivity} layout="vertical" barCategoryGap="28%">
                           <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} horizontal={false} />
                           <XAxis type="number" tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
-                          <YAxis type="category" dataKey="factor" width={185} tick={{ fontSize: 11 }} />
+                          <YAxis type="category" dataKey="factor" width={190} tick={{ fontSize: 11 }} />
                           <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
-                          <Bar dataKey="swing" name="Amplitud de Variación ($USD)" fill={ThemeColors.status.warning.main} radius={[0, 4, 4, 0]} />
+                          <Bar dataKey="swing" name="Amplitud de Variación ($USD)" maxBarSize={26} radius={[0, 4, 4, 0]}>
+                            {scenarios.sensitivity.map((_, idx) => (
+                              <Cell
+                                key={idx}
+                                fill={idx === 0 ? ThemeColors.status.warning.main : idx === 1 ? ThemeColors.brand.primary : ThemeColors.brand.teal}
+                              />
+                            ))}
+                          </Bar>
                         </BarChart>
                       </ResponsiveContainer>
                     </div>

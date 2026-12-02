@@ -9,6 +9,7 @@ export interface KpiCardProps {
   tone?: KpiTone;
   // Cara trasera interactiva (Flip al pasar el cursor, tocar o pulsar Enter/Espacio)
   backTitle?: string;
+  backDescription?: string;
   backDetails?: Array<{ label: string; value: string; color?: string }>;
   backFormula?: string;
 }
@@ -19,21 +20,31 @@ export const KpiCard: React.FC<KpiCardProps> = ({
   hint,
   tone = "primary",
   backTitle,
+  backDescription,
   backDetails,
   backFormula,
 }) => {
   const [flipped, setFlipped] = useState(false);
-  const hasBack = Boolean(backDetails && backDetails.length > 0) || Boolean(backFormula);
+  const hasBack = Boolean(backDetails && backDetails.length > 0) || Boolean(backFormula) || Boolean(backDescription);
 
   if (!hasBack) {
     return (
       <div className={`card kpi-card kpi-card-${tone}`}>
-        <div style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+        <div
+          style={{
+            fontSize: 11,
+            color: "var(--text-muted)",
+            fontWeight: 700,
+            textTransform: "uppercase",
+            letterSpacing: "0.04em",
+            lineHeight: 1.3,
+          }}
+        >
           {label}
         </div>
-        <div style={{ fontSize: 24, fontWeight: 700, marginTop: 6, color: "var(--text)" }}>{value}</div>
+        <div style={{ fontSize: 23, fontWeight: 700, color: "var(--text)", lineHeight: 1.2 }}>{value}</div>
         {hint && (
-          <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 5 }}>{hint}</div>
+          <div style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.35 }}>{hint}</div>
         )}
       </div>
     );
@@ -45,7 +56,7 @@ export const KpiCard: React.FC<KpiCardProps> = ({
       role="button"
       tabIndex={0}
       aria-pressed={flipped}
-      aria-label={`${label}: ${value}. Pulsa para ver detalle y fórmula`}
+      aria-label={`${label}: ${value}. Pulsa para ver definición, datos clave y fórmula`}
       onClick={() => setFlipped((prev) => !prev)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -58,36 +69,83 @@ export const KpiCard: React.FC<KpiCardProps> = ({
       <div className="kpi-flip-inner">
         {/* CARA FRONTAL */}
         <div className="kpi-flip-front">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <div style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+            <div
+              style={{
+                fontSize: 11,
+                color: "var(--text-muted)",
+                fontWeight: 700,
+                textTransform: "uppercase",
+                letterSpacing: "0.04em",
+                lineHeight: 1.3,
+              }}
+            >
               {label}
             </div>
-            <span className="kpi-flip-hint-badge" title="Pasa el mouse o haz clic para voltear">⟲ Detalle</span>
+            <span className="kpi-flip-hint-badge" title="Pasa el mouse o haz clic para ver fórmula">
+              ⟲ Fórmula
+            </span>
           </div>
-          <div style={{ fontSize: 24, fontWeight: 700, marginTop: 6, color: "var(--text)" }}>{value}</div>
+
+          <div style={{ fontSize: 23, fontWeight: 700, color: "var(--text)", lineHeight: 1.2 }}>
+            {value}
+          </div>
+
           {hint && (
-            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 5 }}>{hint}</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.35 }}>
+              {hint}
+            </div>
           )}
         </div>
 
-        {/* CARA TRASERA (VOLTEADA 180 DEG) */}
+        {/* CARA TRASERA: QUÉ ES + DATOS IMPORTANTES + FÓRMULA (CONTENIDO 100% DENTRO DEL CAJETÍN) */}
         <div className="kpi-flip-back">
-          <div style={{ fontSize: 11, fontWeight: 700, color: "var(--primary)", textTransform: "uppercase", marginBottom: 6 }}>
-            {backTitle || "Desglose Analítico"}
+          <div>
+            <div
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                color: "var(--primary)",
+                textTransform: "uppercase",
+                letterSpacing: "0.03em",
+                lineHeight: 1.25,
+              }}
+            >
+              {backTitle || label}
+            </div>
+            {backDescription && (
+              <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2, lineHeight: 1.3 }}>
+                {backDescription}
+              </div>
+            )}
           </div>
-          {backDetails && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+
+          {backDetails && backDetails.length > 0 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               {backDetails.map((item, idx) => (
-                <div key={idx} style={{ display: "flex", justifyContent: "space-between", fontSize: 11 }}>
-                  <span style={{ color: "var(--text-muted)" }}>{item.label}:</span>
-                  <strong style={{ color: item.color || "var(--text)" }}>{item.value}</strong>
+                <div
+                  key={idx}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "baseline",
+                    gap: 8,
+                    fontSize: 11.5,
+                    lineHeight: 1.3,
+                  }}
+                >
+                  <span style={{ color: "var(--text-muted)", minWidth: 0 }}>{item.label}:</span>
+                  <strong style={{ color: item.color || "var(--text)", whiteSpace: "nowrap", flexShrink: 0 }}>
+                    {item.value}
+                  </strong>
                 </div>
               ))}
             </div>
           )}
+
           {backFormula && (
-            <div style={{ marginTop: 6, paddingTop: 4, borderTop: "1px dashed var(--border)", fontSize: 10, color: "var(--text-muted)" }}>
-              Fórmula: <code>{backFormula}</code>
+            <div className="kpi-formula-box">
+              <strong>Fórmula:</strong> <code>{backFormula}</code>
             </div>
           )}
         </div>

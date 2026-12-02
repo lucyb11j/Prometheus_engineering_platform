@@ -1,4 +1,4 @@
-export type Role = "Admin" | "Executive" | "Director" | "Analyst" | "Engineer";
+export type Role = "SuperAdmin" | "Admin" | "Executive" | "Director" | "Analyst" | "Engineer";
 
 export interface ApiResponse<T> {
   success: boolean;
@@ -21,11 +21,109 @@ export interface UserOut {
   email: string;
   full_name: string;
   role: Role;
+  organization?: string;
+  managed_by?: string | null;
   is_active: boolean;
   mfa_enabled?: boolean;
   allowed_projects?: string[] | null;
   created_at: string;
   last_login_at: string | null;
+}
+
+export interface SuperAdminOverviewOut {
+  summary: {
+    total_users: number;
+    total_organizations: number;
+    total_admins: number;
+    active_cron_schedules: number;
+    avg_etl_duration_sec: number;
+    ml_check_ms: number;
+    dt_compute_ms: number;
+    total_platform_issues: number;
+  };
+  data_verification: {
+    source_system: string;
+    status: string;
+    records_synced: number;
+    last_upload_at: string | null;
+    last_modified_at: string | null;
+    age_hours: number | null;
+  }[];
+  sources_audit: {
+    source_id: number;
+    name: string;
+    source_type: string;
+    is_enabled: boolean;
+    last_status: string | null;
+    last_error: string | null;
+    created_by: string;
+    created_at: string | null;
+    updated_at: string | null;
+    last_checked_at: string | null;
+  }[];
+  etl_timings: {
+    execution_id: string;
+    pipeline_name: string;
+    stage_name: string;
+    source_system: string | null;
+    status: string;
+    started_at: string;
+    duration_seconds: number;
+    records_processed: number;
+    records_rejected: number;
+    error_message: string | null;
+  }[];
+  platform_failures: {
+    failed_etl_stages: number;
+    failed_or_interrupted_jobs: number;
+    dlq_unresolved: number;
+    quarantined_records: number;
+    recent_auth_failures: number;
+    etl_errors: Record<string, unknown>[];
+    job_errors: Record<string, unknown>[];
+    auth_errors: {
+      audit_id: number;
+      username: string;
+      action: string;
+      details: string | null;
+      created_at: string | null;
+    }[];
+  };
+  ml_monitoring: {
+    models_count: number;
+    inference_check_ms: number;
+    drift_status: string;
+    avg_drift_score: number;
+    models: MlModelMeta[];
+    run_history: {
+      run_id: string;
+      model_name: string;
+      version: number;
+      algorithm: string;
+      sample_count: number;
+      metrics: Record<string, number>;
+      trained_at: string;
+    }[];
+  };
+  digital_twin_monitoring: {
+    snapshot_compute_ms: number;
+    total_assets: number;
+    critical_assets: number;
+    online_sensors: number;
+    avg_latency_ms: number;
+    active_scada_alerts: number;
+    acknowledged_alerts: number;
+    connected_sites: number;
+    avg_twin_health: number;
+  };
+  organizations_hierarchy: {
+    organization: string;
+    admins: string[];
+    total_users: number;
+    active_users: number;
+    mfa_enabled_users: number;
+    by_role: Record<string, number>;
+  }[];
 }
 
 export interface MfaSetupOut {
@@ -564,5 +662,18 @@ export interface EtlObservabilityOut {
     sla_deadline: string;
     created_by?: string;
   }[];
+}
+
+export interface EtlDlqEntryOut {
+  dlq_id: number;
+  source_system: string;
+  entity_type: string;
+  record_id: string | null;
+  error_message: string;
+  retry_count: number;
+  max_retries: number;
+  status: string;
+  next_retry_at: string | null;
+  created_at: string | null;
 }
 

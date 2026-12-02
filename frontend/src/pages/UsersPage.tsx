@@ -5,10 +5,14 @@ import { ColumnDef, DataTable } from "../components/ui/DataTable";
 import { KpiCard } from "../components/ui/KpiCard";
 import { Modal } from "../components/ui/Modal";
 import { StatusBadge } from "../components/ui/StatusBadge";
+import { useAuth } from "../context/AuthContext";
 import { DesignTokens, ThemeColors } from "../theme";
 import { ProjectDashboardOut, Role, UserAuditOut, UserOut } from "../types/api";
 
 export const UsersPage: React.FC = () => {
+  const { user: currentUser } = useAuth();
+  const isSuperAdmin = currentUser?.role === "SuperAdmin";
+
   const [users, setUsers] = useState<UserOut[]>([]);
   const [auditLogs, setAuditLogs] = useState<UserAuditOut[]>([]);
   const [projects, setProjects] = useState<ProjectDashboardOut[]>([]);
@@ -18,6 +22,7 @@ export const UsersPage: React.FC = () => {
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<Role>("Analyst");
+  const [organization, setOrganization] = useState(currentUser?.organization || "Prometheus Corporate");
   const [selectedRlsProjects, setSelectedRlsProjects] = useState<string[]>([]);
   const [editingUser, setEditingUser] = useState<UserOut | null>(null);
   const [editRlsProjects, setEditRlsProjects] = useState<string[]>([]);
@@ -60,6 +65,7 @@ export const UsersPage: React.FC = () => {
           full_name: fullName,
           password,
           role,
+          organization: isSuperAdmin ? organization : currentUser?.organization,
           allowed_projects: selectedRlsProjects.length > 0 ? selectedRlsProjects : null,
         }),
       });
@@ -105,7 +111,9 @@ export const UsersPage: React.FC = () => {
   const columns: ColumnDef<UserOut>[] = [
     { key: "u", header: "Usuario", render: (r) => <strong>{r.username}</strong> },
     { key: "n", header: "Nombre", render: (r) => r.full_name },
-    { key: "r", header: "Rol RBAC", render: (r) => r.role },
+    { key: "org", header: "Organización", render: (r) => r.organization || "Prometheus Corporate" },
+    { key: "mgr", header: "Admin / Gestor", render: (r) => r.managed_by || "-" },
+    { key: "r", header: "Rol RBAC", render: (r) => <strong>{r.role}</strong> },
     {
       key: "mfa",
       header: "MFA",
@@ -115,7 +123,7 @@ export const UsersPage: React.FC = () => {
       key: "rls",
       header: "Alcance RLS (FR-002)",
       render: (r) =>
-        r.role === "Admin" || !r.allowed_projects || r.allowed_projects.length === 0 ? (
+        r.role === "Admin" || r.role === "SuperAdmin" || !r.allowed_projects || r.allowed_projects.length === 0 ? (
           <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Portafolio Completo</span>
         ) : (
           <span style={{ fontSize: 12, fontWeight: 600, color: ThemeColors.brand.primary }}>
@@ -129,7 +137,7 @@ export const UsersPage: React.FC = () => {
       header: "Acciones",
       render: (r) => (
         <div style={{ display: "flex", gap: 6 }}>
-          {r.role !== "Admin" && (
+          {r.role !== "Admin" && r.role !== "SuperAdmin" && (
             <button
               type="button"
               className="btn"
@@ -142,12 +150,12 @@ export const UsersPage: React.FC = () => {
               RLS
             </button>
           )}
-          {r.is_active ? (
+          {r.is_active && r.username !== currentUser?.username ? (
             <button type="button" className="btn" style={{ padding: "3px 8px", fontSize: 11 }} onClick={() => handleDisable(r.user_id)}>
               Deshabilitar
             </button>
           ) : (
-            <span style={{ color: "var(--text-muted)", fontSize: 11 }}>Inactivo</span>
+            <span style={{ color: "var(--text-muted)", fontSize: 11 }}>{r.is_active ? "Tu cuenta" : "Inactivo"}</span>
           )}
         </div>
       ),
@@ -190,14 +198,24 @@ export const UsersPage: React.FC = () => {
             <option value="Engineer">Engineer</option>
             <option value="Director">Director</option>
             <option value="Executive">Executive</option>
-            <option value="Admin">Admin</option>
+            {isSuperAdmin && <option value="Admin">Admin (Administrador de Organización)</option>}
+            {isSuperAdmin && <option value="SuperAdmin">SuperAdmin (Plataforma Global)</option>}
           </select>
+          {isSuperAdmin && (
+            <input
+              className="input"
+              placeholder="Organización (ej. Minera Sur)"
+              value={organization}
+              onChange={(e) => setOrganization(e.target.value)}
+              required
+            />
+          )}
           <button className="btn btn-primary" type="submit">
             <UserPlus size={15} /> Crear
           </button>
         </div>
 
-        {role !== "Admin" && projects.length > 0 && (
+        {role !== "Admin" && role !== "SuperAdmin" && projects.length > 0 && (
           <div style={{ marginTop: 12 }}>
             <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 6 }}>
               Proyectos autorizados RLS (vacío = acceso al portafolio completo):

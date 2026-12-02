@@ -32,6 +32,8 @@ def init_platform_schema(target_engine: Engine | None = None) -> None:
             conn.execute(text("ALTER TABLE app.users ADD COLUMN IF NOT EXISTS mfa_enabled BOOLEAN NOT NULL DEFAULT FALSE"))
             conn.execute(text("ALTER TABLE app.users ADD COLUMN IF NOT EXISTS mfa_secret_enc TEXT"))
             conn.execute(text("ALTER TABLE app.users ADD COLUMN IF NOT EXISTS allowed_projects JSONB"))
+            conn.execute(text("ALTER TABLE app.users ADD COLUMN IF NOT EXISTS organization VARCHAR(100) NOT NULL DEFAULT 'Prometheus Corporate'"))
+            conn.execute(text("ALTER TABLE app.users ADD COLUMN IF NOT EXISTS managed_by VARCHAR(80)"))
 
 
 def get_db() -> Generator[Session, None, None]:

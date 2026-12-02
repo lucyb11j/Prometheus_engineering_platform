@@ -9,6 +9,7 @@ _INSECURE_DEFAULT_SECRETS = {
     "pap-dev-enc-key-change-in-production",
     "tu_password_secreto",
     "Admin123!",
+    "SuperAdmin123!",
 }
 
 
@@ -37,6 +38,9 @@ class Settings(BaseSettings):
     DEFAULT_ADMIN_USERNAME: str = os.getenv("DEFAULT_ADMIN_USERNAME", "admin")
     DEFAULT_ADMIN_EMAIL: str = os.getenv("DEFAULT_ADMIN_EMAIL", "admin@prometheus.local")
     DEFAULT_ADMIN_PASSWORD: str = os.getenv("DEFAULT_ADMIN_PASSWORD", "Admin123!")
+    DEFAULT_SUPERADMIN_USERNAME: str = os.getenv("DEFAULT_SUPERADMIN_USERNAME", "superadmin")
+    DEFAULT_SUPERADMIN_EMAIL: str = os.getenv("DEFAULT_SUPERADMIN_EMAIL", "superadmin@prometheus.local")
+    DEFAULT_SUPERADMIN_PASSWORD: str = os.getenv("DEFAULT_SUPERADMIN_PASSWORD", "SuperAdmin123!")
 
     CORS_ORIGINS: list[str] = [
         origin.strip()
@@ -65,6 +69,8 @@ class Settings(BaseSettings):
             insecure_fields.append("DB_PASSWORD")
         if self.DEFAULT_ADMIN_PASSWORD in _INSECURE_DEFAULT_SECRETS:
             insecure_fields.append("DEFAULT_ADMIN_PASSWORD")
+        if self.DEFAULT_SUPERADMIN_PASSWORD in _INSECURE_DEFAULT_SECRETS:
+            insecure_fields.append("DEFAULT_SUPERADMIN_PASSWORD")
 
         if insecure_fields:
             msg = f"Insecure default credentials detected for: {', '.join(insecure_fields)}"

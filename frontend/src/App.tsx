@@ -8,8 +8,9 @@ import { LoadingState } from "./components/ui/LoadingState";
 import { hasPermission, NAV_ITEMS, PageId } from "./config/rbac";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { LoginPage } from "./pages/LoginPage";
-import { AppIcons, DesignTokens, ThemeColors } from "./theme";
+import { AppIcons, DesignTokens, ThemeColors, ThemeProvider, useTheme } from "./theme";
 import { AlertNotificationOut } from "./types/api";
+import { flushOfflineMutations, listOfflineMutations } from "./utils/offlineQueue";
 
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const OperationsPage = lazy(() => import("./pages/OperationsPage"));
@@ -19,11 +20,13 @@ const AdvancedAnalyticsPage = lazy(() => import("./pages/AdvancedAnalyticsPage")
 const DigitalTwinPage = lazy(() => import("./pages/DigitalTwinPage"));
 const SourcesEtlPage = lazy(() => import("./pages/SourcesEtlPage"));
 const UsersPage = lazy(() => import("./pages/UsersPage"));
+const SuperAdminPage = lazy(() => import("./pages/SuperAdminPage"));
 const ProjectDetailView = lazy(() =>
   import("./components/projects/ProjectDetailView").then((m) => ({ default: m.ProjectDetailView }))
 );
 
 const PAGE_ICONS: Record<PageId, React.ReactNode> = {
+  superadmin: <AppIcons.nav.brand size={17} />,
   dashboard: <AppIcons.nav.dashboard size={17} />,
   operations: <AppIcons.nav.operations size={17} />,
   assets: <AppIcons.nav.assets size={17} />,
@@ -43,10 +46,13 @@ const ProjectDeepLinkRoute: React.FC = () => {
 
 const AuthenticatedApp: React.FC = () => {
   const { user, loading, logout } = useAuth();
+  const { mode, toggleMode } = useTheme();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [mfaOpen, setMfaOpen] = useState(false);
   const [alertCount, setAlertCount] = useState<number>(0);
+  const [isOnline, setIsOnline] = useState<boolean>(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
+  const [pendingOfflineCount, setPendingOfflineCount] = useState<number>(0);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -55,7 +61,25 @@ const AuthenticatedApp: React.FC = () => {
     apiRequest<AlertNotificationOut[]>("/alerts?limit=40")
       .then((res) => setAlertCount(res.length))
       .catch(() => {});
+    listOfflineMutations()
+      .then((q) => setPendingOfflineCount(q.length))
+      .catch(() => {});
   }, [user]);
+
+  useEffect(() => {
+    const handleOnline = async () => {
+      setIsOnline(true);
+      const res = await flushOfflineMutations((p, init) => apiRequest(p, init));
+      setPendingOfflineCount(res.remaining);
+    };
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
 
   const visibleNavItems = useMemo(
     () => NAV_ITEMS.filter((item) => hasPermission(user?.role, item.permission)),
@@ -85,6 +109,7 @@ const AuthenticatedApp: React.FC = () => {
   const LogoutIcon = AppIcons.nav.logout;
   const AlertsIcon = AppIcons.actions.alerts;
   const MfaIcon = AppIcons.actions.mfa;
+  const ThemeToggleIcon = mode === "light" ? AppIcons.actions.moon : AppIcons.actions.sun;
 
   const handleNav = (id: PageId) => {
     navigate(`/${id}`);
@@ -157,6 +182,21 @@ const AuthenticatedApp: React.FC = () => {
             </span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            {(!isOnline || pendingOfflineCount > 0) && (
+              <span className={`badge ${isOnline ? "badge-warning" : "badge-danger"}`}>
+                {isOnline ? `Cola Offline: ${pendingOfflineCount}` : `Offline (${pendingOfflineCount} pendientes)`}
+              </span>
+            )}
+            <button
+              type="button"
+              className="btn"
+              style={{ padding: "5px 10px", fontSize: 12 }}
+              onClick={toggleMode}
+              title="Alternar tema Claro / Control Room Oscuro (Centralizador SSOT)"
+            >
+              <ThemeToggleIcon size={14} />
+              <span>{mode === "light" ? "Oscuro" : "Claro"}</span>
+            </button>
             <button
               type="button"
               className="btn"
@@ -175,6 +215,10 @@ const AuthenticatedApp: React.FC = () => {
           <ErrorBoundary>
             <Suspense fallback={<LoadingState label={`Cargando ${currentItem?.label || "módulo"}...`} />}>
               <Routes>
+                <Route
+                  path="/superadmin"
+                  element={hasPermission(user.role, "platform:superadmin") ? <SuperAdminPage /> : <Navigate to="/dashboard" replace />}
+                />
                 <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/projects/:projectId" element={<ProjectDeepLinkRoute />} />
                 <Route path="/operations" element={<OperationsPage />} />
@@ -183,8 +227,11 @@ const AuthenticatedApp: React.FC = () => {
                 <Route path="/advanced" element={<AdvancedAnalyticsPage />} />
                 <Route path="/digital-twin" element={<DigitalTwinPage />} />
                 <Route path="/sources-etl" element={<SourcesEtlPage />} />
-                <Route path="/users" element={<UsersPage />} />
-                <Route path="*" element={<Navigate to="/dashboard" replace />} />
+                <Route
+                  path="/users"
+                  element={hasPermission(user.role, "users:manage") ? <UsersPage /> : <Navigate to="/dashboard" replace />}
+                />
+                <Route path="*" element={<Navigate to={user.role === "SuperAdmin" ? "/superadmin" : "/dashboard"} replace />} />
               </Routes>
             </Suspense>
           </ErrorBoundary>
@@ -198,11 +245,13 @@ const AuthenticatedApp: React.FC = () => {
 };
 
 export const App: React.FC = () => (
-  <BrowserRouter>
-    <AuthProvider>
-      <AuthenticatedApp />
-    </AuthProvider>
-  </BrowserRouter>
+  <ThemeProvider>
+    <BrowserRouter>
+      <AuthProvider>
+        <AuthenticatedApp />
+      </AuthProvider>
+    </BrowserRouter>
+  </ThemeProvider>
 );
 
 export default App;

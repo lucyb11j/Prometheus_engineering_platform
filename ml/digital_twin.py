@@ -169,13 +169,15 @@ def build_digital_twin_snapshot(
                 dl.country,
                 dl.city,
                 dl.site_name,
+                dl.latitude::float AS latitude,
+                dl.longitude::float AS longitude,
                 COUNT(DISTINCT mp.project_id)::int AS project_count,
                 ROUND(COALESCE(AVG(mp.avg_spi), 1.0)::numeric, 2)::float AS avg_site_spi,
                 ROUND(COALESCE(SUM(mp.budget), 0)::numeric, 2)::float AS site_budget
             FROM curated.dim_location dl
             LEFT JOIN curated.dim_project dp ON dp.location_key = dl.location_key AND dp.is_current = TRUE
             LEFT JOIN curated.mart_project_performance mp ON mp.project_key = dp.project_key
-            GROUP BY dl.location_id, dl.country, dl.city, dl.site_name
+            GROUP BY dl.location_id, dl.country, dl.city, dl.site_name, dl.latitude, dl.longitude
             ORDER BY project_count DESC, dl.site_name ASC
         """)
     ).mappings().all()
@@ -216,9 +218,10 @@ def build_digital_twin_snapshot(
         site_health = round(max(20.0, min(100.0, spi * 95.0 - load_penalty * 0.4)), 1)
         site["site_health_score"] = site_health
         site["site_status"] = "Healthy" if site_health >= 85 else ("At Risk" if site_health >= 70 else "Critical")
-        lat, lon = _resolve_coords(site.get("city"), site.get("country"), idx)
-        site["latitude"] = lat
-        site["longitude"] = lon
+        if site.get("latitude") is None or site.get("longitude") is None:
+            lat, lon = _resolve_coords(site.get("city"), site.get("country"), idx)
+            site["latitude"] = lat
+            site["longitude"] = lon
         sites.append(site)
 
     total_assets = len(assets)

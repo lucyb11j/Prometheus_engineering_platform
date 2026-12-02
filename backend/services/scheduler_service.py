@@ -82,6 +82,10 @@ def run_due_schedules(now: datetime | None = None) -> list[str]:
                 logger.info("Cron schedule '%s' (%s) due — launching mode=%s", sc.name, sc.cron_expression, sc.mode)
                 if sc.mode in ("api", "csv", "excel", "postgres"):
                     launch_etl_pipeline(db, mode=sc.mode, actor=f"cron:{sc.name}")
+                elif sc.mode == "ml_train":
+                    from pipelines.ml_training_pipeline import run_ml_training_pipeline
+
+                    run_ml_training_pipeline(db=db)
                 triggered.append(sc.name)
     finally:
         db.close()

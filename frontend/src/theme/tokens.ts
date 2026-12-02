@@ -67,6 +67,10 @@ export const DesignTokens = {
       vertical: false,
     },
     barRadius: [5, 5, 0, 0] as [number, number, number, number],
+    maxBarSize: 34,
+    maxBarSizeGrouped: 22,
+    barCategoryGap: "24%",
+    barGap: 4,
     animationDuration: 400,
   },
 } as const;

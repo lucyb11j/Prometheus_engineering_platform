@@ -50,6 +50,8 @@ import {
   Maximize2,
   Bell,
   KeyRound,
+  Sun,
+  Moon,
 } from "lucide-react";
 
 export const AppIcons = {
@@ -119,6 +121,8 @@ export const AppIcons = {
     expand: Maximize2,
     alerts: Bell,
     mfa: KeyRound,
+    sun: Sun,
+    moon: Moon,
   },
 } as const;
 

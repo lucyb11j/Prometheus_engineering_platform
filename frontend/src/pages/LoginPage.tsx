@@ -128,7 +128,7 @@ export const LoginPage: React.FC = () => {
 
         {import.meta.env.DEV && (
           <p style={{ margin: "14px 0 0", fontSize: 11, color: "var(--text-muted)", textAlign: "center" }}>
-            Entorno local: usuario inicial <code>admin</code>
+            Entorno local: <code>superadmin</code> (SuperAdmin) · <code>admin</code> (Admin Org)
           </p>
         )}
       </form>

@@ -27,21 +27,38 @@ def record_user_audit(db: Session, username: str, action: str, details: str | No
 
 
 def ensure_default_admin(db: Session) -> None:
-    """Crea el usuario Admin inicial si la tabla de usuarios está vacía."""
-    existing = db.query(PlatformUser).first()
-    if existing is not None:
-        return
-    admin = PlatformUser(
-        username=settings.DEFAULT_ADMIN_USERNAME,
-        email=settings.DEFAULT_ADMIN_EMAIL,
-        full_name="Platform Administrator",
-        role="Admin",
-        password_hash=hash_password(settings.DEFAULT_ADMIN_PASSWORD),
-        is_active=True,
-    )
-    db.add(admin)
-    db.commit()
-    record_user_audit(db, admin.username, "BOOTSTRAP_ADMIN", "Initial admin account seeded")
+    """Crea la cuenta raíz SuperAdmin y el Admin corporativo inicial de forma idempotente."""
+    existing_super = db.query(PlatformUser).filter(PlatformUser.username == settings.DEFAULT_SUPERADMIN_USERNAME).first()
+    if existing_super is None:
+        superadmin = PlatformUser(
+            username=settings.DEFAULT_SUPERADMIN_USERNAME,
+            email=settings.DEFAULT_SUPERADMIN_EMAIL,
+            full_name="Platform Super Administrator",
+            role="SuperAdmin",
+            organization="Platform Global",
+            managed_by=None,
+            password_hash=hash_password(settings.DEFAULT_SUPERADMIN_PASSWORD),
+            is_active=True,
+        )
+        db.add(superadmin)
+        db.commit()
+        record_user_audit(db, superadmin.username, "BOOTSTRAP_SUPERADMIN", "Initial SuperAdmin account seeded")
+
+    existing_admin = db.query(PlatformUser).filter(PlatformUser.username == settings.DEFAULT_ADMIN_USERNAME).first()
+    if existing_admin is None:
+        admin = PlatformUser(
+            username=settings.DEFAULT_ADMIN_USERNAME,
+            email=settings.DEFAULT_ADMIN_EMAIL,
+            full_name="Corporate Admin — Prometheus",
+            role="Admin",
+            organization="Prometheus Corporate",
+            managed_by=settings.DEFAULT_SUPERADMIN_USERNAME,
+            password_hash=hash_password(settings.DEFAULT_ADMIN_PASSWORD),
+            is_active=True,
+        )
+        db.add(admin)
+        db.commit()
+        record_user_audit(db, admin.username, "BOOTSTRAP_ADMIN", "Initial Admin account seeded")
 
 
 def authenticate_user(
@@ -144,7 +161,26 @@ def revoke_user_session(
     record_user_audit(db, username, "LOGOUT", "User logged out and tokens revoked")
 
 
-def create_user(db: Session, payload: UserCreate, actor: str) -> PlatformUser:
+def create_user(
+    db: Session,
+    payload: UserCreate,
+    actor: str,
+    actor_user: PlatformUser | None = None,
+) -> PlatformUser:
+    # Aislamiento jerárquico Multi-Admin:
+    # Solo SuperAdmin puede crear SuperAdmin u otros Admin y asignar organizaciones distintas.
+    if actor_user is not None and actor_user.role != "SuperAdmin":
+        if payload.role in ("SuperAdmin", "Admin"):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Solo SuperAdmin puede crear cuentas Admin o SuperAdmin",
+            )
+        target_org = actor_user.organization
+        target_manager = actor_user.username
+    else:
+        target_org = payload.organization or ("Platform Global" if payload.role == "SuperAdmin" else "Prometheus Corporate")
+        target_manager = payload.managed_by or actor
+
     conflict = (
         db.query(PlatformUser)
         .filter(or_(PlatformUser.username == payload.username, PlatformUser.email == payload.email))
@@ -161,6 +197,8 @@ def create_user(db: Session, payload: UserCreate, actor: str) -> PlatformUser:
         email=payload.email,
         full_name=payload.full_name,
         role=payload.role,
+        organization=target_org,
+        managed_by=target_manager,
         password_hash=hash_password(payload.password),
         allowed_projects=payload.allowed_projects,
         is_active=True,
@@ -168,12 +206,31 @@ def create_user(db: Session, payload: UserCreate, actor: str) -> PlatformUser:
     db.add(user)
     db.commit()
     db.refresh(user)
-    record_user_audit(db, actor, "USER_CREATED", f"Created user={user.username} role={user.role}")
+    record_user_audit(
+        db,
+        actor,
+        "USER_CREATED",
+        f"Created user={user.username} role={user.role} org={user.organization} managed_by={user.managed_by}",
+    )
     return user
 
 
-def list_users(db: Session, search: str | None = None) -> list[PlatformUser]:
+def list_users(
+    db: Session,
+    search: str | None = None,
+    actor_user: PlatformUser | None = None,
+    organization: str | None = None,
+) -> list[PlatformUser]:
     query = db.query(PlatformUser)
+    if actor_user is not None and actor_user.role != "SuperAdmin":
+        # Cada Admin solo ve los usuarios de su propia organización (excluyendo SuperAdmin)
+        query = query.filter(
+            PlatformUser.organization == actor_user.organization,
+            PlatformUser.role != "SuperAdmin",
+        )
+    elif organization:
+        query = query.filter(PlatformUser.organization == organization)
+
     if search:
         pattern = f"%{search}%"
         query = query.filter(
@@ -181,15 +238,34 @@ def list_users(db: Session, search: str | None = None) -> list[PlatformUser]:
                 PlatformUser.username.ilike(pattern),
                 PlatformUser.email.ilike(pattern),
                 PlatformUser.full_name.ilike(pattern),
+                PlatformUser.organization.ilike(pattern),
             )
         )
     return query.order_by(PlatformUser.user_id.asc()).all()
 
 
-def update_user(db: Session, user_id: int, payload: UserUpdate, actor: str) -> PlatformUser:
+def update_user(
+    db: Session,
+    user_id: int,
+    payload: UserUpdate,
+    actor: str,
+    actor_user: PlatformUser | None = None,
+) -> PlatformUser:
     user = db.query(PlatformUser).filter(PlatformUser.user_id == user_id).first()
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    if actor_user is not None and actor_user.role != "SuperAdmin":
+        if user.role == "SuperAdmin" or user.organization != actor_user.organization:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No tienes permisos para modificar usuarios de otra organización o SuperAdmin",
+            )
+        if payload.role in ("SuperAdmin", "Admin"):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Solo SuperAdmin puede asignar rol Admin o SuperAdmin",
+            )
 
     if payload.email is not None:
         user.email = payload.email
@@ -197,6 +273,10 @@ def update_user(db: Session, user_id: int, payload: UserUpdate, actor: str) -> P
         user.full_name = payload.full_name
     if payload.role is not None:
         user.role = payload.role
+    if payload.organization is not None and (actor_user is None or actor_user.role == "SuperAdmin"):
+        user.organization = payload.organization
+    if payload.managed_by is not None and (actor_user is None or actor_user.role == "SuperAdmin"):
+        user.managed_by = payload.managed_by
     if payload.is_active is not None:
         user.is_active = payload.is_active
     if payload.password is not None:
@@ -206,11 +286,16 @@ def update_user(db: Session, user_id: int, payload: UserUpdate, actor: str) -> P
 
     db.commit()
     db.refresh(user)
-    record_user_audit(db, actor, "USER_UPDATED", f"Updated user={user.username}")
+    record_user_audit(db, actor, "USER_UPDATED", f"Updated user={user.username} role={user.role} org={user.organization}")
     return user
 
 
-def disable_user(db: Session, user_id: int, actor: str) -> PlatformUser:
+def disable_user(
+    db: Session,
+    user_id: int,
+    actor: str,
+    actor_user: PlatformUser | None = None,
+) -> PlatformUser:
     user = db.query(PlatformUser).filter(PlatformUser.user_id == user_id).first()
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
@@ -219,6 +304,12 @@ def disable_user(db: Session, user_id: int, actor: str) -> PlatformUser:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot disable your own active admin account",
         )
+    if actor_user is not None and actor_user.role != "SuperAdmin":
+        if user.role in ("SuperAdmin", "Admin") or user.organization != actor_user.organization:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Solo SuperAdmin puede deshabilitar cuentas Admin/SuperAdmin o de otra organización",
+            )
     user.is_active = False
     db.commit()
     db.refresh(user)

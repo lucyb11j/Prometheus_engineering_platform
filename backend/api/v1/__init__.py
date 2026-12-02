@@ -9,11 +9,13 @@ from backend.api.v1.etl import router as etl_router
 from backend.api.v1.forecasts import router as forecasts_router
 from backend.api.v1.reports import router as reports_router
 from backend.api.v1.sources import router as sources_router
+from backend.api.v1.superadmin import router as superadmin_router
 from backend.api.v1.users import router as users_router
 
 api_v1_router = APIRouter()
 api_v1_router.include_router(auth_router)
 api_v1_router.include_router(users_router)
+api_v1_router.include_router(superadmin_router)
 api_v1_router.include_router(sources_router)
 api_v1_router.include_router(etl_router)
 api_v1_router.include_router(analytics_router)

@@ -23,7 +23,7 @@ from ml.forecasting import (
     predict_equipment_failures,
 )
 from ml.models import compute_model_drift, predict_project_ml_insights
-from ml.registry import list_registered_models
+from ml.registry import list_model_run_history, list_registered_models
 from pipelines.ml_training_pipeline import run_ml_training_pipeline
 
 router = APIRouter(prefix="/forecasts", tags=["Predictive Analytics & Forecasting (Release 4)"])
@@ -139,10 +139,12 @@ def ml_models_status(
     scada_anomalies = detect_scada_anomalies(scada_df, limit=25)
     drift_report = compute_model_drift(projects_df)
     models = list_registered_models()
+    run_history = list_model_run_history(limit=20)
 
     return ApiResponse(
         data={
             "models": models,
+            "run_history": run_history,
             "project_insights": project_insights,
             "scada_anomalies": scada_anomalies,
             "drift_report": drift_report,

@@ -23,7 +23,7 @@ import { Modal } from "../components/ui/Modal";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { DomainAnalyticsOut } from "../types/api";
 import { formatCompactUsd, formatUsd } from "../utils/format";
-import { ThemeColors } from "../theme";
+import { DesignTokens, ThemeColors, getMaintenanceTypeColor } from "../theme";
 
 interface EquipmentDetailModalData {
   equipment_id: string;
@@ -402,15 +402,15 @@ export const AssetsWorkforcePage: React.FC = () => {
                 <h3 className="card-title">Costo y Downtime por Tipo de Mantenimiento (Doble Eje)</h3>
                 <div style={{ width: "100%", height: 260 }}>
                   <ResponsiveContainer>
-                    <BarChart data={data.breakdown}>
+                    <BarChart data={data.breakdown} barGap={DesignTokens.charts.barGap} barCategoryGap={DesignTokens.charts.barCategoryGap}>
                       <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                       <XAxis dataKey="maintenance_type" tick={{ fontSize: 12 }} />
                       <YAxis yAxisId="left" tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                       <YAxis yAxisId="right" orientation="right" unit="h" tick={{ fontSize: 11 }} />
                       <Tooltip formatter={(val, name) => [typeof val === "number" && (name?.toString() || "").includes("$") ? formatUsd(val) : `${val} h`, name || ""]} />
                       <Legend />
-                      <Bar yAxisId="left" dataKey="maintenance_cost" name="Costo ($USD)" fill={ThemeColors.charts.actualAlt} radius={[4, 4, 0, 0]} />
-                      <Bar yAxisId="right" dataKey="downtime_hours" name="Downtime (hrs)" fill={ThemeColors.status.warning.main} radius={[4, 4, 0, 0]} />
+                      <Bar yAxisId="left" dataKey="maintenance_cost" name="Costo ($USD)" fill={ThemeColors.charts.actual} maxBarSize={DesignTokens.charts.maxBarSizeGrouped} radius={[4, 4, 0, 0]} />
+                      <Bar yAxisId="right" dataKey="downtime_hours" name="Downtime (hrs)" fill={ThemeColors.status.warning.main} maxBarSize={DesignTokens.charts.maxBarSizeGrouped} radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -419,15 +419,15 @@ export const AssetsWorkforcePage: React.FC = () => {
                 <h3 className="card-title">Cantidad de Intervenciones por Tipo de Mantenimiento</h3>
                 <div style={{ width: "100%", height: 260 }}>
                   <ResponsiveContainer>
-                    <BarChart data={data.breakdown}>
+                    <BarChart data={data.breakdown} barCategoryGap={DesignTokens.charts.barCategoryGap}>
                       <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                       <XAxis dataKey="maintenance_type" tick={{ fontSize: 12 }} />
                       <YAxis tick={{ fontSize: 11 }} />
                       <Tooltip formatter={(val) => [`${val} eventos`, "Intervenciones"]} />
                       <Legend />
-                      <Bar dataKey="event_count" name="Eventos Registrados" fill={ThemeColors.brand.teal} radius={[4, 4, 0, 0]}>
-                        {data.breakdown.map((_, idx) => (
-                          <Cell key={idx} fill={idx === 0 ? ThemeColors.status.danger.main : idx === 1 ? ThemeColors.status.warning.main : ThemeColors.brand.teal} />
+                      <Bar dataKey="event_count" name="Eventos Registrados" fill={ThemeColors.brand.teal} maxBarSize={DesignTokens.charts.maxBarSize} radius={[5, 5, 0, 0]}>
+                        {data.breakdown.map((entry, idx) => (
+                          <Cell key={idx} fill={getMaintenanceTypeColor(String(entry.maintenance_type || ""))} />
                         ))}
                       </Bar>
                     </BarChart>
@@ -488,7 +488,7 @@ export const AssetsWorkforcePage: React.FC = () => {
                       <YAxis tick={{ fontSize: 11 }} />
                       <Tooltip formatter={(val) => [`${Number(val).toLocaleString()} hrs`, "Horas Trabajadas"]} />
                       <Legend />
-                      <Bar dataKey="hours_worked" name="Horas Trabajadas" fill={ThemeColors.status.success.main} radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="hours_worked" name="Horas Trabajadas" fill={ThemeColors.status.success.main} maxBarSize={DesignTokens.charts.maxBarSize} radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -503,7 +503,7 @@ export const AssetsWorkforcePage: React.FC = () => {
                       <YAxis domain={[75, 90]} tick={{ fontSize: 11 }} />
                       <Tooltip formatter={(val) => [`${val} pts`, "Productividad Promedio"]} />
                       <Legend />
-                      <Bar dataKey="avg_productivity" name="Productividad (Base 100)" fill={ThemeColors.charts.planned} radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="avg_productivity" name="Productividad (Base 100)" fill={ThemeColors.brand.primary} maxBarSize={DesignTokens.charts.maxBarSize} radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -520,7 +520,7 @@ export const AssetsWorkforcePage: React.FC = () => {
                         <YAxis yAxisId="right" orientation="right" unit="h" tick={{ fontSize: 11 }} />
                         <Tooltip formatter={(val, name) => [String(name).includes("Costo") ? formatUsd(Number(val ?? 0)) : `${Number(val).toLocaleString()} h`, name]} />
                         <Legend />
-                        <Bar yAxisId="left" dataKey="labor_cost" name="Costo Laboral ($USD)" fill={ThemeColors.brand.primary} radius={[4, 4, 0, 0]} />
+                        <Bar yAxisId="left" dataKey="labor_cost" name="Costo Laboral ($USD)" fill={ThemeColors.charts.actual} maxBarSize={DesignTokens.charts.maxBarSize} radius={[4, 4, 0, 0]} />
                         <Line yAxisId="right" type="monotone" dataKey="hours_worked" name="Horas Hombre" stroke={ThemeColors.status.success.main} strokeWidth={2.5} />
                       </ComposedChart>
                     </ResponsiveContainer>

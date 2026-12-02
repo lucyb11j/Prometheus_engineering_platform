@@ -56,6 +56,19 @@ def save_model_artifact(
         "monitoring_status": "HEALTHY" if sample_count >= 5 else "LOW_SAMPLE_WARNING",
     }
     registry.setdefault("models", {})[model_name] = entry
+    history = registry.setdefault("run_history", [])
+    history.append(
+        {
+            "run_id": f"{model_name}-v{entry['version']}",
+            "model_name": model_name,
+            "version": entry["version"],
+            "algorithm": algorithm,
+            "sample_count": int(sample_count),
+            "metrics": metrics,
+            "trained_at": entry["trained_at"],
+        }
+    )
+    registry["run_history"] = history[-30:]
     _registry_path(base).write_text(json.dumps(registry, indent=2), encoding="utf-8")
     return entry
 
@@ -71,4 +84,9 @@ def load_model_artifact(model_name: str, artifacts_dir: Path | None = None) -> A
 def list_registered_models(artifacts_dir: Path | None = None) -> list[dict[str, Any]]:
     registry = _read_registry(artifacts_dir)
     return list(registry.get("models", {}).values())
+
+
+def list_model_run_history(artifacts_dir: Path | None = None, limit: int = 20) -> list[dict[str, Any]]:
+    registry = _read_registry(artifacts_dir)
+    return list(reversed(registry.get("run_history", [])))[:limit]
 

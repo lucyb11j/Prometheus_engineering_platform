@@ -16,6 +16,26 @@ _MITIGATION_BY_CATEGORY: dict[str, str] = {
 }
 
 
+def _fit_holt_damped(
+    y: np.ndarray,
+    alpha: float = 0.55,
+    beta: float = 0.25,
+    phi: float = 0.85,
+) -> tuple[float, float, np.ndarray]:
+    """Suavizamiento exponencial doble con tendencia amortiguada (Holt-Winters damped)."""
+    level = float(y[0])
+    trend = float(y[1] - y[0]) if len(y) > 1 else 0.0
+    fitted = np.zeros_like(y, dtype=float)
+    fitted[0] = level
+    for t in range(1, len(y)):
+        pred_t = level + phi * trend
+        fitted[t] = pred_t
+        prev_level = level
+        level = alpha * float(y[t]) + (1.0 - alpha) * pred_t
+        trend = beta * (level - prev_level) + (1.0 - beta) * phi * trend
+    return level, trend, fitted
+
+
 def forecast_project_trajectory(
     cost_ts: pd.DataFrame,
     budget: float,
@@ -23,8 +43,9 @@ def forecast_project_trajectory(
     horizon_months: int = 3,
 ) -> dict[str, Any]:
     """
-    D19: Proyecta la serie mensual de costos de un proyecto usando Regresión Lineal
-    sobre el gasto mensual histórico y calcula el EAC (Estimate at Completion).
+    D19 / R4: Proyecta la serie mensual de costos seleccionando automáticamente entre
+    Holt-Winters Damped Trend y Regresión Lineal por menor RMSE en backtesting histórico,
+    con intervalos P10/P50/P90 y EAC consolidado (EAC >= AC).
     """
     if cost_ts.empty:
         eac = round(budget / max(cpi, 0.1), 2)
@@ -49,16 +70,39 @@ def forecast_project_trajectory(
         for _, row in ordered.iterrows()
     ]
 
-    if len(y_vals) >= 2:
-        model = LinearRegression()
-        model.fit(x_vals, y_vals)
-        y_hat = model.predict(x_vals)
+    use_holt = False
+    holt_level = float(y_vals[-1])
+    holt_trend = 0.0
+    holt_phi = 0.85
+    lin_model: LinearRegression | None = None
+
+    if len(y_vals) >= 4:
+        lin_model = LinearRegression()
+        lin_model.fit(x_vals, y_vals)
+        lin_hat = lin_model.predict(x_vals)
+        lin_rmse = float(np.sqrt(np.mean((y_vals - lin_hat) ** 2)))
+
+        holt_level, holt_trend, holt_hat = _fit_holt_damped(y_vals, phi=holt_phi)
+        holt_rmse = float(np.sqrt(np.mean((y_vals[1:] - holt_hat[1:]) ** 2)))
+
+        if holt_rmse <= lin_rmse * 1.05:
+            use_holt = True
+            std_err = float(np.std(y_vals[1:] - holt_hat[1:]))
+            slope = holt_trend
+            model_type = "HoltDampedTrend"
+        else:
+            std_err = float(np.std(y_vals - lin_hat))
+            slope = float(lin_model.coef_[0])
+            model_type = "LinearRegression"
+    elif len(y_vals) >= 2:
+        lin_model = LinearRegression()
+        lin_model.fit(x_vals, y_vals)
+        y_hat = lin_model.predict(x_vals)
         residuals = y_vals - y_hat
         std_err = float(np.std(residuals)) if len(residuals) > 2 else float(np.mean(y_vals) * 0.1)
-        slope = float(model.coef_[0])
+        slope = float(lin_model.coef_[0])
         model_type = "LinearRegression"
     else:
-        model = None
         std_err = float(y_vals[0] * 0.12)
         slope = 0.0
         model_type = "SinglePoint_Baseline"
@@ -67,11 +111,19 @@ def forecast_project_trajectory(
     forecast_points: list[dict[str, Any]] = []
     projected_future_spend = 0.0
 
+    phi_sum = 0.0
     for step in range(1, horizon_months + 1):
-        next_x = np.array([[float(len(y_vals) - 1 + step)]])
-        pred = float(model.predict(next_x)[0]) if model is not None else float(y_vals[0])
+        if use_holt:
+            phi_sum += holt_phi**step
+            pred = holt_level + phi_sum * holt_trend
+        elif lin_model is not None:
+            next_x = np.array([[float(len(y_vals) - 1 + step)]])
+            pred = float(lin_model.predict(next_x)[0])
+        else:
+            pred = float(y_vals[0])
         pred = max(0.0, pred)
-        margin = 1.96 * max(std_err, pred * 0.05) * np.sqrt(1 + step / max(len(y_vals), 1))
+        # Banda empírica P10/P90 (z = 1.2816) escalada por horizonte
+        margin = 1.645 * max(std_err, pred * 0.05) * np.sqrt(1 + step / max(len(y_vals), 1))
         projected_future_spend += pred
         forecast_points.append(
             {

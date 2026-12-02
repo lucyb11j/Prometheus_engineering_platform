@@ -3,7 +3,12 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+from sklearn.ensemble import (
+    GradientBoostingClassifier,
+    GradientBoostingRegressor,
+    RandomForestClassifier,
+    RandomForestRegressor,
+)
 from sklearn.metrics import (
     accuracy_score,
     f1_score,
@@ -78,33 +83,48 @@ def train_cost_overrun_model(
     actual = projects_df["total_actual_cost"].astype(float)
     y = ((actual - planned) / planned * 100.0).to_numpy()
 
-    model = RandomForestRegressor(n_estimators=80, max_depth=5, random_state=42)
-    model.fit(X, y)
-    in_sample_preds = model.predict(X)
+    # Champion/Challenger AutoML: RandomForest vs GradientBoosting evaluado por K-Fold CV
+    rf_model = RandomForestRegressor(n_estimators=80, max_depth=5, random_state=42)
+    gb_model = GradientBoostingRegressor(n_estimators=60, max_depth=3, learning_rate=0.08, random_state=42)
+    rf_model.fit(X, y)
+    gb_model.fit(X, y)
 
-    # Evaluación out-of-sample mediante K-Fold cuando hay suficientes muestras
     if len(y) >= 4:
         n_splits = min(5, len(y))
         cv = KFold(n_splits=n_splits, shuffle=True, random_state=42)
-        cv_preds = cross_val_predict(
-            RandomForestRegressor(n_estimators=80, max_depth=5, random_state=42),
-            X,
-            y,
-            cv=cv,
-        )
+        rf_cv = cross_val_predict(RandomForestRegressor(n_estimators=80, max_depth=5, random_state=42), X, y, cv=cv)
+        gb_cv = cross_val_predict(GradientBoostingRegressor(n_estimators=60, max_depth=3, learning_rate=0.08, random_state=42), X, y, cv=cv)
+        rf_rmse = float(root_mean_squared_error(y, rf_cv))
+        gb_rmse = float(root_mean_squared_error(y, gb_cv))
+
+        if gb_rmse < rf_rmse:
+            model = gb_model
+            chosen_algo = "GradientBoostingRegressor"
+            cv_preds = gb_cv
+        else:
+            model = rf_model
+            chosen_algo = "RandomForestRegressor"
+            cv_preds = rf_cv
+
+        in_sample_preds = model.predict(X)
         eval_r2 = float(r2_score(y, cv_preds))
         eval_mae = float(mean_absolute_error(y, cv_preds))
         eval_rmse = float(root_mean_squared_error(y, cv_preds))
         denom = np.where(np.abs(y) < 1.0, 1.0, np.abs(y))
         eval_mape = float(np.mean(np.abs((y - cv_preds) / denom)) * 100.0)
         validation_mode = f"{n_splits}-fold-cv"
+        challenger_rmse = round(rf_rmse if chosen_algo == "GradientBoostingRegressor" else gb_rmse, 3)
     else:
+        model = rf_model
+        chosen_algo = "RandomForestRegressor"
+        in_sample_preds = model.predict(X)
         eval_r2 = float(r2_score(y, in_sample_preds)) if len(y) >= 2 else 1.0
         eval_mae = float(mean_absolute_error(y, in_sample_preds))
         eval_rmse = float(root_mean_squared_error(y, in_sample_preds))
         denom = np.where(np.abs(y) < 1.0, 1.0, np.abs(y))
         eval_mape = float(np.mean(np.abs((y - in_sample_preds) / denom)) * 100.0)
         validation_mode = "in-sample-small-n"
+        challenger_rmse = round(eval_rmse, 3)
 
     baseline_stats = {
         col: {
@@ -119,6 +139,7 @@ def train_cost_overrun_model(
         "mae_pct": round(eval_mae, 3),
         "rmse_pct": round(eval_rmse, 3),
         "mape_pct": round(eval_mape, 2),
+        "challenger_rmse_pct": challenger_rmse,
         "train_r2": round(float(r2_score(y, in_sample_preds)) if len(y) >= 2 else 1.0, 4),
         "validation_mode": validation_mode,
         "leakage_free": True,
@@ -126,7 +147,7 @@ def train_cost_overrun_model(
     return save_model_artifact(
         model_name="cost_overrun_rf",
         model_obj={"model": model, "features": COST_FEATURE_COLUMNS, "baseline_stats": baseline_stats},
-        algorithm="RandomForestRegressor",
+        algorithm=chosen_algo,
         metrics=metrics,
         feature_importances=_feature_importance_dict(model, COST_FEATURE_COLUMNS),
         sample_count=len(y),
@@ -139,8 +160,8 @@ def train_schedule_delay_model(
     artifacts_dir: Path | None = None,
 ) -> dict[str, Any]:
     """
-    D25: Entrena RandomForestClassifier sin data leakage (excluyendo `avg_spi`)
-    para clasificar riesgo de retraso (SPI < 0.95) con validación cruzada.
+    D25 / R5: Entrena clasificador sin data leakage (excluyendo `avg_spi`) con selección
+    Champion/Challenger (RandomForest vs GradientBoosting) en Stratified K-Fold CV.
     """
     if projects_df.empty:
         raise ValueError("Cannot train schedule_delay_rf on empty project features")
@@ -148,35 +169,44 @@ def train_schedule_delay_model(
     X = _extract_feature_matrix(projects_df, DELAY_FEATURE_COLUMNS)
     y = (projects_df["avg_spi"].astype(float) < 0.95).astype(int).to_numpy()
 
-    model = RandomForestClassifier(n_estimators=80, max_depth=5, random_state=42)
-    model.fit(X, y)
-    in_sample_preds = model.predict(X)
+    rf_clf = RandomForestClassifier(n_estimators=80, max_depth=5, random_state=42)
+    rf_clf.fit(X, y)
 
     unique_classes, counts = np.unique(y, return_counts=True)
     min_class_count = int(counts.min()) if len(counts) > 0 else 0
 
     eval_roc_auc: float | None = None
+    chosen_algo = "RandomForestClassifier"
+    model: Any = rf_clf
+
     if len(unique_classes) >= 2 and min_class_count >= 2:
+        gb_clf = GradientBoostingClassifier(n_estimators=60, max_depth=3, random_state=42)
+        gb_clf.fit(X, y)
         n_splits = min(5, min_class_count)
         cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=42)
-        cv_preds = cross_val_predict(
-            RandomForestClassifier(n_estimators=80, max_depth=5, random_state=42),
-            X,
-            y,
-            cv=cv,
-        )
-        cv_probs = cross_val_predict(
-            RandomForestClassifier(n_estimators=80, max_depth=5, random_state=42),
-            X,
-            y,
-            cv=cv,
-            method="predict_proba",
-        )[:, 1]
+        rf_preds = cross_val_predict(RandomForestClassifier(n_estimators=80, max_depth=5, random_state=42), X, y, cv=cv)
+        gb_preds = cross_val_predict(GradientBoostingClassifier(n_estimators=60, max_depth=3, random_state=42), X, y, cv=cv)
+        rf_f1 = float(f1_score(y, rf_preds, zero_division=0))
+        gb_f1 = float(f1_score(y, gb_preds, zero_division=0))
+
+        if gb_f1 > rf_f1:
+            model = gb_clf
+            chosen_algo = "GradientBoostingClassifier"
+            cv_preds = gb_preds
+            cv_probs = cross_val_predict(GradientBoostingClassifier(n_estimators=60, max_depth=3, random_state=42), X, y, cv=cv, method="predict_proba")[:, 1]
+        else:
+            model = rf_clf
+            chosen_algo = "RandomForestClassifier"
+            cv_preds = rf_preds
+            cv_probs = cross_val_predict(RandomForestClassifier(n_estimators=80, max_depth=5, random_state=42), X, y, cv=cv, method="predict_proba")[:, 1]
+
+        in_sample_preds = model.predict(X)
         eval_acc = float(accuracy_score(y, cv_preds))
         eval_f1 = float(f1_score(y, cv_preds, zero_division=0))
         eval_roc_auc = float(roc_auc_score(y, cv_probs))
         validation_mode = f"{n_splits}-fold-stratified-cv"
     else:
+        in_sample_preds = model.predict(X)
         eval_acc = float(accuracy_score(y, in_sample_preds))
         eval_f1 = float(f1_score(y, in_sample_preds, zero_division=0))
         if len(unique_classes) >= 2 and hasattr(model, "predict_proba"):
@@ -203,7 +233,7 @@ def train_schedule_delay_model(
     return save_model_artifact(
         model_name="schedule_delay_rf",
         model_obj={"model": model, "features": DELAY_FEATURE_COLUMNS, "baseline_stats": baseline_stats},
-        algorithm="RandomForestClassifier",
+        algorithm=chosen_algo,
         metrics=metrics,
         feature_importances=_feature_importance_dict(model, DELAY_FEATURE_COLUMNS),
         sample_count=len(y),

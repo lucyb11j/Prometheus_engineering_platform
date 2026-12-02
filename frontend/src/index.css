@@ -118,9 +118,10 @@ body {
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
   gap: 14px;
   margin-bottom: 22px;
+  align-items: stretch;
 }
 
 .card {
@@ -134,23 +135,26 @@ body {
 .kpi-card {
   border-top: 3px solid var(--primary);
   font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 152px;
 }
 .kpi-card-success { border-top-color: var(--success); }
 .kpi-card-warning { border-top-color: var(--warning); }
 .kpi-card-danger { border-top-color: var(--danger); }
 
-/* TARJETA KPI VOLTEABLE (3D FLIP ON HOVER) */
+/* TARJETA KPI VOLTEABLE (3D FLIP AUTO-SIZED CON CSS GRID — NUNCA SE DESBORDA) */
 .kpi-flip-container {
-  perspective: 1000px;
-  min-height: 110px;
+  perspective: 1100px;
+  display: flex;
 }
 
 .kpi-flip-inner {
-  position: relative;
+  display: grid;
   width: 100%;
-  height: 100%;
-  min-height: 110px;
-  transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+  min-height: 158px;
+  transition: transform 0.55s cubic-bezier(0.4, 0.2, 0.2, 1);
   transform-style: preserve-3d;
 }
 
@@ -162,9 +166,7 @@ body {
 
 .kpi-flip-front,
 .kpi-flip-back {
-  position: absolute;
-  top: 0;
-  left: 0;
+  grid-area: 1 / 1;
   width: 100%;
   height: 100%;
   -webkit-backface-visibility: hidden;
@@ -175,10 +177,16 @@ body {
   padding: 14px 16px;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
   box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .kpi-flip-front {
   border-top: 3px solid var(--primary);
+  font-variant-numeric: tabular-nums;
 }
 .kpi-card-success .kpi-flip-front { border-top-color: var(--success); }
 .kpi-card-warning .kpi-flip-front { border-top-color: var(--warning); }
@@ -186,21 +194,32 @@ body {
 
 .kpi-flip-back {
   transform: rotateY(180deg);
-  background: #f8fafc;
-  border-top: 3px solid #0f172a;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  background: var(--flip-back-bg, var(--surface-muted));
+  border-top: 3px solid var(--flip-back-border, var(--sidebar-bg));
+  font-variant-numeric: tabular-nums;
 }
 
 .kpi-flip-hint-badge {
-  font-size: 9px;
-  padding: 2px 6px;
+  font-size: 10px;
+  padding: 2px 7px;
   border-radius: 999px;
-  background: #e2e8f0;
-  color: #475569;
+  background: var(--border);
+  color: var(--text-muted);
   font-weight: 600;
   letter-spacing: 0.02em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.kpi-formula-box {
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px dashed var(--border);
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--text-muted);
+  word-break: break-word;
 }
 
 .charts-grid-2 {
@@ -213,7 +232,7 @@ body {
 .progress-track {
   width: 90px;
   height: 7px;
-  background: #e2e8f0;
+  background: var(--border);
   border-radius: 999px;
   overflow: hidden;
   display: inline-block;
@@ -223,7 +242,7 @@ body {
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #2563eb, #16a34a);
+  background: linear-gradient(90deg, var(--primary-muted), var(--success));
   border-radius: 999px;
 }
 
@@ -306,7 +325,7 @@ th {
 }
 
 tbody tr:hover {
-  background: #f8fafc;
+  background: var(--table-hover, var(--surface-muted));
 }
 
 .badge {
@@ -318,23 +337,41 @@ tbody tr:hover {
 }
 
 .badge-success {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--success-bg, #dcfce7);
+  color: var(--success-text, #166534);
 }
 
 .badge-warning {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--warning-bg, #fef3c7);
+  color: var(--warning-text, #92400e);
 }
 
 .badge-danger {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--danger-bg, #fee2e2);
+  color: var(--danger-text, #991b1b);
 }
 
 .badge-neutral {
-  background: #e2e8f0;
-  color: #334155;
+  background: var(--neutral-bg, #e2e8f0);
+  color: var(--neutral-text, #334155);
+}
+
+/* Recharts tema dinámico automático (ejes, tooltips y grillas obedecen a ThemeColors SSOT) */
+.recharts-cartesian-axis-tick-value,
+.recharts-legend-item-text {
+  fill: var(--text-muted) !important;
+  color: var(--text-muted) !important;
+}
+
+.recharts-cartesian-grid line {
+  stroke: var(--border) !important;
+}
+
+.recharts-default-tooltip {
+  background-color: var(--surface) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+  border-radius: 8px !important;
 }
 
 .modal-backdrop {

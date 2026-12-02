@@ -11,12 +11,13 @@ import {
   ConnectionTestResult,
   DataQualityLogOut,
   DataSourceOut,
+  EtlDlqEntryOut,
   EtlExecutionOut,
   EtlObservabilityOut,
   SourcePreviewResult,
   SyncStateOut,
 } from "../types/api";
-import { ThemeColors } from "../theme";
+import { DesignTokens, ThemeColors } from "../theme";
 
 export const SourcesEtlPage: React.FC = () => {
   const [sources, setSources] = useState<DataSourceOut[]>([]);
@@ -24,6 +25,7 @@ export const SourcesEtlPage: React.FC = () => {
   const [history, setHistory] = useState<EtlExecutionOut[]>([]);
   const [quality, setQuality] = useState<DataQualityLogOut[]>([]);
   const [obs, setObs] = useState<EtlObservabilityOut | null>(null);
+  const [dlq, setDlq] = useState<EtlDlqEntryOut[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<SourcePreviewResult | null>(null);
@@ -43,16 +45,40 @@ export const SourcesEtlPage: React.FC = () => {
       apiRequest<EtlExecutionOut[]>("/etl/history?limit=25"),
       apiRequest<DataQualityLogOut[]>("/etl/quality?limit=25"),
       apiRequest<EtlObservabilityOut>("/etl/observability"),
+      apiRequest<EtlDlqEntryOut[]>("/etl/dlq?limit=30"),
     ])
-      .then(([s, sy, h, q, ob]) => {
+      .then(([s, sy, h, q, ob, dlqRows]) => {
         setSources(s);
         setSyncState(sy);
         setHistory(h);
         setQuality(q);
         setObs(ob);
+        setDlq(dlqRows);
       })
       .catch((err) => setError(err.message));
   }, []);
+
+  const handleRetryDlq = async (dlqId: number) => {
+    setError(null);
+    try {
+      const res = await apiRequest<EtlDlqEntryOut>(`/etl/dlq/${dlqId}/retry`, { method: "POST" });
+      setMessage(`DLQ #${dlqId} reprocesado -> estado: ${res.status} (reintento ${res.retry_count}/${res.max_retries}).`);
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error reintentando DLQ");
+    }
+  };
+
+  const handleSyncDlq = async () => {
+    setError(null);
+    try {
+      const res = await apiRequest<{ imported_count: number }>("/etl/dlq/sync-quarantine", { method: "POST" });
+      setMessage(`Sincronizados ${res.imported_count} registros desde cuarentena a la DLQ.`);
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error sincronizando cuarentena");
+    }
+  };
 
   const handleCreateSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -304,7 +330,7 @@ export const SourcesEtlPage: React.FC = () => {
                 <XAxis dataKey="source_system" tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip />
-                <Bar dataKey="records_synced" name="Registros Sincronizados" fill={ThemeColors.brand.primary} radius={[5, 5, 0, 0]} />
+                <Bar dataKey="records_synced" name="Registros Sincronizados" fill={ThemeColors.brand.primary} maxBarSize={DesignTokens.charts.maxBarSize} radius={[5, 5, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -432,6 +458,44 @@ export const SourcesEtlPage: React.FC = () => {
                 },
               ]}
               keyExtractor={(r) => r.schedule_id}
+            />
+          </div>
+
+          <div className="card" style={{ gridColumn: "1 / -1" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, flexWrap: "wrap", gap: 10 }}>
+              <h3 className="card-title" style={{ margin: 0 }}>Dead-Letter Queue (DLQ) &amp; Reintentos Exponenciales ({dlq.length})</h3>
+              <RoleGuard permission="etl:run">
+                <button className="btn" type="button" onClick={handleSyncDlq}>
+                  Importar desde Cuarentena
+                </button>
+              </RoleGuard>
+            </div>
+            <DataTable
+              rows={dlq}
+              columns={[
+                { key: "id", header: "DLQ #", render: (r) => <strong>#{r.dlq_id}</strong> },
+                { key: "src", header: "Sistema / Entidad", render: (r) => `${r.source_system} · ${r.entity_type}` },
+                { key: "err", header: "Error", render: (r) => r.error_message },
+                { key: "ret", header: "Reintentos", render: (r) => `${r.retry_count} / ${r.max_retries}` },
+                { key: "st", header: "Estado", render: (r) => <StatusBadge value={r.status === "RESOLVED" ? "ONLINE" : r.status === "DEAD" ? "ERROR" : "AT RISK"} /> },
+                {
+                  key: "act",
+                  header: "Acción",
+                  render: (r) =>
+                    r.status !== "RESOLVED" && r.status !== "DEAD" ? (
+                      <RoleGuard permission="etl:run" fallback={<span style={{ color: "var(--text-muted)" }}>-</span>}>
+                        <button className="btn" style={{ padding: "2px 10px", fontSize: 11 }} onClick={() => handleRetryDlq(r.dlq_id)}>
+                          Reintentar
+                        </button>
+                      </RoleGuard>
+                    ) : (
+                      <span style={{ fontSize: 11, color: "var(--text-muted)" }}>{r.status}</span>
+                    ),
+                },
+              ]}
+              keyExtractor={(r) => r.dlq_id}
+              maxRows={6}
+              emptyText="Cola DLQ vacía — sin registros fallidos pendientes de reprocesamiento"
             />
           </div>
         </div>

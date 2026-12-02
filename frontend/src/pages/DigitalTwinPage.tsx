@@ -13,7 +13,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { apiRequest } from "../api/client";
+import { apiRequest, getStoredToken } from "../api/client";
+import { SitesGeoMap } from "../components/maps/SitesGeoMap";
 import { ColumnDef, DataTable } from "../components/ui/DataTable";
 import { KpiCard } from "../components/ui/KpiCard";
 import { Modal } from "../components/ui/Modal";
@@ -27,7 +28,8 @@ import {
   DigitalTwinSite,
 } from "../types/api";
 import { formatUsd } from "../utils/format";
-import { ThemeColors } from "../theme";
+import { enqueueOfflineMutation } from "../utils/offlineQueue";
+import { DesignTokens, ThemeColors } from "../theme";
 
 const SENSOR_COLORS = ThemeColors.charts.series;
 
@@ -47,6 +49,8 @@ export const DigitalTwinPage: React.FC = () => {
   const [assetTypeFilter, setAssetTypeFilter] = useState("");
   const [assetMinDowntime, setAssetMinDowntime] = useState(0);
   const [autoRefreshSec, setAutoRefreshSec] = useState<number>(0);
+  const [wsLive, setWsLive] = useState<boolean>(false);
+  const [wsConnected, setWsConnected] = useState<boolean>(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<string>("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +75,34 @@ export const DigitalTwinPage: React.FC = () => {
   }, [loadOverview]);
 
   useEffect(() => {
-    if (autoRefreshSec <= 0) return;
+    if (!wsLive) {
+      setWsConnected(false);
+      return;
+    }
+    const token = getStoredToken();
+    if (!token) return;
+    const proto = window.location.protocol === "https:" ? "wss" : "ws";
+    const wsUrl = `${proto}://${window.location.host}/api/v1/digital-twin/ws/telemetry?token=${encodeURIComponent(token)}&load_factor_pct=${loadFactor}&ambient_temp_delta=${tempDelta}&interval_sec=10`;
+    const ws = new WebSocket(wsUrl);
+    ws.onopen = () => setWsConnected(true);
+    ws.onclose = () => setWsConnected(false);
+    ws.onerror = () => setWsConnected(false);
+    ws.onmessage = (evt) => {
+      try {
+        const msg = JSON.parse(evt.data);
+        if (msg?.type === "digital_twin_snapshot" && msg?.data) {
+          setOverview(msg.data as DigitalTwinOverviewOut);
+          setLastSyncedAt(new Date().toLocaleTimeString());
+        }
+      } catch {
+        // Ignorar frames malformados
+      }
+    };
+    return () => ws.close();
+  }, [wsLive, loadFactor, tempDelta]);
+
+  useEffect(() => {
+    if (autoRefreshSec <= 0 || wsLive) return;
     const id = window.setInterval(() => {
       loadOverview();
       if (selectedEquip) {
@@ -152,7 +183,22 @@ export const DigitalTwinPage: React.FC = () => {
       const updated = await apiRequest<AssetTwinDetailOut>(`/digital-twin/assets/${encodeURIComponent(selectedEquip)}?limit=80`);
       setAssetDetail(updated);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error enviando telemetría");
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        await enqueueOfflineMutation({
+          path: "/digital-twin/telemetry",
+          method: "POST",
+          body: JSON.stringify({
+            equipment_id: selectedEquip,
+            sensor_type: sensorType,
+            reading_value: Number(readingValue),
+            unit,
+          }),
+        });
+        setShowIotModal(false);
+        setMessage("Sin conexión: lectura IoT guardada en cola offline IndexedDB para sincronizar automáticamente.");
+      } else {
+        setError(err instanceof Error ? err.message : "Error enviando telemetría");
+      }
     }
   };
 
@@ -210,6 +256,14 @@ export const DigitalTwinPage: React.FC = () => {
         </div>
 
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className={`btn ${wsLive ? "btn-primary" : ""}`}
+            onClick={() => setWsLive((v) => !v)}
+            title="Activar/Desactivar WebSocket streaming en vivo"
+          >
+            <Radio size={14} /> {wsLive ? (wsConnected ? "WS LIVE" : "Conectando WS...") : "Stream WS"}
+          </button>
           <select
             className="select"
             style={{ maxWidth: 165 }}
@@ -225,7 +279,7 @@ export const DigitalTwinPage: React.FC = () => {
           <button className="btn" onClick={loadOverview} title="Sincronizar ahora">
             <RefreshCw size={14} /> {lastSyncedAt ? lastSyncedAt : "Refrescar"}
           </button>
-          <RoleGuard permission="sources:write">
+          <RoleGuard permission="digital_twin:manage">
             <button className="btn btn-primary" onClick={() => setShowIotModal(true)}>
               <Radio size={14} /> Enviar Lectura IoT
             </button>
@@ -346,7 +400,7 @@ export const DigitalTwinPage: React.FC = () => {
                   <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11 }} />
                   <Tooltip />
                   <Legend />
-                  <Bar dataKey="site_health_score" name="Salud Sitio (%)" fill={ThemeColors.status.success.main} radius={[5, 5, 0, 0]} />
+                  <Bar dataKey="site_health_score" name="Salud Sitio (%)" fill={ThemeColors.brand.teal} maxBarSize={DesignTokens.charts.maxBarSize} radius={[5, 5, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -354,54 +408,18 @@ export const DigitalTwinPage: React.FC = () => {
         )}
       </div>
 
-      {/* Mapa Geográfico Real de Sitios (lat/lon proyectados en SVG) */}
+      {/* Mapa Geográfico Real Interactivo (Leaflet + CartoDB Light/Dark sincronizado al tema) */}
       {overview && overview.sites.length > 0 && (
         <div className="card" style={{ marginBottom: 18 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, flexWrap: "wrap", gap: 8 }}>
             <h3 className="card-title" style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <Globe size={16} color={ThemeColors.brand.primary} /> Mapa Geográfico de Sitios Operativos (Lat/Lon)
+              <Globe size={16} color={ThemeColors.brand.primary} /> Mapa Geográfico Interactivo de Sitios Operativos (GPS)
             </h3>
             <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
-              Verde ≥ 85% · Ámbar 70–84% · Rojo &lt; 70%
+              Verde ≥ 85% · Ámbar 70–84% · Rojo &lt; 70% — Haz clic en un marcador para ver detalle del sitio
             </span>
           </div>
-          <div style={{ width: "100%", overflowX: "auto" }}>
-            <svg viewBox="0 0 720 240" style={{ width: "100%", height: 220, background: ThemeColors.surface.muted, borderRadius: 8, border: `1px solid ${ThemeColors.status.neutral.border}` }}>
-              {/* Grilla geográfica (meridianos y paralelos) */}
-              {[-60, -30, 0, 30, 60].map((lat) => {
-                const y = ((90 - lat) / 180) * 240;
-                return <line key={`lat-${lat}`} x1={0} y1={y} x2={720} y2={y} stroke={ThemeColors.charts.grid} strokeDasharray="3 4" />;
-              })}
-              {[-120, -60, 0, 60, 120].map((lon) => {
-                const x = ((lon + 180) / 360) * 720;
-                return <line key={`lon-${lon}`} x1={x} y1={0} x2={x} y2={240} stroke={ThemeColors.charts.grid} strokeDasharray="3 4" />;
-              })}
-              {/* Marcadores de sitios reales */}
-              {overview.sites.map((site) => {
-                const lat = site.latitude ?? 0;
-                const lon = site.longitude ?? 0;
-                const x = Math.max(24, Math.min(696, ((lon + 180) / 360) * 720));
-                const y = Math.max(20, Math.min(220, ((90 - lat) / 180) * 240));
-                const fill =
-                  site.site_status === "Healthy"
-                    ? ThemeColors.status.success.main
-                    : site.site_status === "At Risk"
-                    ? ThemeColors.status.warning.main
-                    : ThemeColors.status.danger.main;
-                return (
-                  <g key={site.location_id}>
-                    <circle cx={x} cy={y} r={13} fill={fill} opacity={0.18} />
-                    <circle cx={x} cy={y} r={6} fill={fill} stroke={ThemeColors.surface.canvas} strokeWidth={1.8}>
-                      <title>{`${site.site_name} (${site.city}, ${site.country}) | Lat ${lat}, Lon ${lon} | Salud ${site.site_health_score}%`}</title>
-                    </circle>
-                    <text x={x + 9} y={y + 4} fontSize={10} fontWeight={600} fill={ThemeColors.text.primary}>
-                      {site.city} ({site.site_health_score}%)
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          </div>
+          <SitesGeoMap sites={overview.sites} height={350} />
         </div>
       )}
 
@@ -429,7 +447,7 @@ export const DigitalTwinPage: React.FC = () => {
                           <CheckCircle2 size={13} /> {a.ack_status} ({a.acknowledged_by})
                         </span>
                       ) : (
-                        <RoleGuard permission="sources:write" fallback={<span style={{ fontSize: 11, color: "var(--text-muted)" }}>Abierta</span>}>
+                        <RoleGuard permission="digital_twin:manage" fallback={<span style={{ fontSize: 11, color: "var(--text-muted)" }}>Abierta</span>}>
                           <div style={{ display: "flex", gap: 4 }}>
                             <button className="btn" style={{ padding: "2px 8px", fontSize: 11 }} onClick={() => handleAcknowledgeAlert(a.alert_id, "ACKNOWLEDGED")}>
                               Reconocer

@@ -20,7 +20,7 @@ import { RoleGuard } from "../components/ui/RoleGuard";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { MlModelMeta, MlStatusOut, PortfolioForecastOut, ProjectForecastDetailOut } from "../types/api";
 import { formatCompactUsd, formatModelMetrics, formatUsd } from "../utils/format";
-import { ThemeColors } from "../theme";
+import { DesignTokens, ThemeColors } from "../theme";
 
 export const ForecastingPage: React.FC = () => {
   const [portfolio, setPortfolio] = useState<PortfolioForecastOut | null>(null);
@@ -201,7 +201,7 @@ export const ForecastingPage: React.FC = () => {
             <option value={12}>Horizonte: 12 meses</option>
           </select>
 
-          <RoleGuard permission="etl:run">
+          <RoleGuard permission="ml:manage">
             <button className="btn btn-primary" onClick={handleTrainModels} disabled={training}>
               <RefreshCw size={14} /> {training ? "Entrenando..." : "Reentrenar ML"}
             </button>
@@ -245,8 +245,8 @@ export const ForecastingPage: React.FC = () => {
                   <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(val) => formatUsd(Number(val ?? 0))} />
                   <Legend />
-                  <Bar dataKey="budget" name="Presupuesto" fill={ThemeColors.charts.budget} radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="predicted_eac" name="EAC Proyectado" fill={ThemeColors.brand.purple} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="budget" name="Presupuesto (BAC)" fill={ThemeColors.charts.budget} maxBarSize={DesignTokens.charts.maxBarSizeGrouped} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="predicted_eac" name="EAC Proyectado" fill={ThemeColors.charts.forecast} maxBarSize={DesignTokens.charts.maxBarSizeGrouped} radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

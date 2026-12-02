@@ -8,6 +8,7 @@ import {
   ComposedChart,
   Legend,
   Line,
+  ReferenceLine,
   ResponsiveContainer,
   Scatter,
   ScatterChart,
@@ -27,7 +28,7 @@ import { RoleGuard } from "../components/ui/RoleGuard";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { ExecutiveSummaryOut, PaginatedRowsOut, PortfolioTrendsOut, WbsCostItem } from "../types/api";
 import { formatCompactUsd, formatUsd } from "../utils/format";
-import { ThemeColors } from "../theme";
+import { DesignTokens, ThemeColors } from "../theme";
 
 const RISK_OWNERS_BY_CATEGORY: Record<string, string> = {
   Financial: "Dir. Control Costos",
@@ -133,9 +134,9 @@ export const OperationsPage: React.FC = () => {
     return { planned, actual, variance, committed, paid, burnRateMonthly, utilPct };
   }, [tab, data]);
 
-  // Datos para Waterfall Chart de Variaciones de Costo (Plan Base -> Desvíos WBS -> Costo Real)
-  const waterfallData = useMemo(() => {
-    if (tab !== "costs" || wbsCosts.length === 0) return [];
+  // Datos de desvíos netos por paquete WBS (divergente centrado en $0: Rojo = Sobrecosto, Verde = Ahorro)
+  const wbsVarianceData = useMemo(() => {
+    if (tab !== "costs" || wbsCosts.length === 0) return { totalPlanned: 0, totalActual: 0, totalVariance: 0, items: [] as { step: string; variance: number; planned: number; actual: number }[] };
     const byPkg: Record<string, { planned: number; actual: number; variance: number }> = {};
     for (const item of wbsCosts) {
       const k = item.wbs_package || "General Works";
@@ -146,27 +147,16 @@ export const OperationsPage: React.FC = () => {
     }
     const totalPlanned = Object.values(byPkg).reduce((a, b) => a + b.planned, 0);
     const totalActual = Object.values(byPkg).reduce((a, b) => a + b.actual, 0);
-    const rows: { step: string; base: number; delta: number; value: number; kind: "base" | "over" | "save" | "total" }[] = [
-      { step: "Plan Base (PV)", base: 0, delta: totalPlanned, value: totalPlanned, kind: "base" },
-    ];
-    let running = totalPlanned;
-    const topDeltas = Object.entries(byPkg)
+    const items = Object.entries(byPkg)
       .sort((a, b) => Math.abs(b[1].variance) - Math.abs(a[1].variance))
-      .slice(0, 5);
-    for (const [pkg, vals] of topDeltas) {
-      const d = vals.variance;
-      const start = d >= 0 ? running : running + d;
-      rows.push({
-        step: pkg.length > 14 ? `${pkg.slice(0, 14)}…` : pkg,
-        base: Math.max(0, start),
-        delta: Math.abs(d),
-        value: d,
-        kind: d >= 0 ? "over" : "save",
-      });
-      running += d;
-    }
-    rows.push({ step: "Costo Real (AC)", base: 0, delta: totalActual, value: totalActual, kind: "total" });
-    return rows;
+      .slice(0, 7)
+      .map(([pkg, vals]) => ({
+        step: pkg.length > 15 ? `${pkg.slice(0, 15)}…` : pkg,
+        variance: Math.round(vals.variance),
+        planned: Math.round(vals.planned),
+        actual: Math.round(vals.actual),
+      }));
+    return { totalPlanned, totalActual, totalVariance: totalActual - totalPlanned, items };
   }, [tab, wbsCosts]);
 
   const riskStats = useMemo(() => {
@@ -510,6 +500,8 @@ export const OperationsPage: React.FC = () => {
             {tab === "costs" ? (
               <BarChart
                 data={vendorChartData}
+                barGap={DesignTokens.charts.barGap}
+                barCategoryGap={DesignTokens.charts.barCategoryGap}
                 style={{ cursor: "pointer" }}
                 onClick={(e: any) => {
                   if (e && e.activePayload && e.activePayload.length > 0) {
@@ -522,8 +514,8 @@ export const OperationsPage: React.FC = () => {
                 <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                 <Tooltip formatter={(val, name) => [formatUsd(Number(val ?? 0)), name]} />
                 <Legend />
-                <Bar dataKey="planned" name="Planificado" fill={ThemeColors.charts.budget} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="actual" name="Real Devengado" fill={ThemeColors.charts.actualAlt} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="planned" name="Planificado (PV)" fill={ThemeColors.charts.budget} maxBarSize={DesignTokens.charts.maxBarSizeGrouped} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="actual" name="Real Devengado (AC)" fill={ThemeColors.charts.actual} maxBarSize={DesignTokens.charts.maxBarSizeGrouped} radius={[4, 4, 0, 0]} />
               </BarChart>
             ) : (
               <ScatterChart>
@@ -589,34 +581,32 @@ export const OperationsPage: React.FC = () => {
               </div>
             </div>
 
-            {waterfallData.length > 0 && (
+            {wbsVarianceData.items.length > 0 && (
               <div className="card">
-                <h3 className="card-title">Waterfall de Variaciones de Costo por Paquete WBS</h3>
-                <div style={{ width: "100%", height: 255 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
+                  <h3 className="card-title" style={{ margin: 0 }}>Variación Neta de Costo por Paquete WBS (AC − PV)</h3>
+                  <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                    PV {formatCompactUsd(wbsVarianceData.totalPlanned)} → AC {formatCompactUsd(wbsVarianceData.totalActual)} (
+                    <strong style={{ color: wbsVarianceData.totalVariance > 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main }}>
+                      {wbsVarianceData.totalVariance >= 0 ? "+" : ""}
+                      {formatCompactUsd(wbsVarianceData.totalVariance)}
+                    </strong>
+                    )
+                  </span>
+                </div>
+                <div style={{ width: "100%", height: 245 }}>
                   <ResponsiveContainer>
-                    <BarChart data={waterfallData}>
+                    <BarChart data={wbsVarianceData.items} barCategoryGap={DesignTokens.charts.barCategoryGap}>
                       <CartesianGrid strokeDasharray="3 3" stroke={ThemeColors.charts.grid} vertical={false} />
                       <XAxis dataKey="step" tick={{ fontSize: 10 }} />
                       <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
-                      <Tooltip
-                        formatter={(_val, name, item: any) =>
-                          name === "base" ? null : [formatUsd(Number(item?.payload?.value ?? 0)), "Impacto / Total"]
-                        }
-                      />
-                      <Bar dataKey="base" stackId="wf" fill="transparent" isAnimationActive={false} />
-                      <Bar dataKey="delta" stackId="wf" radius={[4, 4, 0, 0]}>
-                        {waterfallData.map((entry, idx) => (
+                      <ReferenceLine y={0} stroke={ThemeColors.text.subtle} strokeWidth={1.5} />
+                      <Tooltip formatter={(val) => [formatUsd(Number(val ?? 0)), "Desvío (AC − PV)"]} />
+                      <Bar dataKey="variance" name="Desvío Neto" maxBarSize={DesignTokens.charts.maxBarSize} radius={[4, 4, 4, 4]}>
+                        {wbsVarianceData.items.map((entry, idx) => (
                           <Cell
                             key={idx}
-                            fill={
-                              entry.kind === "base"
-                                ? ThemeColors.charts.budget
-                                : entry.kind === "total"
-                                ? ThemeColors.brand.primary
-                                : entry.kind === "over"
-                                ? ThemeColors.status.danger.main
-                                : ThemeColors.status.success.main
-                            }
+                            fill={entry.variance > 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main}
                           />
                         ))}
                       </Bar>

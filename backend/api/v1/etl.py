@@ -17,6 +17,12 @@ from backend.schemas.etl import (
     EtlTriggerRequest,
     EtlTriggerResponse,
 )
+from backend.services.dlq_service import (
+    enqueue_dlq_entry,
+    list_dlq_entries,
+    retry_dlq_entry,
+    sync_quarantine_to_dlq,
+)
 from backend.services.etl_service import (
     get_job_status,
     launch_etl_pipeline,
@@ -287,4 +293,65 @@ def toggle_etl_schedule(
         data={"schedule_id": sc.schedule_id, "is_enabled": sc.is_enabled},
         message="ETL schedule toggled",
     )
+
+
+class DlqCreateIn(BaseModel):
+    source_system: str = Field(..., min_length=2, max_length=64)
+    entity_type: str = Field(..., min_length=2, max_length=64)
+    record_id: str | None = None
+    payload: dict = Field(default_factory=dict)
+    error_message: str = Field(..., min_length=3)
+
+
+@router.get("/dlq", response_model=ApiResponse[list[dict]])
+def get_dlq_entries(
+    status_filter: str | None = Query(default=None, alias="status"),
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    _: PlatformUser = Depends(require_roles("Admin", "Engineer", "Director", "Analyst")),
+):
+    """R1: Lista registros en la Dead-Letter Queue (DLQ) con contador de reintentos y backoff."""
+    items = list_dlq_entries(db, status_filter=status_filter, limit=limit)
+    return ApiResponse(data=items, message=f"{len(items)} DLQ entries returned")
+
+
+@router.post("/dlq", response_model=ApiResponse[dict], status_code=status.HTTP_201_CREATED)
+def create_dlq_entry(
+    payload: DlqCreateIn,
+    db: Session = Depends(get_db),
+    _: PlatformUser = Depends(require_roles("Admin", "Engineer")),
+):
+    """R1: Encola un registro fallido en la Dead-Letter Queue para reprocesamiento."""
+    entry = enqueue_dlq_entry(
+        db,
+        source_system=payload.source_system,
+        entity_type=payload.entity_type,
+        record_id=payload.record_id,
+        payload=payload.payload,
+        error_message=payload.error_message,
+    )
+    return ApiResponse(data=entry, message="Record enqueued to DLQ")
+
+
+@router.post("/dlq/{dlq_id}/retry", response_model=ApiResponse[dict])
+def retry_dlq(
+    dlq_id: int,
+    db: Session = Depends(get_db),
+    _: PlatformUser = Depends(require_roles("Admin", "Engineer")),
+):
+    """R1: Reintenta reprocesar un registro DLQ con backoff exponencial."""
+    res = retry_dlq_entry(db, dlq_id)
+    if res is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="DLQ entry not found")
+    return ApiResponse(data=res, message=f"DLQ entry {dlq_id} status: {res['status']}")
+
+
+@router.post("/dlq/sync-quarantine", response_model=ApiResponse[dict])
+def sync_dlq_from_quarantine(
+    db: Session = Depends(get_db),
+    _: PlatformUser = Depends(require_roles("Admin", "Engineer")),
+):
+    """R1: Importa registros en cuarentena (audit.rejected_records) hacia la DLQ."""
+    imported = sync_quarantine_to_dlq(db)
+    return ApiResponse(data={"imported_count": imported}, message=f"{imported} records imported to DLQ")
 

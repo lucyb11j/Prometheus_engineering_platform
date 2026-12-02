@@ -1,98 +1,182 @@
 /**
  * Centralized Color System — Prometheus Analytics Platform
- * Single Source of Truth (SSOT) for UI, CSS, and Recharts
+ * Single Source of Truth (SSOT) para CSS (:root), UI React y Recharts
  * Conforme con ISO/IEC 25010 y WCAG 2.1 AA
  */
 
+export type ThemeMode = "light" | "dark";
+
 export const ThemeColors = {
   brand: {
-    primary: "#1d4ed8",       // Electric Blue (Primary Action / Actual Cost)
-    primaryHover: "#1e40af",  // Darker Blue on hover
-    primaryMuted: "#2563eb",  // Cobalt Blue (Planned Cost / Info)
-    navy: "#0f172a",          // Dark Navy (Sidebar & H1 Titles)
-    teal: "#0f766e",          // Industrial Teal (SCADA & Digital Twin)
-    purple: "#7c3aed",        // Predictive Purple (Machine Learning & AI)
-    sky: "#0284c7",           // Sky Blue (Alternative metrics)
+    primary: "#1d4ed8",       // Cobalt Blue (Acción Principal / Costo Real)
+    primaryHover: "#1e40af",  // Cobalt Darker
+    primaryMuted: "#2563eb",  // Electric Blue (Info / Enlaces)
+    navy: "#0f172a",          // Industrial Navy (Sidebar & Títulos)
+    teal: "#0d9488",          // Industrial Teal (SCADA / Gemelo Digital)
+    purple: "#7c3aed",        // Predictive Purple (ML / EAC)
+    sky: "#0284c7",           // Sky Blue (Métricas secundarias)
   },
 
   surface: {
     bg: "#f1f5f9",            // Canvas background (Slate-100)
-    canvas: "#ffffff",        // Card & Modal surface (White)
+    canvas: "#ffffff",        // Card & Modal surface
     muted: "#f8fafc",         // Subtle elevated surface (Slate-50)
     sidebar: "#0f172a",       // Sidebar background
     cardHover: "#f8fafc",     // Table / Card hover
   },
 
   border: {
-    default: "#e2e8f0",       // Subtle border (Slate-200)
-    subtle: "rgba(255, 255, 255, 0.08)", // Sidebar border
-    focus: "#1d4ed8",         // Focus state
+    default: "#e2e8f0",       // Slate-200
+    subtle: "rgba(255, 255, 255, 0.10)",
+    focus: "#1d4ed8",
   },
 
   text: {
-    primary: "#0f172a",       // Primary high-contrast text (Slate-900)
-    muted: "#64748b",         // Secondary / hint text (Slate-500)
-    subtle: "#94a3b8",        // Disabled / watermark text (Slate-400)
-    inverse: "#ffffff",       // Text on dark surfaces
-    sidebar: "#cbd5e1",       // Sidebar text
+    primary: "#0f172a",       // Slate-900 (Contraste > 15:1 sobre blanco)
+    muted: "#475569",         // Slate-600 (WCAG AA >= 7:1 sobre blanco)
+    subtle: "#94a3b8",        // Slate-400
+    inverse: "#ffffff",
+    sidebar: "#cbd5e1",
   },
 
   status: {
     success: {
-      main: "#16a34a",        // Green-600
-      bg: "#dcfce7",          // Green-100
-      text: "#166534",        // Green-800
-      border: "#86efac",      // Green-300
+      main: "#16a34a",
+      bg: "#dcfce7",
+      text: "#166534",
+      border: "#86efac",
     },
     warning: {
-      main: "#ea580c",        // Orange-600
-      amber: "#d97706",       // Amber-600
-      yellow: "#eab308",      // Yellow-500
-      bg: "#fef3c7",          // Amber-100
-      text: "#92400e",        // Amber-800
-      border: "#fde68a",      // Amber-200
+      main: "#ea580c",
+      amber: "#d97706",
+      yellow: "#ca8a04",      // Contraste WCAG AA mejorado frente a #eab308
+      bg: "#fef3c7",
+      text: "#92400e",
+      border: "#fde68a",
     },
     danger: {
-      main: "#dc2626",        // Red-600
-      bg: "#fee2e2",          // Red-100
-      text: "#991b1b",        // Red-800
-      border: "#fca5a5",      // Red-300
+      main: "#dc2626",
+      bg: "#fee2e2",
+      text: "#991b1b",
+      border: "#fca5a5",
     },
     info: {
-      main: "#2563eb",        // Blue-600
-      bg: "#dbeafe",          // Blue-100
-      text: "#1e40af",        // Blue-800
-      border: "#93c5fd",      // Blue-300
+      main: "#2563eb",
+      bg: "#dbeafe",
+      text: "#1e40af",
+      border: "#93c5fd",
     },
     neutral: {
-      main: "#64748b",        // Slate-500
-      bg: "#e2e8f0",          // Slate-200
-      text: "#334155",        // Slate-700
-      border: "#cbd5e1",      // Slate-300
+      main: "#64748b",
+      bg: "#e2e8f0",
+      text: "#334155",
+      border: "#cbd5e1",
     },
   },
 
+  /**
+   * Semántica 1-a-1 unificada para TODOS los gráficos de la plataforma:
+   * - budget / planned (Línea Base PV/BAC) -> Slate-500 (#64748b) [contraste AA en leyendas]
+   * - actual / actualAlt (Costo Real AC)   -> Cobalt Blue (#1d4ed8) [unificado en todos los módulos]
+   * - earnedValue (Valor Ganado EV)        -> Emerald (#16a34a)
+   * - forecast (Proyección ML / EAC)       -> Purple (#7c3aed)
+   */
   charts: {
-    budget: "#93c5fd",        // Light Blue (Baseline Budget)
-    planned: "#2563eb",       // Cobalt Blue (Planned Cost / PV)
-    actual: "#dc2626",        // Red (Actual Cost / AC)
-    actualAlt: "#1d4ed8",     // Electric Blue (Alternative Actual Cost)
-    earnedValue: "#16a34a",   // Emerald Green (Earned Value / EV)
-    forecast: "#7c3aed",      // Predictive Purple (ML Projection)
-    grid: "#e2e8f0",          // Cartesian grid lines
+    budget: "#64748b",        // Línea Base / Presupuesto (Slate-500, legible WCAG AA)
+    planned: "#64748b",       // Planificado PV (Slate-500)
+    actual: "#1d4ed8",        // Costo Real AC (Cobalt Blue unificado)
+    actualAlt: "#1d4ed8",     // Mismo color semántico para Costo Real en toda la app
+    earnedValue: "#16a34a",   // Valor Ganado EV (Emerald)
+    forecast: "#7c3aed",      // Pronóstico ML / EAC (Purple)
+    grid: "#e2e8f0",
     tooltipBg: "#ffffff",
     series: [
-      "#1d4ed8",              // Blue
-      "#16a34a",              // Green
-      "#ea580c",              // Orange
-      "#7c3aed",              // Purple
-      "#0f766e",              // Teal
-      "#0284c7",              // Sky
-      "#d97706",              // Amber
-      "#dc2626",              // Red
+      "#1d4ed8",
+      "#0d9488",
+      "#7c3aed",
+      "#ea580c",
+      "#16a34a",
+      "#0284c7",
+      "#d97706",
+      "#dc2626",
     ],
   },
 } as const;
+
+export const ThemeCssVariables: Record<ThemeMode, Record<string, string>> = {
+  light: {
+    "--bg": ThemeColors.surface.bg,
+    "--surface": ThemeColors.surface.canvas,
+    "--surface-muted": ThemeColors.surface.muted,
+    "--border": ThemeColors.border.default,
+    "--text": ThemeColors.text.primary,
+    "--text-muted": ThemeColors.text.muted,
+    "--primary": ThemeColors.brand.primary,
+    "--primary-hover": ThemeColors.brand.primaryHover,
+    "--primary-muted": ThemeColors.brand.primaryMuted,
+    "--sidebar-bg": ThemeColors.surface.sidebar,
+    "--sidebar-text": ThemeColors.text.sidebar,
+    "--success": ThemeColors.status.success.main,
+    "--success-bg": ThemeColors.status.success.bg,
+    "--success-text": ThemeColors.status.success.text,
+    "--warning": ThemeColors.status.warning.main,
+    "--warning-amber": ThemeColors.status.warning.amber,
+    "--warning-bg": ThemeColors.status.warning.bg,
+    "--warning-text": ThemeColors.status.warning.text,
+    "--danger": ThemeColors.status.danger.main,
+    "--danger-bg": ThemeColors.status.danger.bg,
+    "--danger-text": ThemeColors.status.danger.text,
+    "--neutral-bg": ThemeColors.status.neutral.bg,
+    "--neutral-text": ThemeColors.status.neutral.text,
+    "--info": ThemeColors.status.info.main,
+    "--teal": ThemeColors.brand.teal,
+    "--purple": ThemeColors.brand.purple,
+    "--table-hover": ThemeColors.surface.cardHover,
+    "--flip-back-bg": ThemeColors.surface.muted,
+    "--flip-back-border": ThemeColors.brand.navy,
+  },
+  dark: {
+    "--bg": "#0b1120",
+    "--surface": "#111c33",
+    "--surface-muted": "#162340",
+    "--border": "#243454",
+    "--text": "#f1f5f9",
+    "--text-muted": "#94a3b8",
+    "--primary": "#3b82f6",
+    "--primary-hover": "#2563eb",
+    "--primary-muted": "#60a5fa",
+    "--sidebar-bg": "#070c18",
+    "--sidebar-text": "#cbd5e1",
+    "--success": "#22c55e",
+    "--success-bg": "rgba(34, 197, 94, 0.16)",
+    "--success-text": "#86efac",
+    "--warning": "#f97316",
+    "--warning-amber": "#f59e0b",
+    "--warning-bg": "rgba(245, 158, 11, 0.16)",
+    "--warning-text": "#fcd34d",
+    "--danger": "#ef4444",
+    "--danger-bg": "rgba(239, 68, 68, 0.18)",
+    "--danger-text": "#fca5a5",
+    "--neutral-bg": "#1e293b",
+    "--neutral-text": "#cbd5e1",
+    "--info": "#60a5fa",
+    "--teal": "#14b8a6",
+    "--purple": "#a78bfa",
+    "--table-hover": "#1a2947",
+    "--flip-back-bg": "#162340",
+    "--flip-back-border": "#3b82f6",
+  },
+};
+
+export function applyThemeToDom(mode: ThemeMode): void {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  root.setAttribute("data-theme", mode);
+  const vars = ThemeCssVariables[mode];
+  for (const [key, val] of Object.entries(vars)) {
+    root.style.setProperty(key, val);
+  }
+}
 
 /**
  * Helpers semánticos para cálculo dinámico de colores de estado industrial
@@ -121,6 +205,15 @@ export function getRiskScoreColor(score: number): string {
   if (score >= 7.0) return ThemeColors.status.danger.main;
   if (score >= 4.0) return ThemeColors.status.warning.main;
   return ThemeColors.status.success.main;
+}
+
+export function getMaintenanceTypeColor(type: string | null | undefined): string {
+  const t = (type || "").toLowerCase();
+  if (t.includes("emerg")) return ThemeColors.status.danger.main;
+  if (t.includes("correct")) return ThemeColors.status.warning.main;
+  if (t.includes("predict")) return ThemeColors.brand.purple;
+  if (t.includes("prevent")) return ThemeColors.status.success.main;
+  return ThemeColors.brand.teal;
 }
 
 export function getHealthTone(status: string | null | undefined): "success" | "warning" | "danger" | "primary" {

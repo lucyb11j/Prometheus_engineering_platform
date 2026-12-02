@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+import asyncio
+
+from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from pydantic import BaseModel
-
-from backend.core.database import get_db
-from backend.core.security import require_roles
+from backend.core.database import SessionLocal, get_db
+from backend.core.security import decode_access_token, is_token_revoked, require_roles
 from backend.models.platform_models import PlatformUser
 from backend.schemas.common import ApiResponse
 from backend.schemas.digital_twin import IoTTelemetryIn
@@ -90,4 +91,49 @@ def ack_alert(
     note = payload.note if payload else None
     res = acknowledge_scada_alert(db, alert_id=alert_id, username=current_user.username, status=st, note=note)
     return ApiResponse(data=res, message=f"Alert {alert_id} marked as {st}")
+
+
+@router.websocket("/ws/telemetry")
+async def digital_twin_ws_stream(
+    websocket: WebSocket,
+    token: str | None = Query(default=None),
+    load_factor_pct: float = Query(default=100.0, ge=50.0, le=160.0),
+    ambient_temp_delta: float = Query(default=0.0, ge=-15.0, le=25.0),
+    interval_sec: int = Query(default=10, ge=3, le=60),
+):
+    """R7: Streaming WebSocket en vivo del snapshot del Gemelo Digital SCADA (autenticado por JWT)."""
+    if not token:
+        await websocket.close(code=1008)
+        return
+    try:
+        payload = decode_access_token(token)
+        jti = payload.get("jti")
+    except Exception:
+        await websocket.close(code=1008)
+        return
+
+    db_check = SessionLocal()
+    try:
+        if jti and is_token_revoked(db_check, jti):
+            await websocket.close(code=1008)
+            return
+    finally:
+        db_check.close()
+
+    await websocket.accept()
+    try:
+        while True:
+            db = SessionLocal()
+            try:
+                snapshot = build_digital_twin_snapshot(
+                    db,
+                    load_factor_pct=load_factor_pct,
+                    ambient_temp_delta=ambient_temp_delta,
+                )
+            finally:
+                db.close()
+            await websocket.send_json({"type": "digital_twin_snapshot", "data": snapshot})
+            await asyncio.sleep(interval_sec)
+    except WebSocketDisconnect:
+        return
 

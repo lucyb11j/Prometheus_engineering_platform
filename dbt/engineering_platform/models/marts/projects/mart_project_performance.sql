@@ -1,4 +1,4 @@
-{{ config(materialized='table') }}
+{{ config(materialized='table', post_hook="{{ refresh_curated_project_views() }}") }}
 
 WITH project_base AS (
     SELECT

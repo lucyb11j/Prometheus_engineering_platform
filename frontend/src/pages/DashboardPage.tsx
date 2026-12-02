@@ -30,7 +30,7 @@ import { RoleGuard } from "../components/ui/RoleGuard";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { CashFlowOut, ExecutiveSummaryOut, PortfolioTrendsOut, ProjectDashboardOut } from "../types/api";
 import { formatCompactUsd, formatUsd } from "../utils/format";
-import { AppIcons, ThemeColors, RISK_COLORS, getCpiColor, getSpiColor } from "../theme";
+import { AppIcons, DesignTokens, ThemeColors, RISK_COLORS, getCpiColor, getSpiColor } from "../theme";
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -285,12 +285,13 @@ export const DashboardPage: React.FC = () => {
             hint={`${healthCounts.onTrack} On Track · ${healthCounts.atRisk} At Risk · ${healthCounts.critical} Critical`}
             tone={healthCounts.critical > healthCounts.onTrack ? "danger" : "success"}
             backTitle="Semáforo Compuesto (SPI & CPI)"
+            backDescription="Estado global de proyectos según desempeño de plazo y costo."
             backDetails={[
-              { label: "En Meta (On Track)", value: `${healthCounts.onTrack} proyectos`, color: ThemeColors.status.success.main },
-              { label: "Observados (At Risk)", value: `${healthCounts.atRisk} proyectos`, color: ThemeColors.status.warning.main },
-              { label: "Críticos (Critical)", value: `${healthCounts.critical} proyectos`, color: ThemeColors.status.danger.main },
+              { label: "On Track (≥ 0.95)", value: `${healthCounts.onTrack} proy.`, color: ThemeColors.status.success.main },
+              { label: "At Risk (0.85–0.94)", value: `${healthCounts.atRisk} proy.`, color: ThemeColors.status.warning.main },
+              { label: "Critical (< 0.85)", value: `${healthCounts.critical} proy.`, color: ThemeColors.status.danger.main },
             ]}
-            backFormula="MIN(SPI, CPI) >= 0.95 -> On Track | >= 0.85 -> At Risk | < 0.85 -> Critical"
+            backFormula="MIN(SPI, CPI) ≥ 0.95 On Track · ≥ 0.85 At Risk · < 0.85 Critical"
           />
           <KpiCard
             label="Presupuesto (BAC) & Utilización"
@@ -298,12 +299,13 @@ export const DashboardPage: React.FC = () => {
             hint={`Utilización: ${budgetUtilPct.toFixed(1)}% · Mtto Flota: ${formatUsd(summary.total_maintenance_cost)}`}
             tone="primary"
             backTitle="Proyección Financiera EVM"
+            backDescription="Costo total estimado al cierre y saldo proyectado frente al BAC."
             backDetails={[
-              { label: "EAC (Estimado al Cierre)", value: formatUsd(globalEac), color: ThemeColors.brand.purple },
-              { label: "ETC (Faltante por Gastar)", value: formatUsd(globalEtc) },
+              { label: "EAC (Al Cierre)", value: formatUsd(globalEac), color: ThemeColors.brand.purple },
+              { label: "ETC (Por Gastar)", value: formatUsd(globalEtc) },
               { label: "VAC (BAC - EAC)", value: formatUsd(globalVac), color: globalVac < 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main },
             ]}
-            backFormula="EAC = BAC / CPI | ETC = EAC - AC | VAC = BAC - EAC"
+            backFormula="EAC = BAC / CPI · ETC = EAC - AC · VAC = BAC - EAC"
           />
           <KpiCard
             label="Valor Ganado (EV) vs Real (AC)"
@@ -311,38 +313,41 @@ export const DashboardPage: React.FC = () => {
             hint={`AC: ${formatUsd(summary.total_actual_cost)} · CV: ${formatUsd(globalCvEvm)}`}
             tone={globalCvEvm < 0 ? (costDeltaPct > 5 ? "danger" : "warning") : "success"}
             backTitle="Variación de Costo EVM (PMI)"
+            backDescription="Compara el valor del trabajo ejecutado (EV) contra el gasto real (AC)."
             backDetails={[
               { label: "Valor Ganado (EV)", value: formatUsd(globalEv), color: ThemeColors.status.success.main },
               { label: "Costo Real (AC)", value: formatUsd(summary.total_actual_cost), color: ThemeColors.brand.primary },
-              { label: "Cost Variance (EV - AC)", value: formatUsd(globalCvEvm), color: globalCvEvm < 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main },
+              { label: "Cost Variance (CV)", value: formatUsd(globalCvEvm), color: globalCvEvm < 0 ? ThemeColors.status.danger.main : ThemeColors.status.success.main },
             ]}
-            backFormula="EV = PV * SPI | CV = EV - AC"
+            backFormula="EV = PV × SPI · CV = EV - AC"
           />
           <KpiCard
             label="Índices EVM (SPI / CPI)"
             value={`${summary.avg_spi.toFixed(2)} / ${globalCpi.toFixed(2)}`}
             hint={`TCPI requerido: ${globalTcpi !== null && globalTcpi !== undefined ? globalTcpi.toFixed(2) : "N/A"}`}
             tone={Math.min(summary.avg_spi, globalCpi) >= 0.95 ? "success" : Math.min(summary.avg_spi, globalCpi) >= 0.85 ? "warning" : "danger"}
-            backTitle="Eficiencia EVM Completa"
+            backTitle="Eficiencia de Plazo y Costo"
+            backDescription="Mide avance por dólar planificado (SPI) y valor generado por dólar gastado (CPI)."
             backDetails={[
               { label: "SPI (Cronograma)", value: summary.avg_spi.toFixed(2), color: getSpiColor(summary.avg_spi) },
-              { label: "CPI (EV / AC)", value: globalCpi.toFixed(2), color: getCpiColor(globalCpi) },
-              { label: "TCPI ((BAC-EV)/(BAC-AC))", value: globalTcpi !== null && globalTcpi !== undefined ? globalTcpi.toFixed(2) : "N/A" },
+              { label: "CPI (Costo)", value: globalCpi.toFixed(2), color: getCpiColor(globalCpi) },
+              { label: "TCPI Requerido", value: globalTcpi !== null && globalTcpi !== undefined ? globalTcpi.toFixed(2) : "N/A" },
             ]}
-            backFormula="SPI = EV / PV | CPI = EV / AC | TCPI = (BAC - EV) / (BAC - AC)"
+            backFormula="SPI = EV / PV · CPI = EV / AC · TCPI = (BAC-EV)/(BAC-AC)"
           />
           <KpiCard
             label="Severidad de Riesgo & HH"
             value={`Score ${summary.avg_risk_score.toFixed(1)}`}
             hint={`${Math.round(summary.total_hours_worked).toLocaleString()} hrs hombre invertidas`}
             tone={summary.avg_risk_score >= 4 ? "warning" : "primary"}
-            backTitle="Exposición y Talento"
+            backTitle="Exposición Operativa y Talento"
+            backDescription="Nivel promedio de riesgo del portafolio y esfuerzo laboral acumulado."
             backDetails={[
-              { label: "Severidad Promedio", value: `${summary.avg_risk_score.toFixed(1)} / 10 pts` },
-              { label: "Horas Hombre Totales", value: `${Math.round(summary.total_hours_worked).toLocaleString()} h` },
-              { label: "Avance Físico Prom.", value: `${(projects.reduce((a, b) => a + b.latest_actual_progress, 0) / (projects.length || 1)).toFixed(1)}%` },
+              { label: "Severidad Media", value: `${summary.avg_risk_score.toFixed(1)} / 10` },
+              { label: "Horas Hombre", value: `${Math.round(summary.total_hours_worked).toLocaleString()} h` },
+              { label: "Avance Físico", value: `${(projects.reduce((a, b) => a + b.latest_actual_progress, 0) / (projects.length || 1)).toFixed(1)}%` },
             ]}
-            backFormula="Risk Score = Probability * Severity"
+            backFormula="Risk Score = Probabilidad × Severidad"
           />
           {cashflow && (
             <KpiCard
@@ -351,12 +356,13 @@ export const DashboardPage: React.FC = () => {
               hint={`Flujo Neto: ${formatUsd(cashflow.summary.net_operating_cashflow)}`}
               tone={cashflow.summary.operating_margin_pct >= 12 ? "success" : cashflow.summary.operating_margin_pct >= 5 ? "warning" : "danger"}
               backTitle="Rentabilidad y Liquidez (FR-030)"
+              backDescription="Margen operativo neto entre ingresos devengados y egresos reales."
               backDetails={[
-                { label: "Ingresos Devengados", value: formatUsd(cashflow.summary.total_earned_revenue), color: ThemeColors.status.success.main },
+                { label: "Ingresos Dev.", value: formatUsd(cashflow.summary.total_earned_revenue), color: ThemeColors.status.success.main },
                 { label: "Egresos Reales", value: formatUsd(cashflow.summary.total_actual_outflow), color: ThemeColors.brand.primary },
-                { label: "Flujo Operativo Neto", value: formatUsd(cashflow.summary.net_operating_cashflow) },
+                { label: "Flujo Neto", value: formatUsd(cashflow.summary.net_operating_cashflow) },
               ]}
-              backFormula="Operating Margin = (EarnedRevenue - ActualOutflow) / EarnedRevenue"
+              backFormula="Margen = (Ingresos - Egresos) / Ingresos"
             />
           )}
         </div>
@@ -434,8 +440,8 @@ export const DashboardPage: React.FC = () => {
                   }}
                 />
                 <Legend />
-                <Bar dataKey="budget" name="Presupuesto" fill={ThemeColors.charts.budget} radius={[5, 5, 0, 0]} />
-                <Bar dataKey="total_actual_cost" name="Costo Real" fill={ThemeColors.charts.actualAlt} radius={[5, 5, 0, 0]} />
+                <Bar dataKey="budget" name="Presupuesto (BAC)" fill={ThemeColors.charts.budget} maxBarSize={DesignTokens.charts.maxBarSizeGrouped} radius={[5, 5, 0, 0]} />
+                <Bar dataKey="total_actual_cost" name="Costo Real (AC)" fill={ThemeColors.charts.actual} maxBarSize={DesignTokens.charts.maxBarSizeGrouped} radius={[5, 5, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -449,11 +455,11 @@ export const DashboardPage: React.FC = () => {
                 <AreaChart data={trends.monthly_costs}>
                   <defs>
                     <linearGradient id="gradPlan" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={ThemeColors.charts.planned} stopOpacity={0.28} />
+                      <stop offset="5%" stopColor={ThemeColors.charts.planned} stopOpacity={0.18} />
                       <stop offset="95%" stopColor={ThemeColors.charts.planned} stopOpacity={0} />
                     </linearGradient>
                     <linearGradient id="gradActual" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={ThemeColors.charts.actual} stopOpacity={0.25} />
+                      <stop offset="5%" stopColor={ThemeColors.charts.actual} stopOpacity={0.22} />
                       <stop offset="95%" stopColor={ThemeColors.charts.actual} stopOpacity={0} />
                     </linearGradient>
                   </defs>
@@ -462,8 +468,8 @@ export const DashboardPage: React.FC = () => {
                   <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(val, name) => [formatUsd(Number(val ?? 0)), name]} />
                   <Legend />
-                  <Area type="monotone" dataKey="planned_cost" name="Costo Planificado" stroke={ThemeColors.charts.planned} strokeWidth={2} fill="url(#gradPlan)" />
-                  <Area type="monotone" dataKey="actual_cost" name="Costo Real" stroke={ThemeColors.charts.actual} strokeWidth={2} fill="url(#gradActual)" />
+                  <Area type="monotone" dataKey="planned_cost" name="Planificado (PV)" stroke={ThemeColors.charts.planned} strokeDasharray="5 4" strokeWidth={2} fill="url(#gradPlan)" />
+                  <Area type="monotone" dataKey="actual_cost" name="Costo Real (AC)" stroke={ThemeColors.charts.actual} strokeWidth={2.5} fill="url(#gradActual)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -481,8 +487,8 @@ export const DashboardPage: React.FC = () => {
                   <YAxis type="category" dataKey="project_type" width={105} tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(val, name) => [formatUsd(Number(val ?? 0)), name]} />
                   <Legend />
-                  <Bar dataKey="budget" name="Presupuesto" fill={ThemeColors.charts.budget} radius={[0, 4, 4, 0]} />
-                  <Bar dataKey="actual_cost" name="Gasto Real" fill={ThemeColors.brand.teal} radius={[0, 4, 4, 0]} />
+                  <Bar dataKey="budget" name="Presupuesto (BAC)" fill={ThemeColors.charts.budget} maxBarSize={DesignTokens.charts.maxBarSizeGrouped} radius={[0, 4, 4, 0]} />
+                  <Bar dataKey="actual_cost" name="Costo Real (AC)" fill={ThemeColors.charts.actual} maxBarSize={DesignTokens.charts.maxBarSizeGrouped} radius={[0, 4, 4, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -497,13 +503,13 @@ export const DashboardPage: React.FC = () => {
             </div>
             <div style={{ width: "100%", height: 255 }}>
               <ResponsiveContainer>
-                <PieChart>
+                <PieChart margin={{ top: 10, right: 24, bottom: 10, left: 24 }}>
                   <Pie
                     data={trends.risk_distribution}
                     dataKey="count"
                     nameKey="level"
-                    innerRadius={56}
-                    outerRadius={88}
+                    innerRadius={46}
+                    outerRadius={70}
                     paddingAngle={4}
                     label={({ name, percent }: { name?: string; percent?: number }) => `${name || ""} ${((percent || 0) * 100).toFixed(0)}%`}
                   >

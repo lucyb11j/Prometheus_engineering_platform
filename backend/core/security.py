@@ -167,9 +167,11 @@ def get_current_user(
 
 
 def require_roles(*allowed_roles: str) -> Callable:
-    """Dependencia RBAC que exige que el usuario posea alguno de los roles permitidos."""
+    """Dependencia RBAC jerárquica: SuperAdmin hereda acceso total a todos los módulos."""
 
     def _role_checker(current_user=Depends(get_current_user)):
+        if current_user.role == "SuperAdmin":
+            return current_user
         if current_user.role not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -183,9 +185,9 @@ def require_roles(*allowed_roles: str) -> Callable:
 def get_allowed_projects(user) -> list[str] | None:
     """
     FR-002 (Row-Level Security): Retorna lista de project_id asignados al usuario.
-    Retorna None si el usuario tiene visibilidad global (Admin o sin restricción configurada).
+    Retorna None si el usuario tiene visibilidad global (SuperAdmin, Admin o sin restricción).
     """
-    if user is None or getattr(user, "role", None) == "Admin":
+    if user is None or getattr(user, "role", None) in ("SuperAdmin", "Admin"):
         return None
     assigned = getattr(user, "allowed_projects", None)
     if not assigned:

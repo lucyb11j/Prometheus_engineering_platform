@@ -1,3 +1,4 @@
+import base64
 from datetime import datetime, timezone
 from pathlib import Path
 import uuid
@@ -11,7 +12,14 @@ from backend.core.crypto import decrypt_sensitive_config, encrypt_sensitive_conf
 from backend.core.database import SessionLocal, init_platform_schema
 from backend.core.totp import get_totp_code
 from backend.main import app
-from backend.models.platform_models import AlertAcknowledgement, EtlJobRecord, EtlSchedule, PlatformUser
+from backend.models.platform_models import (
+    AlertAcknowledgement,
+    DataSourceRegistry,
+    EtlDlqEntry,
+    EtlJobRecord,
+    EtlSchedule,
+    PlatformUser,
+)
 from backend.services.etl_service import reconcile_orphan_jobs
 from backend.services.scheduler_service import cron_matches
 from etl.config.database import DatabaseConfig
@@ -516,3 +524,211 @@ def test_integration_filters_and_cron_scheduler():
         )
         assert filtered_cf.status_code == 200
         assert "operating_margin_pct" in filtered_cf.json()["data"]["summary"]
+
+
+def test_r1_to_r7_full_phase_completion():
+    """R1–R7: Verifica DLQ con reintentos, Holt-Winters, AutoML + run_history, RAG Copilot y WebSocket Digital Twin."""
+    init_platform_schema()
+    with TestClient(app) as client:
+        login = client.post("/api/v1/auth/login", json={"username": "admin", "password": "Admin123!"})
+        assert login.status_code == 200
+        token = login.json()["data"]["access_token"]
+        hdr = {"Authorization": f"Bearer {token}"}
+
+        # R1: DLQ enqueue + retry -> RESOLVED
+        enq = client.post(
+            "/api/v1/etl/dlq",
+            headers=hdr,
+            json={
+                "source_system": "erp",
+                "entity_type": "staging.erp_transactions",
+                "record_id": f"TX-{uuid.uuid4().hex[:6]}",
+                "payload": {"amount": 12500.0, "currency": "USD"},
+                "error_message": "Temporary timeout",
+            },
+        )
+        assert enq.status_code == 201
+        dlq_id = enq.json()["data"]["dlq_id"]
+        try:
+            retried = client.post(f"/api/v1/etl/dlq/{dlq_id}/retry", headers=hdr)
+            assert retried.status_code == 200
+            assert retried.json()["data"]["status"] == "RESOLVED"
+        finally:
+            db = SessionLocal()
+            try:
+                db.query(EtlDlqEntry).filter(EtlDlqEntry.dlq_id == dlq_id).delete()
+                db.commit()
+            finally:
+                db.close()
+
+        # R4 + R5: Forecasting Holt-Winters / AutoML + run_history
+        train_resp = client.post("/api/v1/forecasts/ml/train", headers=hdr)
+        assert train_resp.status_code == 200
+        ml_st = client.get("/api/v1/forecasts/ml/status", headers=hdr)
+        assert ml_st.status_code == 200
+        assert len(ml_st.json()["data"]["run_history"]) >= 1
+
+        # R6: Copilot TF-IDF RAG retrieval
+        cop = client.post(
+            "/api/v1/advanced/copilot",
+            headers=hdr,
+            json={"question": "¿Qué proyectos presentan mayor sobrecosto o retraso SPI?"},
+        )
+        assert cop.status_code == 200
+        assert "[RAG Warehouse]" in cop.json()["data"]["answer"]
+
+        # R7: WebSocket live telemetry stream
+        with client.websocket_connect(f"/api/v1/digital-twin/ws/telemetry?token={token}&interval_sec=3") as ws:
+            frame = ws.receive_json()
+            assert frame["type"] == "digital_twin_snapshot"
+            assert "assets" in frame["data"]
+            assert "sites" in frame["data"]
+
+
+def test_superadmin_console_and_multi_admin_org_hierarchy():
+    """SuperAdmin: Verifica consola exclusiva, upload-ingest y aislamiento Multi-Admin por organización."""
+    init_platform_schema()
+    suffix = uuid.uuid4().hex[:6]
+    admin_b_user = f"admin_b_{suffix}"
+    analyst_b_user = f"ana_b_{suffix}"
+    src_name = f"CSV Upload Test {suffix}"
+    uploaded_file_path: Path | None = None
+    created_source_id: int | None = None
+
+    with TestClient(app) as client:
+        # 1. Login SuperAdmin y Admin
+        sa_login = client.post("/api/v1/auth/login", json={"username": "superadmin", "password": "SuperAdmin123!"})
+        assert sa_login.status_code == 200
+        sa_hdr = {"Authorization": f"Bearer {sa_login.json()['data']['access_token']}"}
+        assert client.get("/api/v1/auth/me", headers=sa_hdr).json()["data"]["role"] == "SuperAdmin"
+
+        adm_login = client.post("/api/v1/auth/login", json={"username": "admin", "password": "Admin123!"})
+        assert adm_login.status_code == 200
+        adm_hdr = {"Authorization": f"Bearer {adm_login.json()['data']['access_token']}"}
+
+        # 2. /superadmin/overview exclusivo para SuperAdmin (Admin -> 403)
+        assert client.get("/api/v1/superadmin/overview", headers=adm_hdr).status_code == 403
+        ov = client.get("/api/v1/superadmin/overview", headers=sa_hdr)
+        assert ov.status_code == 200
+        ov_data = ov.json()["data"]
+        for key in (
+            "summary",
+            "data_verification",
+            "sources_audit",
+            "etl_timings",
+            "platform_failures",
+            "ml_monitoring",
+            "digital_twin_monitoring",
+            "organizations_hierarchy",
+        ):
+            assert key in ov_data
+        assert ov_data["summary"]["total_users"] >= 2
+
+        try:
+            # 3. Upload directo de archivo CSV desde consola SuperAdmin
+            csv_b64 = base64.b64encode(b"project_id,cost\nP6-PRJ001,12345.67\n").decode("ascii")
+            up = client.post(
+                "/api/v1/superadmin/upload-ingest",
+                headers=sa_hdr,
+                json={
+                    "name": src_name,
+                    "filename": f"sample_{suffix}.csv",
+                    "source_type": "csv",
+                    "target_table": "staging.custom_costs",
+                    "content_base64": csv_b64,
+                },
+            )
+            assert up.status_code == 201
+            up_data = up.json()["data"]
+            created_source_id = up_data["source_id"]
+            uploaded_file_path = Path(up_data["saved_path"])
+            assert uploaded_file_path.exists()
+            assert up_data["estimated_rows"] == 1
+
+            # 4. Jerarquía Multi-Admin por organización
+            # Admin regular NO puede crear otro Admin ni SuperAdmin
+            for forbidden_role in ("Admin", "SuperAdmin"):
+                forb = client.post(
+                    "/api/v1/users",
+                    headers=adm_hdr,
+                    json={
+                        "username": f"forb_{forbidden_role.lower()}_{suffix}",
+                        "email": f"forb_{forbidden_role.lower()}_{suffix}@prometheus.local",
+                        "full_name": "Forbidden Escalation",
+                        "role": forbidden_role,
+                        "password": "UserPass123!",
+                    },
+                )
+                assert forb.status_code == 403
+
+            # SuperAdmin crea Admin para otra organización ("Minera Sur")
+            adm_b = client.post(
+                "/api/v1/users",
+                headers=sa_hdr,
+                json={
+                    "username": admin_b_user,
+                    "email": f"{admin_b_user}@minerasur.local",
+                    "full_name": "Admin Minera Sur",
+                    "role": "Admin",
+                    "organization": "Minera Sur",
+                    "password": "UserPass123!",
+                },
+            )
+            assert adm_b.status_code == 201
+            assert adm_b.json()["data"]["organization"] == "Minera Sur"
+
+            # Admin B inicia sesión y crea un Analyst (queda aislado en "Minera Sur")
+            adm_b_login = client.post("/api/v1/auth/login", json={"username": admin_b_user, "password": "UserPass123!"})
+            assert adm_b_login.status_code == 200
+            adm_b_hdr = {"Authorization": f"Bearer {adm_b_login.json()['data']['access_token']}"}
+
+            ana_b = client.post(
+                "/api/v1/users",
+                headers=adm_b_hdr,
+                json={
+                    "username": analyst_b_user,
+                    "email": f"{analyst_b_user}@minerasur.local",
+                    "full_name": "Analyst Minera Sur",
+                    "role": "Analyst",
+                    "organization": "Prometheus Corporate",  # debe forzarse a "Minera Sur"
+                    "password": "UserPass123!",
+                },
+            )
+            assert ana_b.status_code == 201
+            ana_b_data = ana_b.json()["data"]
+            assert ana_b_data["organization"] == "Minera Sur"
+            assert ana_b_data["managed_by"] == admin_b_user
+            ana_b_id = ana_b_data["user_id"]
+
+            # Admin A (Prometheus Corporate) NO ve ni puede modificar/desactivar usuarios de Minera Sur
+            adm_a_list = client.get("/api/v1/users", headers=adm_hdr).json()["data"]
+            assert all(u["username"] != analyst_b_user for u in adm_a_list)
+            assert all(u["role"] != "SuperAdmin" for u in adm_a_list)
+            assert client.patch(
+                f"/api/v1/users/{ana_b_id}",
+                headers=adm_hdr,
+                json={"full_name": "Hijack Attempt"},
+            ).status_code == 403
+            assert client.delete(f"/api/v1/users/{ana_b_id}", headers=adm_hdr).status_code == 403
+
+            # Admin B sí puede actualizar a su propio usuario con PATCH
+            ok_patch = client.patch(
+                f"/api/v1/users/{ana_b_id}",
+                headers=adm_b_hdr,
+                json={"full_name": "Analyst Minera Sur Sr"},
+            )
+            assert ok_patch.status_code == 200
+            assert ok_patch.json()["data"]["full_name"] == "Analyst Minera Sur Sr"
+        finally:
+            if uploaded_file_path and uploaded_file_path.exists():
+                uploaded_file_path.unlink(missing_ok=True)
+            db = SessionLocal()
+            try:
+                if created_source_id is not None:
+                    db.query(DataSourceRegistry).filter(DataSourceRegistry.source_id == created_source_id).delete()
+                db.query(PlatformUser).filter(PlatformUser.username.in_([admin_b_user, analyst_b_user])).delete(
+                    synchronize_session=False
+                )
+                db.commit()
+            finally:
+                db.close()
